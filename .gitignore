@@ -45,3 +45,6 @@ coverage/
 
 # Firebase (se utilizar)
 .firebase/
+
+#PODMAN
+Dockerfile
