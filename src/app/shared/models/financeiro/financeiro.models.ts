@@ -18,7 +18,7 @@ export interface Pessoa {
   numero_documento?: string;
   ordem?: number;
   descricao_forma_cobranca?: string;
-  ultima_atualizacao: string;
+  ultima_atualizacao: string | null;
   origem?: string;
   dias_atraso: number;
   percentualTotal: number;

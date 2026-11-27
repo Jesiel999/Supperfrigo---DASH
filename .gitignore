@@ -4,6 +4,8 @@ node_modules/
 # Build Angular
 dist/
 .angular/
+package-lock.json
+angular.json
 
 # Cache
 .cache/

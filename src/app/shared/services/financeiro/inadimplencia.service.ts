@@ -52,24 +52,38 @@ export class InadimplenciaService {
   private readonly _fmtInicio        = signal<string>('');
   private readonly _fmtFim           = signal<string>('');
 
-  formatarDataHora(data: string | null | undefined): string {
-    if (!data) return '-';
+  formatarDataHora(data: string | Date | null | undefined): string {
+    if (!data) {
+      return '-';
+    }
 
-    const dt = new Date(data.replace(' ', 'T'));
+    const dataConvertida = data instanceof Date ? data : new Date(data);
 
-    return new Intl.DateTimeFormat('pt-BR', {
+    if (Number.isNaN(dataConvertida.getTime())) {
+      return '-';
+    }
+
+    return dataConvertida.toLocaleString('pt-BR', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
       hour: '2-digit',
-      minute: '2-digit'
-    }).format(dt);
+      minute: '2-digit',
+    });
   }
 
-  proximaAtualizacao(data: string | null | undefined): string {
-    if (!data) return '-';
+  proximaAtualizacao(data: string | Date | null | undefined): string {
+    if (!data) {
+      return '-';
+    }
 
-    const dt = new Date(data.replace(' ', 'T'));
+    const isoString =
+      typeof data === 'string' ? data.trim().replace(' ', 'T') : data;
+    const dt = isoString instanceof Date ? isoString : new Date(isoString);
+
+    if (Number.isNaN(dt.getTime())) {
+      return '-';
+    }
 
     dt.setMinutes(dt.getMinutes() + 30);
 
@@ -78,7 +92,7 @@ export class InadimplenciaService {
       month: '2-digit',
       year: 'numeric',
       hour: '2-digit',
-      minute: '2-digit'
+      minute: '2-digit',
     }).format(dt);
   }
 
