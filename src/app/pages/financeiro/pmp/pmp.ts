@@ -3,18 +3,18 @@ import { CommonModule } from '@angular/common';
 import { LineChartComponent } from '../../../shared/components/line-chart/line-chart';
 import { PmpService } from '../../../shared/services/financeiro/pmp.service';
 import { KpiCardComponent } from '../../../shared/components/pmp-pmr/kpi-card/kpi-card';
-import { DataTablePmpComponent } from '../../../shared/components/pmp-pmr/data-table-pmp/data-table';
 import { HelpItem } from '../../../shared/models/config.models';
+import { DataTableComponent, TotalConfig } from '../../../shared/components/data-table/data-table';
+import { ColDef } from 'ag-grid-community';
+import { ExcelExportService } from '../../../shared/services/excel-export.service';
+import { PmpColumnProviders } from '../../../shared/components/tables/pmp_pmr/column-providers';
+import { colTexto, colMoeda, colData, colNumero } from '../../../shared/components/data-table/table-helpers';
+import { ListPmp } from '../../../shared/models/financeiro/financeiro.models';
 
 @Component({
   selector: 'app-pmp',
   standalone: true,
-  imports: [
-    CommonModule,
-    KpiCardComponent,
-    DataTablePmpComponent,
-    LineChartComponent
-  ],
+  imports: [CommonModule, KpiCardComponent, DataTableComponent, LineChartComponent],
   template: `
     <div class="page">
       <div class="page-header">
@@ -194,14 +194,17 @@ import { HelpItem } from '../../../shared/models/config.models';
         <div class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Títulos — PMP</h2>
-              <p class="card-sub">
-                {{ svc.titulosPmp().length }} títulos
-              </p>
+              <h2 class="card-title">Títulos - PMP</h2>
             </div>
+            <button class="btn-export-mini" (click)="exportarPmp()">📊 Excel</button>
           </div>
-
-          <app-data-table-pmp [List]="svc.titulosPmp()" />
+          <app-data-table
+            [dados]="svc.titulosPmp()"
+            [colunas]="colunasPmp"
+            [totais]="totaisPmp"
+            nomeArquivo="pmp"
+            rotulo="títulos"
+          />
         </div>
     </div>
   `,
@@ -664,6 +667,15 @@ import { HelpItem } from '../../../shared/models/config.models';
       margin: 0;
     }
 
+    /* ── Botão de exportar excel ── */
+    .btn-export-mini {
+      background: rgba(244,63,94,.12); border: 1px solid rgba(244,63,94,.3);
+      color: #f43f5e; font-size: 11px; padding: 5px 12px; border-radius: 6px;
+      cursor: pointer; font-family: 'Outfit', sans-serif; font-weight: 500;
+      transition: background .2s;
+    }
+    .btn-export-mini:hover { background: rgba(244,63,94,.22); }
+    
     /* ── Table ── */
     .table-wrapper {
       overflow-x: auto;
@@ -821,6 +833,7 @@ import { HelpItem } from '../../../shared/models/config.models';
 })
 export class PmpComponent implements OnInit {
   protected readonly svc = inject(PmpService);
+  private readonly excelExport = inject(ExcelExportService);
 
   onGranularidadePagamentoChange(v: string): void {
     this.svc.setGranularidadePagamento(v as 'dia' | 'mes');
@@ -875,6 +888,7 @@ export class PmpComponent implements OnInit {
         'Todos os indicadores respeitam o período selecionado e as empresas escolhidas no filtro global do sistema.'
     }
   ];
+
   abrirAjuda(): void {
     this.ajudaAberta.set(true);
   }
@@ -898,4 +912,42 @@ export class PmpComponent implements OnInit {
   recarregar(): void {
     this.svc.carregar(this.svc.dataInicio(), this.svc.dataFim());
   }
+
+  exportarPmp(): void {
+    const dados = this.svc.titulosPmp().map(f => ({
+      'Código': f.codigo_titulo,
+      'Empresa': f.nome_empresa,
+      'Fornecedor': f.nome_pessoa,
+      'Documento': f.numero_documento,
+      'Valor Esperado (R$)': f.valor_total,
+      'Valor Pago (R$)': f.valor_pago,
+      'Ordem': f.ordem,
+      'Origem': f.origem,
+      'Forma de Cobrança': f.descricao_forma_cobranca,
+      'Status': f.status_financeiro,
+      'Data Vencimento': f.data_vencimento,
+      'Data Baixa': f.data_baixa,
+      'Dias Pagamento': f.dias_pagamento,
+    }));
+
+    this.excelExport.exportar(dados, 'titulos_pmp');
+  }
+
+  readonly colunasPmp: ColDef<ListPmp>[] = [
+    colTexto('codigo_titulo', 'Título', { width: 90, pinned: 'left' }),
+    colTexto('nome_empresa', 'Empresa', { width: 150, pinned: 'left' }),
+    colTexto('nome_pessoa', 'Fornecedor', { width: 220, pinned: 'left' }),
+    colTexto('numero_documento', 'Documento', { width: 140 }),
+    colTexto('ordem', 'Ordem', { width: 100 }),
+    colTexto('descricao_forma_cobranca', 'Cobrança', { width: 140 }),
+    colMoeda('valor_total', 'Valor a Pagar', { width: 150 }),
+    colMoeda('valor_pago', 'Valor Pago', { width: 150 }),
+    colData('data_emissao', 'Emissão', { width: 120, sort: 'asc' }),
+    colData('data_baixa', 'Baixa', { width: 120 }),
+    colNumero('dias_pagamento', 'Dias Pagamento', { width: 130 }),
+  ];
+
+  protected readonly totaisPmp: TotalConfig[] = [
+    { campo: 'valor_pago', label: 'Total Pago' },
+  ];
 }

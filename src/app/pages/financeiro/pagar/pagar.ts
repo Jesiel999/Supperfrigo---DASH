@@ -8,8 +8,15 @@ import { TopDevedoresBarComponent } from '../../../shared/components/line-bar/li
 import { LineChartComponent } from '../../../shared/components/line-chart/line-chart';
 import { ExcelExportService } from '../../../shared/services/excel-export.service';
 import { TaxaPagamentoColumnProvider } from '../../../shared/components/tables/pagar_receber/column-providers';
-import { DataTableComponent } from '../../../shared/components/data-table/data-table';
 import { MultiSelectFilterComponent } from '../../../shared/components/multi-select-filter/pessoa_filter';
+import { DataTableComponent, TotalConfig } from '../../../shared/components/data-table/data-table';
+import { ColDef } from 'ag-grid-community';
+import { colTexto, colMoeda, colData } from '../../../shared/components/data-table/table-helpers';
+
+// ─── se título foi baixado considera valor baixado ────────────────────────────────────────────────
+
+const valorConsiderado = (r: any): number =>
+  r?.valor_pago != null ? Number(r.valor_pago) : Number(r?.valor_total ?? 0);
 
 @Component({
   selector: 'app-pagar',
@@ -186,17 +193,17 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
         <div class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Taxa de Pagamento por Fornecedor</h2>
-              <p class="card-sub">{{ svc.taxaPorFornecedor().length }} fornecedores</p>
+              <h2 class="card-title">Títulos Pagar</h2>
             </div>
             <button class="btn-export-mini" (click)="exportarTaxaPorFornecedor()">📊 Excel</button>
           </div>
-          <div class="table-wrapper">
-            <app-data-table
-              [dados]="svc.pagamentoFiltrado()"
-              [colunas]="colunasPagamento"
-            />
-          </div>
+          <app-data-table
+            [dados]="svc.pagamentoFiltrado()"
+            [colunas]="colunasPagamento"
+            [totais]="totaisPagamento"
+            nomeArquivo="pagar"
+            rotulo="títulos"
+          />
         </div>
     </div>
   `,
@@ -825,9 +832,9 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
   `],
 })
 export class PagarComponent implements OnInit {
+
   private readonly pagamentoColunasProvider = new TaxaPagamentoColumnProvider();
 
-  protected readonly colunasPagamento = this.pagamentoColunasProvider.getColunas();
   protected readonly nomeArquivoPagamento = this.pagamentoColunasProvider.getNomeArquivoExport();
 
   protected readonly svc = inject(PagarService);
@@ -874,4 +881,25 @@ export class PagarComponent implements OnInit {
 
     this.excelExport.exportar(dados, 'pagamento_por_fornecedor');
   }
+
+  protected readonly colunasPagamento: ColDef[] = [
+    colTexto('codigo', 'Código', { width: 90, pinned: 'left' }),
+    colTexto('nome_empresa', 'Empresa', { width: 150, pinned: 'left' }),
+    colTexto('nome_pessoa', 'Fornecedor', { width: 220, pinned: 'left' }),
+    colTexto('numero_documento', 'Documento', { width: 140 }),
+    colMoeda('valor_total', 'Valor a Pagar', { width: 150 }),
+    colMoeda('valor_pago', 'Valor Pago', { width: 150 }),
+    colTexto('ordem', 'Ordem', { width: 100 }),
+    colTexto('origem', 'Origem', { width: 120 }),
+    colTexto('descricao_forma_cobranca', 'Cobrança', { width: 140 }),
+    colTexto('status_financeiro', 'Status', { width: 120 }),
+    colData('data_vencimento', 'Vencimento', { width: 120, sort: 'asc' }),
+    colData('data_baixa', 'Baixa', { width: 120 }),
+  ];
+
+  protected readonly totaisPagamento: TotalConfig[] = [
+    { campo: 'valor_considerado', label: 'Total a Pagar', valor: valorConsiderado },
+    { campo: 'valor_pago', label: 'Total Pago' },
+  ];
+
 }
