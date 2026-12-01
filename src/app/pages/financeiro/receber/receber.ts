@@ -186,8 +186,7 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
         <div class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Taxa de Recebimento por Cliente</h2>
-              <p class="card-sub">{{ svc.taxaPorCliente().length }} clientes</p>
+              <h2 class="card-title">Títulos receber</h2>
             </div>
             <button class="btn-export-mini" (click)="exportarTaxaPorCliente()">📊 Excel</button>
           </div>

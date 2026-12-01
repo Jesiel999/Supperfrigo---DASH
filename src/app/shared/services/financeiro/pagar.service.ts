@@ -117,11 +117,12 @@ export class PagarService {
   });
 
   // ─── Esperado: agora baseada em valor_pago + valor_total se valor_pago is null (não mais em data_baixa) ─
-    private _valorConsiderado(item: TaxaApiItem): number {
-      return item.valor_pago != null
-        ? Number(item.valor_pago)
-        : Number(item.valor_total ?? 0);
-    }
+  private _valorConsiderado(item: TaxaApiItem): number {
+    return item.valor_pago != null
+      ? Number(item.valor_pago)
+      : Number(item.valor_total ?? 0);
+  }
+  
   // ─── Realização: agora baseada em valor_pago (não mais em data_baixa) ─
   private _foiRealizado(item: TaxaApiItem): boolean {
     return item.valor_pago != null && item.valor_pago !== 0;
