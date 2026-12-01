@@ -1,3 +1,5 @@
+
+
 import { Component, computed, inject, signal, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
@@ -281,22 +283,22 @@ const EMPRESA_VAZIA: EmpresaTermoDados = {
     .topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem;
     h1 { margin: 0; font-size: 1.4rem; } }
     .abas { display: flex; gap: .25rem;
-    button { padding: .5rem 1rem; border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; cursor: pointer;
-        &.ativa { background: #1e40af; color: #fff; border-color: #1e40af; } } }
-    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1rem;
+    button { padding: .5rem 1rem; border: 1px solid #cbd5e1;  border-radius: 6px; cursor: pointer;
+        &.ativa { background: #1e40af;  } } }
+    .card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1rem;
     h2 { margin: 0 0 .75rem; font-size: 1.05rem; } h3 { margin: 1rem 0 .5rem; font-size: .95rem; } }
     .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .75rem; margin-bottom: .75rem; }
     label { display: flex; flex-direction: column; gap: .25rem; font-size: .85rem; color: #475569; }
     input:not([type=checkbox]):not([type=file]), select { padding: .45rem .6rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: .9rem; width: 100%; box-sizing: border-box; }
-    button { padding: .45rem .9rem; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 6px; cursor: pointer;
+    button { padding: .45rem .9rem; border: 1px solid #cbd5e1;  border-radius: 6px; cursor: pointer;
     &:disabled { opacity: .5; cursor: not-allowed; }
-    &.primario { background: #1e40af; color: #fff; border-color: #1e40af; }
+    &.primario { background: #1e40af;   }
     &.link { border: 0; background: none; color: #1e40af; padding: 0 .25rem; text-decoration: underline; }
     &.perigo { color: #b91c1c; } }
-    .botao { display: inline-block; padding: .45rem .9rem; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 6px; cursor: pointer; color: inherit; font-size: .9rem; }
+    .botao { display: inline-block; padding: .45rem .9rem; border: 1px solid #cbd5e1;  border-radius: 6px; cursor: pointer; font-size: .9rem; }
     .linha { display: flex; gap: .5rem; margin-bottom: .5rem; input { flex: 1; } }
     .resultados { list-style: none; margin: .25rem 0 .75rem; padding: 0; border: 1px solid #e2e8f0; border-radius: 6px; max-height: 220px; overflow: auto;
-    button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: #fff; &:hover { background: #eff6ff; } }
+    button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0;}
     small { color: #64748b; margin-left: .5rem; } }
     .tabela { width: 100%; border-collapse: collapse; margin-top: .5rem; font-size: .88rem;
     th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
@@ -304,17 +306,17 @@ const EMPRESA_VAZIA: EmpresaTermoDados = {
     .botoes { display: flex; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; }
     .vazio { text-align: center; color: #94a3b8; padding: 1.5rem; }
     .chips { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin: .5rem 0 0;
-    li { background: #eff6ff; border-radius: 999px; padding: .2rem .7rem; } }
+    li {  border-radius: 999px; padding: .2rem .7rem; } }
     .acessorios { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .5rem; margin-bottom: .5rem; }
     .check { flex-direction: row; align-items: center; gap: .5rem; color: inherit; }
-    .aviso { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: .75rem; margin-top: .5rem; }
+    .aviso { border: 1px solid #fcd34d; border-radius: 8px; padding: .75rem; margin-top: .5rem; }
     .resumo-empresa, .selecionado { margin: .25rem 0 0; }
-    .msg { background: #ecfdf5; border: 1px solid #6ee7b7; padding: .6rem .9rem; border-radius: 8px; margin-bottom: 1rem; cursor: pointer;
-    &.erro { background: #fef2f2; border-color: #fca5a5; } }
+    .msg { border: 1px solid #6ee7b7; padding: .6rem .9rem; border-radius: 8px; margin-bottom: 1rem; cursor: pointer;
+    &.erro {  border-color: #fca5a5; } }
     .acoes { display: flex; gap: .5rem; margin-bottom: 2rem; }
     .dica { color: #64748b; font-size: .85rem; }
     .campos { display: grid; grid-template-columns: 180px 1fr; gap: .4rem .75rem; dt { font-weight: 600; } dd { margin: 0; }
-    code { background: #f1f5f9; padding: .1rem .4rem; border-radius: 4px; margin-right: .3rem; display: inline-block; } }
+    code {  padding: .1rem .4rem; border-radius: 4px; margin-right: .3rem; display: inline-block; } }
   `,
 })
 export class TermosPage implements OnInit {
