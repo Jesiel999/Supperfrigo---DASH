@@ -81,6 +81,7 @@
           },
           "defaultConfiguration": "development",
           "options": {
+            "proxyConfig": "proxy.conf.json",
             "allowedHosts": [
               "coruja.supperfrigo.com.br"
             ]

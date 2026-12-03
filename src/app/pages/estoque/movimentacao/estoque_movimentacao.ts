@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { EstoqueService }             from '../../../shared/services/estoque/estoque.service';
 import { KpiCardComponent }           from '../../../shared/components/kpi-card/kpi-card';
 import { KpiCardInvertComponent }     from '../../../shared/components/kpi-card-invert/kpi-card';
@@ -9,7 +9,6 @@ import { DataTableComponent }         from '../../../shared/components/data-tabl
 import { ExcelExportService } from '../../../shared/services/excel-export.service';
 import { HelpItem } from '../../../shared/models/config.models';
 import { EstoqueColumnProvider } from '../../../shared/components/tables/sances/estoque/column-providers';
-import { MultiSelectFilterComponent } from "../../../shared/components/multi-select-filter/pessoa_filter";
 
 
 @Component({
@@ -22,46 +21,37 @@ import { MultiSelectFilterComponent } from "../../../shared/components/multi-sel
     DonutChartEmpComponent,
     TopDevedoresBarComponent,
     DataTableComponent,
-    MultiSelectFilterComponent
 ],
   template: `
     <div class="page">
 
       <div class="page-header">
         <div>
-          <h1 class="page-title">Dashboard de <span>Estoque</span></h1>
+          <h1 class="page-title">Estoque atual de <span>peças</span></h1>
 
           <p class="page-sub">
-            Última atualização:
+            Estoque atual • Última atualização:
             <strong>{{ svc.ultimaAtualizacaoFormatada() }}</strong>
-
-            • Próxima atualização:
-            <strong>{{ svc.proximaAtualizacaoFormatada() }}</strong>
           </p>
         </div>
 
         <div class="header-right">
-          <app-multi-select-filter
-            label="Peças"
-            icon="🔩"
-            [opcoes]="svc.opcoesPecas()"
-            [selecionados]="svc.filtroPecas()"
-            (toggleId)="svc.togglePecas($event)"
-            (toggleTodasEvt)="svc.toggleTodasPecas()"
-          />
-          <div class="pecas-picker" role="tablist" aria-label="Grupo de peças">
-            @for (grupo of svc.opcoesGrupo(); track grupo) {
-              <button
-                type="button"
-                role="tab"
-                class="btn-peca"
-                [class.btn-peca--ativo]="svc.filtroGrupo().has(grupo)"
-                [attr.aria-selected]="svc.filtroGrupo().has(grupo)"
-                (click)="svc.toggleGrupo(grupo)"
-              >
-                {{ grupo }}
-              </button>
-            }
+          <div class="stock-filters">
+            <input class="stock-filter" type="search" placeholder="Produto, código ou referência"
+              [value]="svc.busca()" (input)="svc.setBusca($any($event.target).value)"
+              (keydown.enter)="svc.aplicarFiltros()" />
+            <input class="stock-filter" type="search" placeholder="Categoria"
+              [value]="svc.categoria()" (input)="svc.setCategoria($any($event.target).value)"
+              (keydown.enter)="svc.aplicarFiltros()" />
+            <select class="stock-filter" [value]="svc.status() ?? ''"
+              (change)="svc.setStatus($any($event.target).value)">
+              <option value="">Todos os status</option>
+              <option value="COM_SALDO">Com saldo</option>
+              <option value="SEM_SALDO">Sem saldo</option>
+              <option value="NEGATIVO">Saldo negativo</option>
+              <option value="INATIVO">Inativo</option>
+            </select>
+            <button class="btn-apply" type="button" (click)="svc.aplicarFiltros()">Aplicar</button>
           </div>
 
           <div class="periodo-picker">
@@ -96,13 +86,12 @@ import { MultiSelectFilterComponent } from "../../../shared/components/multi-sel
                                       @switch (item.titulo) {
                                           @case ("Valor do Estoque") { 💰 }
                                           @case ("Quantidade de Itens") { 📄 }
-                                          @case ("Custo Médio") { 💵 }
+                                          @case ("Produtos distintos") { 🔩 }
                                           @case ("Produtos com Saldo") { 📦 }
                                           @case ("Valor por Empresa") { 🏆 }
                                           @case ("Distribuição por Empresa") { ⏳ }
                                           @case ("Maiores Produtos") { 🏆 }
                                           @case ("Por Categoria") { 🔧 }
-                                          @case ("Evolução Diária") { 📈 }
                                           @case ("Última Atualização") { 🔄 }
                                           @default { ℹ️ }    
                                       }
@@ -147,7 +136,7 @@ import { MultiSelectFilterComponent } from "../../../shared/components/multi-sel
           [showDelta]="false"
         />
         <app-kpi-card-invert
-          label="Quantidade de Itens"
+          label="Quantidade em Estoque"
           icon="📄"
           variant="info"
           [value]="svc.kpis().qtdItens"
@@ -156,12 +145,12 @@ import { MultiSelectFilterComponent } from "../../../shared/components/multi-sel
           [showDelta]="false"
         />
         <app-kpi-card
-          label="Custo Médio"
-          icon="💵"
+          label="Produtos distintos"
+          icon="🔩"
           variant="info"
-          [value]="svc.kpis().custoMedioGeral"
+          [value]="svc.kpis().produtos"
           valueColor="#38BDF8"
-          [isCurrency]="true"
+          [isCurrency]="false"
           [showDelta]="false"
         />
         <app-kpi-card
@@ -179,8 +168,8 @@ import { MultiSelectFilterComponent } from "../../../shared/components/multi-sel
         <div class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Valor por Empresa</h2>
-              <p class="card-sub">Total em estoque</p>
+              <h2 class="card-title">Custo do estoque por empresa</h2>
+            <p class="card-sub">Saldo multiplicado pelo custo médio disponível</p>
             </div>
           </div>
           <app-top-devedores-bar
@@ -211,7 +200,7 @@ import { MultiSelectFilterComponent } from "../../../shared/components/multi-sel
           <div class="card-header">
             <div>
               <h2 class="card-title">Maiores Produtos</h2>
-              <p class="card-sub">Por valor total em estoque</p>
+              <p class="card-sub">Por custo total conhecido na posição atual</p>
             </div>
             <button class="btn-export-mini" (click)="exportarMaioresProdutos()">
               📊 Excel
@@ -230,7 +219,7 @@ import { MultiSelectFilterComponent } from "../../../shared/components/multi-sel
           <div class="card-header">
             <div>
               <h2 class="card-title">Por Grupo</h2>
-              <p class="card-sub">Elétrica, Motor e demais</p>
+              <p class="card-sub">Valor de custo conhecido por grupo</p>
             </div>
           </div>
           <app-donut-chart
@@ -245,7 +234,7 @@ import { MultiSelectFilterComponent } from "../../../shared/components/multi-sel
           <div>
             <h2 class="card-title">Produtos em Estoque</h2>
             <p class="card-sub">
-              {{ svc.produtosFiltrados().length }} produtos · última posição do período
+            {{ svc.total() }} linhas · posição atual
             </p>
           </div>
 
@@ -254,10 +243,24 @@ import { MultiSelectFilterComponent } from "../../../shared/components/multi-sel
             </button>
         </div>
 
+        @if (svc.erro()) {
+          <p class="stock-error" role="alert">{{ svc.erro() }}</p>
+        }
+        @if (svc.carregando()) {
+          <p class="stock-loading" role="status">Atualizando estoque…</p>
+        }
         <app-data-table
           [dados]="svc.produtosFiltrados()"
           [colunas]="colunas"
         />
+        <div class="stock-pagination">
+          <button type="button" class="btn-apply" [disabled]="svc.pagina() <= 1 || svc.carregando()"
+            (click)="svc.paginaAnterior()">Anterior</button>
+          <span>Página {{ svc.pagina() }} de {{ svc.paginas() }}</span>
+          <button type="button" class="btn-apply"
+            [disabled]="svc.pagina() >= svc.paginas() || svc.carregando()"
+            (click)="svc.proximaPagina()">Próxima</button>
+        </div>
       </div>
     </div>
   `,
@@ -444,7 +447,14 @@ import { MultiSelectFilterComponent } from "../../../shared/components/multi-sel
           opacity:1;
       }
   }
-    .page { display: flex; flex-direction: column; gap: 24px; padding: 20px; }
+  .page { display: flex; flex-direction: column; gap: 24px; padding: 20px; }
+  .stock-filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .stock-filter { min-width:150px; max-width:240px; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); }
+  .btn-apply { padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); cursor:pointer; }
+  .btn-apply:disabled { opacity:.5; cursor:not-allowed; }
+  .stock-pagination { display:flex; justify-content:flex-end; align-items:center; gap:12px; padding-top:12px; color:var(--muted); font-size:12px; }
+  .stock-error { color:#ef4444; }
+  .stock-loading { color:var(--muted); }
 
     /* ── Header ── */
     .page-header {
@@ -570,7 +580,7 @@ import { MultiSelectFilterComponent } from "../../../shared/components/multi-sel
     }
   `],
 })
-export class EstoqueComponent implements OnInit {
+export class EstoqueComponent {
   private readonly colunasProvider = new EstoqueColumnProvider();
   protected readonly colunas = this.colunasProvider.getColunas();
   protected readonly nomeArquivo = this.colunasProvider.getNomeArquivoExport();
@@ -587,24 +597,24 @@ export class EstoqueComponent implements OnInit {
         'Soma financeira (saldo × custo médio) de todos os produtos na posição mais recente do período selecionado.'
     },
     {
-      titulo: 'Quantidade de Itens',
+      titulo: 'Quantidade em Estoque',
       descricao:
-        'Quantidade de produtos distintos com registro na última posição de estoque do período.'
+        'Soma dos saldos físicos informados pela origem, filtrada pelas empresas e critérios selecionados.'
     },
     {
-      titulo: 'Custo Médio',
+      titulo: 'Produtos distintos',
       descricao:
-        'Custo médio ponderado por unidade, calculado dividindo o Valor do Estoque pela quantidade física total.'
+        'Contagem distinta de códigos de produto na posição corrente. Um produto em mais de uma empresa conta uma vez neste indicador.'
     },
     {
       titulo: 'Produtos com Saldo',
       descricao:
-        'Quantidade de produtos com saldo físico maior que zero na última posição do período.'
+        'Quantidade de linhas produto-empresa com saldo físico maior que zero.'
     },
     {
       titulo: 'Valor por Empresa',
       descricao:
-        'Ranking por empresa do valor financeiro em estoque.'
+        'Estimativa de custo calculada por saldo multiplicado pelo custo médio informado. A API também informa quantas linhas não têm custo cadastrado.'
     },
     {
       titulo: 'Distribuição por Empresa',
@@ -617,14 +627,9 @@ export class EstoqueComponent implements OnInit {
         'Ranking dos produtos com maior valor financeiro em estoque.'
     },
     {
-      titulo: 'Por Categoria',
+      titulo: 'Por Grupo',
       descricao:
-        'Distribuição do valor em estoque entre as categorias de peças (Elétrica, Motor, etc.).'
-    },
-    {
-      titulo: 'Evolução Diária',
-      descricao:
-        'Mostra a evolução diária ou mensal do valor/saldo em estoque ao longo do período selecionado.'
+        'Distribuição do custo conhecido por descrição de grupo retornada pela origem.'
     },
     {
       titulo: 'Última Atualização',
@@ -634,7 +639,7 @@ export class EstoqueComponent implements OnInit {
     {
       titulo: 'Filtros',
       descricao:
-        'O período afeta todos os indicadores, inclusive a tabela. O filtro de categoria (Peças) afeta os KPIs, os gráficos e os rankings — mas não filtra a tabela de produtos, que sempre mostra todas as categorias da empresa selecionada.'
+        'Empresa, busca, categoria e status são enviados à API. Indicadores, gráficos e tabela usam os mesmos filtros; a busca interna da tabela atua apenas nas linhas carregadas.'
     }
   ];
 
@@ -644,10 +649,6 @@ export class EstoqueComponent implements OnInit {
 
   fecharAjuda(): void {
     this.ajudaAberta.set(false);
-  }
-
-  ngOnInit(): void {
-    this.svc.carregar();
   }
 
   recarregar(): void {
@@ -674,8 +675,11 @@ export class EstoqueComponent implements OnInit {
       'Categoria': p.categoria,
       'Grupo': p.grupo,
       'Saldo': p.qtd_estoque,
-      'Custo Médio (R$)': p.valor_estoque_custo,
-      'Valor em Estoque (R$)': p.valor_estoque_venda,
+      'Custo Médio Unitário (R$)': p.custo_medio,
+      'Custo Total do Estoque (R$)': p.valor_estoque_custo,
+      'Valor potencial de venda (R$)': p.valor_estoque_venda,
+      'Reservado': p.qtd_reservada,
+      'Situação': p.status_estoque,
       'Data': p.data_processamento,
     }));
 

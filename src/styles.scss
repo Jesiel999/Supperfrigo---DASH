@@ -39,3 +39,10 @@ html, body {
 
 /* ── Utilities ── */
 .mono { font-family: 'JetBrains Mono', monospace; }
+
+/* Disponibiliza as dimensões das bordas antes de o AG Grid medir o tema. */
+.ag-grid-table {
+  --ag-row-border: 1px;
+  --ag-pinned-row-border: 1px;
+  --ag-header-row-border: 1px;
+}

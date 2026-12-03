@@ -126,7 +126,7 @@ export type RecursoSistema =
   | 'aging'                   | 'cobrancas'               |   'receber'         |   'frota'                 |   'cadastroEmpresa'
   | 'pagar'                   | 'fluxo_caixa'             |   'usuarios'        |   'equipamentos'          |   'cadastroSimples'
   | 'permissoes'              | 'relatorios'              |   'aging_report'    |   'chips'                 |   'fcp'
-  | 'credito'                 | 'estoque_movimentacao'    |   'chamados_geral'  |   'cadastroAuxiliares'    |   'cadastroAvisos'    |   'termo';
+  | 'credito'                 | 'estoque_movimentacao' | 'estoque_veiculos'    |   'chamados_geral'  |   'cadastroAuxiliares'    |   'cadastroAvisos'    |   'termo';
 
 // ─── Nav
 export interface NavItem    { label: string; icon: string; route: string; badge?: number; permissao?: RecursoSistema; }

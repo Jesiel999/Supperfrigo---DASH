@@ -1,5 +1,4 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
-import { forkJoin } from 'rxjs';
 import { ApiService } from '../api.service';
 import {
   EquipamentoApiItem,
@@ -29,6 +28,9 @@ export class EquipamentoService {
   readonly total        = signal<number>(0);
   readonly carregando   = signal<boolean>(false);
 
+  readonly erroListagem = signal(false);
+  readonly falhasDropdowns = signal<string[]>([]);
+
   readonly resumo = signal<ResumoEquipamentos | null>(null);
 
   // ─── Dropdowns (carregados uma vez ao abrir a tela) ─────────
@@ -53,24 +55,22 @@ export class EquipamentoService {
 
   // ─── Carregar dados de apoio ─────────────────────────────────
   carregarDropdowns(): void {
-    forkJoin({
-      tipos: this.api.getTiposEquipamento(),
-      marcas: this.api.getMarcas(),
-      modelos: this.api.getModelos(),
-      departamentos: this.api.getDepartamentos(),
-      empresas: this.api.getEmpresasDropdown(),
-      toners: this.api.getToners(),
-    }).subscribe({
-      next: ({ tipos, marcas, modelos, departamentos, empresas, toners }) => {
-        this.tipos.set(tipos);
-        this.marcas.set(marcas);
-        this.modelos.set(modelos);
-        this.departamentos.set(departamentos);
-        this.empresas.set(empresas);
-        this.toners.set(toners);
-      },
-      error: err => console.error('Erro ao carregar dropdowns de equipamentos:', err),
-    });
+    const listas = [
+      { nome: 'tipos', dados: this.tipos, request: this.api.getTiposEquipamento() },
+      { nome: 'marcas', dados: this.marcas, request: this.api.getMarcas() },
+      { nome: 'modelos', dados: this.modelos, request: this.api.getModelos() },
+      { nome: 'departamentos', dados: this.departamentos, request: this.api.getDepartamentos() },
+      { nome: 'empresas', dados: this.empresas, request: this.api.getEmpresasDropdown() },
+      { nome: 'toners', dados: this.toners, request: this.api.getToners() },
+    ];
+
+    this.falhasDropdowns.set([]);
+    for (const { nome, dados, request } of listas) {
+      request.subscribe({
+        next: itens => dados.set(itens),
+        error: () => this.falhasDropdowns.update(falhas => [...falhas, nome]),
+      });
+    }
   }
 
   carregarResumo(): void {
@@ -81,6 +81,7 @@ export class EquipamentoService {
   }
 
   carregar(): void {
+    this.erroListagem.set(false);
     this.carregando.set(true);
 
     this.api.getEquipamentos({
@@ -100,6 +101,7 @@ export class EquipamentoService {
       },
       error: err => {
         console.error('Erro ao carregar equipamentos:', err);
+        this.erroListagem.set(true);
         this.carregando.set(false);
       },
     });

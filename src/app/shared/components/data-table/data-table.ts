@@ -5,6 +5,7 @@ import {
   GridReadyEvent,
   ModuleRegistry,
   AllCommunityModule,
+  themeQuartz,
 } from 'ag-grid-community';
 import { AgGridAngular } from 'ag-grid-angular';
 import { fmtMoeda } from './table-helpers';
@@ -40,7 +41,8 @@ export interface TotalConfig<T = any> {
     </div>
 
     <ag-grid-angular
-      class="ag-theme-alpine ag-grid-table"
+      class="ag-grid-table"
+      [theme]="gridTheme"
       [style.height.px]="altura()"
       [rowData]="dados()"
       [columnDefs]="colunas()"
@@ -114,27 +116,22 @@ export interface TotalConfig<T = any> {
 
     .ag-grid-table {
       width: 100%;
-      --ag-font-family: 'Outfit', sans-serif;
-      --ag-font-size: 13px;
-      --ag-background-color: var(--table-bg);
-      --ag-foreground-color: var(--table-text);
-      --ag-header-background-color: var(--table-header-bg);
-      --ag-header-foreground-color: var(--table-header-text);
-      --ag-odd-row-background-color: var(--table-row-alt-bg);
-      --ag-row-hover-color: var(--table-row-hover);
-      --ag-border-color: var(--table-border);
-      --ag-row-border-color: var(--table-border);
-      --ag-selected-row-background-color: var(--table-row-selected);
-      --ag-secondary-foreground-color: var(--table-muted);
-      --ag-input-background-color: var(--table-bg);
-      --ag-input-border-color: var(--table-border);
-      --ag-cell-horizontal-padding: 14px;
-      --ag-header-column-separator-display: none;
-      --ag-input-focus-border-color: var(--accent);
     }
   `],
 })
 export class DataTableComponent<T = any> {
+  readonly gridTheme = themeQuartz.withParams({
+    fontFamily: 'Outfit, sans-serif',
+    fontSize: 13,
+    backgroundColor: 'var(--table-bg)',
+    foregroundColor: 'var(--table-text)',
+    headerBackgroundColor: 'var(--table-header-bg)',
+    headerTextColor: 'var(--table-header-text)',
+    oddRowBackgroundColor: 'var(--table-row-alt-bg)',
+    borderColor: 'var(--table-border)',
+    rowBorder: { color: 'var(--table-border)', style: 'solid', width: 1 },
+  });
+
   readonly dados          = input.required<T[]>();
   readonly colunas        = input.required<ColDef<T>[]>();
   readonly totais = input<TotalConfig<T>[]>([]);

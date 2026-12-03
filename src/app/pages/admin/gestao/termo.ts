@@ -441,6 +441,7 @@ export class TermosPage implements OnInit {
     if (id == null) return;
     this.svc.empresa(id).subscribe({
       next: e => {
+        if (this.idEmpresa() !== id) return;
         this.empresaDados.set({
           razao_social: e.razao_social ?? '', nome_fantasia: e.nome_fantasia ?? '', cnpj: e.cnpj ?? '',
           ie: e.ie ?? '', endereco: e.endereco ?? '', bairro: e.bairro ?? '', cidade: e.cidade ?? '',
@@ -470,7 +471,14 @@ export class TermosPage implements OnInit {
     this.buscaColab.set(v);
     this.debounce('colab', () => {
       if (v.trim().length < 2) { this.colabResultados.set([]); return; }
-      this.svc.colaboradores(v).subscribe({ next: r => this.colabResultados.set(r) });
+      this.svc.colaboradores(v.trim()).subscribe({
+        next: r => { if (this.buscaColab() === v) this.colabResultados.set(r); },
+        error: e => {
+          if (this.buscaColab() !== v) return;
+          this.colabResultados.set([]);
+          this.erro(e);
+        },
+      });
     });
   }
 
@@ -490,7 +498,12 @@ export class TermosPage implements OnInit {
     this.buscaEq.set(v);
     this.debounce('eq', () => {
       this.svc.buscarEquipamentos(v).subscribe({
-        next: r => this.eqResultados.set(r.itens.map(e => this.paraItem(e))),
+        next: r => { if (this.buscaEq() === v) this.eqResultados.set(r.itens.map(e => this.paraItem(e))); },
+        error: e => {
+          if (this.buscaEq() !== v) return;
+          this.eqResultados.set([]);
+          this.erro(e);
+        },
       });
     });
   }
@@ -504,7 +517,9 @@ export class TermosPage implements OnInit {
     const c = this.colaborador();
     if (!c) return;
     this.svc.equipamentosDoColaborador(c.id).subscribe({
-      next: lista => lista.forEach(e => this.adicionarEquipamento(this.paraItem(e))),
+      next: lista => {
+        if (this.colaborador()?.id === c.id) lista.forEach(e => this.adicionarEquipamento(this.paraItem(e)));
+      },
       error: e => this.erro(e),
     });
   }
@@ -519,8 +534,17 @@ export class TermosPage implements OnInit {
   buscarChip(v: string) {
     this.buscaChip.set(v);
     this.debounce('chip', () => {
-      this.svc.buscarChips(v, this.colaborador()?.id).subscribe({
-        next: r => this.chipResultados.set(r.map((c: any) => ({ id: c.id, numero: c.numero, iccid: c.iccid }))),
+      const idColaborador = this.colaborador()?.id;
+      this.svc.buscarChips(v, idColaborador).subscribe({
+        next: r => {
+          if (this.buscaChip() !== v || this.colaborador()?.id !== idColaborador) return;
+          this.chipResultados.set(r.map(c => ({ id: c.id, numero: c.numero ?? '', iccid: c.iccid ?? '' })));
+        },
+        error: e => {
+          if (this.buscaChip() !== v || this.colaborador()?.id !== idColaborador) return;
+          this.chipResultados.set([]);
+          this.erro(e);
+        },
       });
     });
   }
