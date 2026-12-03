@@ -20,7 +20,15 @@ import {
   CreateUsuarioRequest,
   UpdateUsuarioRequest,
 } from '../models/admin/usuario.models'
-import { EstoqueApiItem } from '../models/estoque/estoque.models';
+import {
+  EstoqueApiItem,
+  EstoqueFiltros,
+  EstoquePaginaResponse,
+  EstoqueResumoResponse,
+  EstoqueVeiculoFiltros,
+  EstoqueVeiculosPagina,
+  EstoqueVeiculosResumo,
+} from '../models/estoque/estoque.models';
 import {
   EquipamentoApiItem,
   EquipamentoListaResponse,
@@ -237,12 +245,67 @@ export class ApiService {
     );
   }
 
-  getEstoque(dataInicio?: string, dataFim?: string) {
+  private estoqueParams(filtros: EstoqueFiltros = {}): HttpParams {
     let params = new HttpParams();
 
-    return this.http.get<ApiResponse<EstoqueApiItem>>(
+    for (const codigo of filtros.id_empresa ?? []) {
+      params = params.append('id_empresa', String(codigo));
+    }
+    if (filtros.sem_empresas) params = params.set('sem_empresas', 'true');
+    if (filtros.busca?.trim()) params = params.set('busca', filtros.busca.trim());
+    if (filtros.categoria?.trim()) params = params.set('categoria', filtros.categoria.trim());
+    if (filtros.grupo?.trim()) params = params.set('grupo', filtros.grupo.trim());
+    if (filtros.status) params = params.set('status', filtros.status);
+    if (filtros.pagina != null) params = params.set('pagina', String(filtros.pagina));
+    if (filtros.limite != null) params = params.set('limite', String(filtros.limite));
+    if (filtros.ordenar) params = params.set('ordenar', filtros.ordenar);
+    if (filtros.direcao) params = params.set('direcao', filtros.direcao);
+    return params;
+  }
+
+  getEstoque(filtros: EstoqueFiltros = {}) {
+    return this.http.get<EstoquePaginaResponse>(
       `${this.base}/estoque/atual`,
-      { params }
+      { params: this.estoqueParams(filtros) }
+    );
+  }
+
+  getEstoqueResumo(filtros: EstoqueFiltros = {}) {
+    return this.http.get<EstoqueResumoResponse>(
+      `${this.base}/estoque/resumo`,
+      { params: this.estoqueParams(filtros) }
+    );
+  }
+
+  private estoqueVeiculosParams(filtros: EstoqueVeiculoFiltros = {}): HttpParams {
+    let params = new HttpParams();
+    for (const codigo of filtros.id_empresa ?? []) {
+      params = params.append('id_empresa', String(codigo));
+    }
+    if (filtros.sem_empresas) params = params.set('sem_empresas', 'true');
+    if (filtros.busca?.trim()) params = params.set('busca', filtros.busca.trim());
+    if (filtros.situacao) params = params.set('situacao', filtros.situacao);
+    if (filtros.disponibilidade) params = params.set('disponibilidade', filtros.disponibilidade);
+    if (filtros.modelo?.trim()) params = params.set('modelo', filtros.modelo.trim());
+    if (filtros.ano != null) params = params.set('ano', String(filtros.ano));
+    if (filtros.reservado != null) params = params.set('reservado', String(filtros.reservado));
+    if (filtros.consignado != null) params = params.set('consignado', String(filtros.consignado));
+    if (filtros.pagina != null) params = params.set('pagina', String(filtros.pagina));
+    if (filtros.limite != null) params = params.set('limite', String(filtros.limite));
+    return params;
+  }
+
+  getEstoqueVeiculos(filtros: EstoqueVeiculoFiltros = {}) {
+    return this.http.get<EstoqueVeiculosPagina>(
+      `${this.base}/estoque_veiculos/atual`,
+      { params: this.estoqueVeiculosParams(filtros) }
+    );
+  }
+
+  getEstoqueVeiculosResumo(filtros: EstoqueVeiculoFiltros = {}) {
+    return this.http.get<EstoqueVeiculosResumo>(
+      `${this.base}/estoque_veiculos/resumo`,
+      { params: this.estoqueVeiculosParams(filtros) }
     );
   }
 

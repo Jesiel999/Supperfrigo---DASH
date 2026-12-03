@@ -43,8 +43,8 @@ export class EstoqueColumnProvider implements TableColumnProvider<ItemEstoque> {
         valueFormatter: CellFormatters.numberValueFormatter<ItemEstoque>(),
       },
       {
-        field: 'valor_estoque_custo',
-        headerName: 'Custo Médio',
+        field: 'custo_medio',
+        headerName: 'Custo Médio Unitário',
         width: 150,
         type: 'numericColumn',
         valueFormatter: CellFormatters.currencyValueFormatter<ItemEstoque>(),
@@ -53,8 +53,16 @@ export class EstoqueColumnProvider implements TableColumnProvider<ItemEstoque> {
         ),
       },
       {
+        field: 'valor_estoque_custo',
+        headerName: 'Custo Total',
+        width: 150,
+        type: 'numericColumn',
+        valueFormatter: CellFormatters.currencyValueFormatter<ItemEstoque>(),
+        cellStyle: CellFormatters.currencyCellStyle(DashboardColors.estoque.valor),
+      },
+      {
         field: 'valor_estoque_venda',
-        headerName: 'Valor em Estoque',
+        headerName: 'Valor Potencial de Venda',
         width: 170,
         type: 'numericColumn',
         valueFormatter: CellFormatters.currencyValueFormatter<ItemEstoque>(),

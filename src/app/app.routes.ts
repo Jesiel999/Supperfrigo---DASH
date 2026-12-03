@@ -62,9 +62,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./layout/shell/shell').then(m => m.ShellComponent),
     children: [
-      { path: 'movimentacao', canActivate: [permissaoGuard('estoque_movimentacao')], data: menu('estoque_movimentacao', 'Movimentação de Estoque', 'Entradas, saídas e saldo de estoque.', '📦'),
+      { path: 'pecas', canActivate: [permissaoGuard('estoque_movimentacao')], data: menu('estoque_movimentacao', 'Estoque Atual — Peças', 'Posição atual, quantidades e valores de estoque de peças.', '🔩'),
         loadComponent: () => import('./pages/estoque/movimentacao/estoque_movimentacao').then(m => m.EstoqueComponent) },
-      { path: '', redirectTo: 'movimentacao', pathMatch: 'full' },
+      { path: 'veiculos', canActivate: [permissaoGuard('estoque_veiculos')], data: menu('estoque_veiculos', 'Estoque Atual — Veículos', 'Posição atual de veículos por situação e disponibilidade.', '🚗'),
+        loadComponent: () => import('./pages/estoque/veiculos/estoque-veiculos').then(m => m.EstoqueVeiculosComponent) },
+      { path: 'movimentacao', redirectTo: 'pecas', pathMatch: 'full' },
+      { path: '', redirectTo: 'pecas', pathMatch: 'full' },
     ],
   },
   {

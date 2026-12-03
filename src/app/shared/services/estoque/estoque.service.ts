@@ -1,267 +1,167 @@
-import { Injectable, signal, computed, inject } from '@angular/core';
-import { forkJoin } from 'rxjs';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { forkJoin, Subscription } from 'rxjs';
 
 import { EmpresaFilterService } from '../empresa-filter.service';
 import { ApiService } from '../api.service';
+import { AuthService } from '../../../auth/services/auth.service';
 import {
   EstoqueApiItem,
+  EstoqueFiltros,
+  EstoqueResumoResponse,
+  GrupoFatia,
   ItemEstoque,
   KpiEstoque,
   RankingEstoqueItem,
-  GrupoFatia,
 } from '../../models/estoque/estoque.models';
-import { FiltroOpcao } from '../../components/multi-select-filter/pessoa_filter';
 
-const PALETA_CATEGORIAS = [
-  '#1F8A8C', '#F2A93B', '#38bdf8', '#a78bfa',
-  '#34d399', '#fbbf24', '#818cf8', '#f472b6',
-];
+const PALETA = ['#1F8A8C', '#F2A93B', '#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#818cf8', '#f472b6'];
 
 @Injectable({ providedIn: 'root' })
 export class EstoqueService {
-  private readonly api          = inject(ApiService);
-  readonly          empresaFilter = inject(EmpresaFilterService);
+  private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
+  readonly empresaFilter = inject(EmpresaFilterService);
 
-  readonly busca       = signal<string>('');
-  readonly carregando  = signal<boolean>(false);
-  readonly filtroPecas = signal<Set<number>>(new Set());
-  readonly filtroGrupo = signal<Set<string>>(new Set());
+  readonly busca = signal('');
+  readonly categoria = signal('');
+  readonly status = signal<EstoqueFiltros['status']>(undefined);
+  readonly carregando = signal(false);
+  readonly erro = signal<string | null>(null);
+  readonly pagina = signal(1);
+  readonly limite = 50;
 
-  private readonly _todosBrutos = signal<ItemEstoque[]>([]);
+  private readonly _rows = signal<ItemEstoque[]>([]);
+  private readonly _total = signal(0);
+  private readonly _resumo = signal<EstoqueResumoResponse | null>(null);
+  private requisicao?: Subscription;
 
-  // ─── Última atualização — único lugar onde uma "data" importa ──
+  readonly produtosFiltrados = this._rows.asReadonly();
+  readonly total = this._total.asReadonly();
+  readonly paginas = computed(() => Math.max(1, Math.ceil(this._total() / this.limite)));
+
+  readonly ultimaAtualizacao = computed(() => this._resumo()?.totais.ultima_atualizacao ?? null);
+  readonly ultimaAtualizacaoFormatada = computed(() => this.formatarDataHora(this.ultimaAtualizacao()));
+  readonly proximaAtualizacaoFormatada = computed(() => this.proximaAtualizacao(this.ultimaAtualizacao()));
+
+  readonly kpis = computed((): KpiEstoque => {
+    const t = this._resumo()?.totais;
+    return {
+      qtdItens: Number(t?.quantidade_total ?? 0),
+      produtos: Number(t?.produtos ?? 0),
+      valorEstoqueTotal: Number(t?.valor_custo ?? 0),
+      produtosComSaldo: Number(t?.produtos_com_saldo ?? 0),
+      itensSaldoNegativo: Number(t?.itens_saldo_negativo ?? 0),
+    };
+  });
+
+  readonly valorPorEmpresa = computed((): RankingEstoqueItem[] => {
+    const total = Number(this._resumo()?.totais.valor_custo ?? 0);
+    return (this._resumo()?.por_empresa ?? []).map(e => ({
+      nome: e.nome,
+      valor: Number(e.valor ?? 0),
+      percentual: total > 0 ? Number(e.valor ?? 0) / total * 100 : 0,
+      diasAtrasoMedio: 0,
+    }));
+  });
+
+  readonly distribuicaoPorEmpresa = computed((): GrupoFatia[] =>
+    this.valorPorEmpresa().slice(0, 8).map((item, i) => ({
+      label: item.nome,
+      percentual: Math.round(item.percentual),
+      cor: PALETA[i % PALETA.length],
+    })),
+  );
+
+  readonly maioresProdutos = computed((): RankingEstoqueItem[] => {
+    const total = Number(this._resumo()?.totais.valor_custo ?? 0);
+    return (this._resumo()?.maiores_produtos ?? []).map(item => ({
+      nome: item.nome,
+      valor: Number(item.valor ?? 0),
+      percentual: total > 0 ? Number(item.valor ?? 0) / total * 100 : 0,
+      diasAtrasoMedio: 0,
+    }));
+  });
+
+  readonly porGrupo = computed((): GrupoFatia[] => {
+    const grupos = this._resumo()?.por_grupo ?? [];
+    const total = grupos.reduce((s, g) => s + Number(g.valor ?? 0), 0);
+    return grupos.map((g, i) => ({
+      label: g.nome,
+      percentual: total > 0 ? Math.round(Number(g.valor ?? 0) / total * 100) : 0,
+      cor: PALETA[i % PALETA.length],
+    }));
+  });
+
+  constructor() {
+    effect(() => {
+      const logado = this.auth.logado();
+      this.empresaFilter.selecionadas();
+      this.empresaFilter.todasSelecionadas();
+      if (!logado) return;
+      untracked(() => {
+        this.pagina.set(1);
+        this.carregar();
+      });
+    });
+  }
+
   formatarDataHora(data: string | null | undefined): string {
     if (!data) return '-';
     const dt = new Date(data.replace(' ', 'T'));
+    if (Number.isNaN(dt.getTime())) return '-';
     return new Intl.DateTimeFormat('pt-BR', {
-      day: '2-digit', month: '2-digit', year: 'numeric',
-      hour: '2-digit', minute: '2-digit',
+      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
     }).format(dt);
   }
 
   proximaAtualizacao(data: string | null | undefined): string {
     if (!data) return '-';
     const dt = new Date(data.replace(' ', 'T'));
+    if (Number.isNaN(dt.getTime())) return '-';
     dt.setMinutes(dt.getMinutes() + 30);
     return new Intl.DateTimeFormat('pt-BR', {
-      day: '2-digit', month: '2-digit', year: 'numeric',
-      hour: '2-digit', minute: '2-digit',
+      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
     }).format(dt);
   }
 
-  readonly ultimaAtualizacao = computed(() => {
-    const lista = this._todosBrutos();
-    if (!lista.length) return null;
-    return lista.map(x => x.ultima_atualizacao).sort().at(-1) ?? null;
-  });
-
-  readonly ultimaAtualizacaoFormatada = computed(() =>
-    this.formatarDataHora(this.ultimaAtualizacao()),
-  );
-  readonly proximaAtualizacaoFormatada = computed(() =>
-    this.proximaAtualizacao(this.ultimaAtualizacao()),
-  );
-
-  // ─── Pipeline de filtros (empresa vem do EmpresaFilterService global
-  private readonly _baseEmpresa = computed(() => {
-    const brutos   = this._todosBrutos();
-    const empresas = this.empresaFilter.selecionadas();
-    if (empresas.size === 0) return brutos;
-    return brutos.filter(i => empresas.has(Number(i.id_empresa)));
-  });
-
-  private _filtrarPorGrupo(lista: ItemEstoque[]): ItemEstoque[] {
-    const grupo = this.filtroGrupo();
-    if (grupo.size === 0) return lista;
-    return lista.filter(i => grupo.has(i.grupo));
-  }
-  private _filtrarPorPecas(lista: ItemEstoque[]): ItemEstoque[] {
-    const pessoas = this.filtroPecas();
-    if (pessoas.size === 0) return lista;
-    return lista.filter(c => pessoas.has(Number(c.codigo_produto)));
-  }
-
-  /** Itens já filtrados por empresa + Grupo. Cada linha é o saldo **/
-  private readonly _itensFiltrados = computed(() => {
-    let lista = this._baseEmpresa();
-
-    lista = this._filtrarPorGrupo(lista);
-    lista = this._filtrarPorPecas(lista);
-
-    return lista;
-  });
-
-  readonly opcoesGrupo = computed((): string[] => {
-    const base = this._baseEmpresa();
-    const set  = new Set<string>();
-    base.forEach(i => set.add(i.grupo));
-    return Array.from(set).sort();
-  });
-
-  readonly opcoesPecas = computed((): FiltroOpcao[] => {
-    const base = this._baseEmpresa();
-
-    const mapa = new Map<number, FiltroOpcao>();
-
-    base.forEach(item => {
-      const id = Number(item.codigo_produto);
-
-      if (!mapa.has(id)) {
-        mapa.set(id, {
-          id,
-          nome: `${item.codigo_produto} - ${item.produto_descricao}`,
-        });
-      }
-    });
-
-    return Array.from(mapa.values()).sort(
-      (a, b) => a.id - b.id
-    );
-  });
-
-  // ─── Cálculo do valor total do estoque ──────────────────────────
-  private _valorTotalItem(item: ItemEstoque): number {
-    return Number(item.valor_estoque_custo ?? 0) * Number(item.qtd_estoque ?? 0);
-  }
-
-  // ─── KPIs — computed reativo, direto sobre _itensFiltrados ────
-  readonly kpis = computed((): KpiEstoque => {
-    const atual = this._itensFiltrados();
-    const qtdItensAtual  = atual.reduce((s, i) => s + Number(i.qtd_estoque ?? 0), 0);
-    const valorAtual      = atual.reduce((s, i) => s + i.valor_estoque_custo, 0);
-    const saldoAtual      = atual.filter(i => i.possui_saldo).length;
-
-    const qtdFisicaAtual  = qtdItensAtual;
-    const custoMedioAtual = qtdFisicaAtual ? valorAtual / qtdFisicaAtual : 0;
-
+  private filtros(): EstoqueFiltros {
+    const todas = this.empresaFilter.todasSelecionadas();
+    const selecionadas = [...this.empresaFilter.selecionadas()].sort((a, b) => a - b);
     return {
-      qtdItens:          qtdItensAtual,
-      valorEstoqueTotal: valorAtual,
-      produtosComSaldo:  saldoAtual,
-      custoMedioGeral:   custoMedioAtual,
+      ...(todas ? {} : { id_empresa: selecionadas }),
+      sem_empresas: !todas && selecionadas.length === 0,
+      busca: this.busca().trim() || undefined,
+      categoria: this.categoria().trim() || undefined,
+      status: this.status(),
+      pagina: this.pagina(),
+      limite: this.limite,
+      ordenar: 'descricao',
+      direcao: 'asc',
     };
-  });
-
-  // ─── Agrupamento de filiais — pega só o primeiro "nome" da
-  private _nomeGrupoEmpresa(
-    nome_empresa: string | null | undefined
-  ): string {
-    const primeiro = nome_empresa?.trim().split(/\s+/)[0];
-    return primeiro || 'Sem empresa';
   }
 
-  // ─── Valor por empresa (bar) ───────────────────────────────────
-  readonly valorPorEmpresa = computed((): RankingEstoqueItem[] => {
-    const atual = this._itensFiltrados();
-
-    const total = atual.reduce(
-      (s, i) => s + this._valorTotalItem(i),
-      0
-    );
-
-    const map = new Map<string, number>();
-
-    atual.forEach(i => {
-      const key = this._nomeGrupoEmpresa(i.empresa_nome);
-
-      map.set(
-        key,
-        (map.get(key) ?? 0) + this._valorTotalItem(i)
-      );
-    });
-
-    return Array.from(map.entries())
-      .sort((a, b) => b[1] - a[1])
-      .map(([nome, valor]) => ({
-        nome,
-        valor,
-        percentual: total > 0 ? (valor / total) * 100 : 0,
-        diasAtrasoMedio: 0,
-      }));
-  });
-
-  // ─── Distribuição por empresa (donut) — mesmo dado, outra visão ──
-  readonly distribuicaoPorEmpresa = computed((): GrupoFatia[] => {
-    const ranking = this.valorPorEmpresa();
-    return ranking.slice(0, 8).map((item, i) => ({
-      label: item.nome,
-      percentual: Math.round(item.percentual),
-      cor: PALETA_CATEGORIAS[i % PALETA_CATEGORIAS.length],
-    }));
-  });
-
-  // ─── Maiores produtos em valor de estoque (bar) ───────────────
-  readonly maioresProdutos = computed((): RankingEstoqueItem[] => {
-    const atual = this._itensFiltrados();
-    const total = atual.reduce((s, i) => s + this._valorTotalItem(i), 0);
-
-    const map = new Map<string, number>();
-    atual.forEach(i => map.set(
-      i.produto_descricao,
-      (map.get(i.produto_descricao) ?? 0) + this._valorTotalItem(i)
-    ));
-
-    return Array.from(map.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 1000)
-      .map(([nome, valor]) => ({
-        nome,
-        valor,
-        percentual: total > 0 ? (valor / total) * 100 : 0,
-        diasAtrasoMedio: 0,
-      }));
-  });
-
-  // ─── Por Grupo (donut) — Elétrica, Motor, ... ─────────────
-  readonly porGrupo = computed((): GrupoFatia[] => {
-    const atual = this._itensFiltrados();
-    const total = atual.reduce((s, i) => s + this._valorTotalItem(i), 0) || 1;
-
-    const map = new Map<string, number>();
-    atual.forEach(i => map.set(
-      i.grupo,
-      (map.get(i.grupo) ?? 0) + this._valorTotalItem(i)
-    ));
-
-    return Array.from(map.entries())
-      .sort((a, b) => b[1] - a[1])
-      .map(([label, valor], i) => ({
-        label,
-        percentual: Math.round((valor / total) * 100),
-        cor: PALETA_CATEGORIAS[i % PALETA_CATEGORIAS.length],
-      }));
-  });
-
-  readonly produtosFiltrados = computed((): ItemEstoque[] => {
-    const base  = this._baseEmpresa();
-    const busca = this.busca().toLowerCase().trim();
-
-    return base.filter(i => {
-      if (busca) {
-        const campos = [
-          i.codigo_produto, i.produto_descricao, i.empresa_nome,
-          i.categoria, i.grupo, String(i.qtd_estoque), String(i.valor_estoque_custo),
-        ];
-        return campos.some(v => (v ?? '').toString().toLowerCase().includes(busca));
-      }
-      return true;
-    });
-  });
-
-  // ─── Carregamento ──────────────────────────────────────────────
   carregar(): void {
+    const filtros = this.filtros();
+    this.requisicao?.unsubscribe();
+    this._rows.set([]);
+    this._total.set(0);
+    this._resumo.set(null);
     this.carregando.set(true);
+    this.erro.set(null);
 
-    forkJoin({
-      atual: this.api.getEstoque(),
+    this.requisicao = forkJoin({
+      pagina: this.api.getEstoque(filtros),
+      resumo: this.api.getEstoqueResumo(filtros),
     }).subscribe({
-      next: ({ atual: resAtual }) => {
-        const brutos = (resAtual.data ?? []).map((i: EstoqueApiItem) => this.mapApiItem(i));
-        this._todosBrutos.set(brutos);
+      next: ({ pagina, resumo }) => {
+        this._rows.set(pagina.data.map(item => this.mapApiItem(item)));
+        this._total.set(pagina.total);
+        this._resumo.set(resumo);
         this.carregando.set(false);
       },
       error: err => {
         console.error('Erro ao carregar estoque:', err);
+        this.erro.set('Não foi possível carregar o estoque. Tente novamente.');
         this.carregando.set(false);
       },
     });
@@ -269,56 +169,45 @@ export class EstoqueService {
 
   private mapApiItem(item: EstoqueApiItem): ItemEstoque {
     return {
-      id_empresa:         Number(item.id_empresa ?? item.id_empresa),
-      codigo_empresa:     item.id_empresa,
-      empresa_nome:       item.empresa_nome,
-      codigo_produto:     item.codigo_produto,
-      produto_descricao:  item.produto_descricao,
-      categoria:          item.categoria,
-      grupo:              item.grupo,
-      data_processamento: item.data_processamento,
-      qtd_estoque:        Number(item.qtd_estoque ?? 0),
-      valor_estoque_custo:        Number(item.valor_estoque_custo ?? 0),
-      valor_estoque_venda:      Number(item.valor_estoque_venda ?? 0),
-      possui_saldo:       Number(item.qtd_estoque ?? 0) > 0,
-      ultima_atualizacao: String(item.ultima_atualizacao),
+      id_empresa: Number(item.id_empresa),
+      codigo_empresa: Number(item.id_empresa),
+      empresa_nome: item.empresa_nome ?? '',
+      codigo_produto: Number(item.codigo_produto),
+      produto_descricao: item.produto_descricao ?? '',
+      categoria: item.categoria ?? '',
+      grupo: item.grupo ?? '',
+      data_processamento: item.data_processamento ?? '',
+      qtd_estoque: Number(item.qtd_estoque ?? 0),
+      qtd_reservada: Number(item.qtd_reservada ?? 0),
+      custo_medio: item.custo_medio == null ? null : Number(item.custo_medio),
+      valor_estoque_custo: Number(item.valor_estoque_custo ?? 0),
+      valor_estoque_venda: Number(item.valor_estoque_venda ?? 0),
+      status_estoque: item.status_estoque,
+      possui_saldo: Number(item.qtd_estoque ?? 0) > 0,
+      ultima_atualizacao: String(item.ultima_atualizacao ?? ''),
     };
   }
 
-  // ─── Actions ──────────────────────────────────────────────────
-  setBusca(v: string) { this.busca.set(v); }
-
-  toggleGrupo(nome: string): void {
-    const nova = new Set(this.filtroGrupo());
-    nova.has(nome) ? nova.delete(nome) : nova.add(nome);
-    this.filtroGrupo.set(nova);
+  setBusca(valor: string): void { this.busca.set(valor); }
+  setCategoria(valor: string): void { this.categoria.set(valor); }
+  setStatus(valor: string): void {
+    this.status.set((valor || undefined) as EstoqueFiltros['status']);
   }
 
-  // ─── Filtro de cliente (id_pessoa) — mesma convenção do
-  togglePecas(id: number): void {
-    const nova = new Set(this.filtroPecas());
-    nova.has(id) ? nova.delete(id) : nova.add(id);
-    this.filtroPecas.set(nova);
+  aplicarFiltros(): void {
+    this.pagina.set(1);
+    this.carregar();
   }
 
-  toggleTodasPecas(): void {
-    const atual   = this.filtroPecas();
-    const opcoes  = this.opcoesPecas();
-
-    if (atual.size > 0 && atual.size === opcoes.length) {
-      this.filtroPecas.set(new Set());
-    } else {
-      this.filtroPecas.set(new Set(opcoes.map(o => o.id)));
-    }
+  paginaAnterior(): void {
+    if (this.pagina() <= 1) return;
+    this.pagina.update(p => p - 1);
+    this.carregar();
   }
 
-  toggleTodasGrupo(): void {
-    const atual  = this.filtroGrupo();
-    const opcoes = this.opcoesGrupo();
-    if (atual.size > 0 && atual.size === opcoes.length) {
-      this.filtroGrupo.set(new Set());
-    } else {
-      this.filtroGrupo.set(new Set(opcoes));
-    }
+  proximaPagina(): void {
+    if (this.pagina() >= this.paginas()) return;
+    this.pagina.update(p => p + 1);
+    this.carregar();
   }
 }

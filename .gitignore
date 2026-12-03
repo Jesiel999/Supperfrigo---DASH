@@ -20,8 +20,7 @@ yarn-debug.log*
 yarn-error.log*
 
 # Arquivos de ambiente locais
-src/environments/environment.local.ts
-src/environments/environment.dev.ts
+src/environments/*
 
 # IDEs
 .vscode/
@@ -50,3 +49,7 @@ coverage/
 
 #PODMAN
 Dockerfile
+nginx.*
+
+#DOCS 
+docs.*

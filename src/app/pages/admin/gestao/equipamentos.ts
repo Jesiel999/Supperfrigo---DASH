@@ -127,6 +127,8 @@ const FORM_VAZIO: EquipamentoPayload = {
             <tbody>
               @if (svc.carregando()) {
                 <tr><td colspan="8" class="cell-vazio">Carregando...</td></tr>
+              } @else if (svc.erroListagem()) {
+                <tr><td colspan="8" class="cell-vazio" role="alert">Não foi possível carregar os equipamentos.</td></tr>
               } @else if (svc.equipamentos().length === 0) {
                 <tr><td colspan="8" class="cell-vazio">Nenhum equipamento encontrado.</td></tr>
               } @else {
@@ -191,6 +193,10 @@ const FORM_VAZIO: EquipamentoPayload = {
           </div>
 
           <div class="modal-body">
+            @if (svc.falhasDropdowns().length) {
+              <p class="erro-form" role="alert">Falha ao carregar {{ svc.falhasDropdowns().join(', ') }}.</p>
+              <button type="button" class="btn-secundario" (click)="svc.carregarDropdowns()">Tentar novamente</button>
+            }
             <div class="form-grid">
               <label class="form-field">
                 <span>Nome *</span>
