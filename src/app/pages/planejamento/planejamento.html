@@ -1,0 +1,239 @@
+    <div class="layout">
+<div class="main">
+  <section class="content">
+    
+    <div class="page-heading">
+      <div><div class="eyebrow">CICLO ESTRATÉGICO</div><h1>Planejamento anual</h1><p>Transforme prioridades em objetivos, indicadores e execução acompanhável.</p></div>
+      <button *ngIf="editableScopes.length" class="primary" (click)="showCreate = !showCreate">＋ Novo planejamento</button>
+    </div>
+
+    <div class="notice error" *ngIf="error">{{ error }} <button (click)="load()">Tentar novamente</button></div>
+    <section class="create-card" *ngIf="showCreate">
+      <div class="card-title"><div><h2>Iniciar planejamento</h2><p>Selecione o escopo e o exercício.</p></div><button class="icon-btn" (click)="showCreate=false">×</button></div>
+      <form (ngSubmit)="createPlan()" class="create-form">
+        <label>Escopo<select name="scope" [(ngModel)]="newPlan.escopo_id" required><option [ngValue]="null" disabled>Escolha uma unidade</option><option *ngFor="let s of editableScopes" [ngValue]="s.escopo_id">{{ scopePath(s) }}</option></select></label>
+        <label>Exercício<input name="year" type="number" min="2000" max="2200" [(ngModel)]="newPlan.ano" required></label>
+        <label class="wide">Nome do ciclo<input name="title" [(ngModel)]="newPlan.titulo" required minlength="3" maxlength="180" placeholder="Ex.: Plano estratégico 2027"></label>
+        <button class="primary" [disabled]="saving">{{ saving ? 'Salvando…' : 'Criar planejamento' }}</button>
+      </form>
+    </section>
+
+<div class="toolbar">
+  <div class="toolbar-title"><h2>Seus ciclos</h2><p>{{ visiblePlans.length }} planejamento{{ visiblePlans.length === 1 ? '' : 's' }} disponível{{ visiblePlans.length === 1 ? '' : 'is' }}</p></div>
+  <div class="filters">
+    <label class="year-filter">Exercício<select aria-label="Filtrar por exercício" [(ngModel)]="yearFilter" (ngModelChange)="closeDetail()"><option [ngValue]="null">Todos</option><option *ngFor="let y of years" [ngValue]="y">{{ y }}</option></select></label>
+    <label>Unidade<select aria-label="Filtrar por unidade" [(ngModel)]="scopeFilter" (ngModelChange)="resetUnitFilter()"><option [ngValue]="null">Todas as unidades</option><option *ngFor="let s of orderedScopes" [ngValue]="s.escopo_id">{{ scopePath(s) }}</option></select></label>
+    <label>Responsável
+      <select [(ngModel)]="responsibleFilter" (ngModelChange)="closeDetail()">
+        <option value="">Todos os responsáveis</option>
+        <option *ngFor="let name of responsibleNames" [value]="name">{{ name }}</option>
+      </select>
+    </label>
+  </div>
+</div>
+<section class="panel progress-report" *ngIf="scopes.length">
+  <div class="card-title">
+    <h2>Avanço do planejamento</h2>
+    <label>Agrupar por
+      <select [(ngModel)]="progressGroup">
+        <option value="empresa">Empresa</option>
+        <option value="filial">Filial / área</option>
+        <option value="responsavel">Responsável</option>
+      </select>
+    </label>
+  </div>
+  <div class="progress-report-table">
+    <table *ngIf="progressRows as rows">
+      <thead><tr><th scope="col">{{ progressGroup === 'empresa' ? 'Empresa' : progressGroup === 'filial' ? 'Filial / área' : 'Responsável' }}</th><th scope="col">Objetivos</th><th scope="col">Avanço</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let row of rows">
+          <th scope="row">{{ row.label }}</th><td>{{ row.objetivos }}</td>
+          <td class="report-progress"><div class="progress" aria-hidden="true"><span [style.width.%]="row.progresso"></span></div>{{ row.progresso | number:'1.0-2' }}%</td>
+        </tr>
+        <tr *ngIf="!rows.length"><td colspan="3">Nenhuma unidade disponível para os filtros selecionados.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+<div class="plan-grid" *ngIf="visiblePlans.length; else empty">
+      <button class="plan-card" *ngFor="let p of visiblePlans" (click)="open(p)">
+        <div class="plan-top"><span class="plan-year">{{ p.ano }}</span><span class="badge" [class.approved]="p.status==='aprovado'">{{ statusLabel(p.status) }}</span></div>
+        <h3>{{ p.titulo }}</h3><p class="scope">⌖ {{ p.escopo_nome }}</p>
+        <div class="progress-label"><span>Progresso médio</span><b>{{ p.progresso_pct | number:'1.0-0' }}%</b></div>
+        <div class="progress"><span [style.width.%]="p.progresso_pct"></span></div>
+        <div class="plan-foot"><span>{{ p.objetivos }} objetivos</span><span>Abrir ciclo <b>→</b></span></div>
+      </button>
+    </div>
+    <ng-template #empty><div class="empty"><div class="empty-icon">↗</div><h3>Nenhum ciclo encontrado</h3><p>Crie um planejamento para começar a organizar metas e objetivos.</p><button *ngIf="editableScopes.length" class="secondary" (click)="showCreate=true">Criar planejamento</button></div></ng-template>
+
+    <section class="detail" *ngIf="detail">
+  <header class="detail-head">
+    <div class="detail-title">
+      <button class="back" type="button" (click)="closeDetail()">← <span>Voltar aos ciclos</span></button>
+      <div class="eyebrow">CICLO {{ detail.ano }} <span>·</span> {{ detail.escopo_nome }}</div>
+      <h2>{{ detail.titulo }}</h2>
+      <p *ngIf="detailScope?.tipo === 'filial'">Responsáveis da unidade · {{ detailResponsibles }}</p>
+    </div>
+    <div class="detail-actions">
+      <label *ngIf="editableDetail" class="cover-upload">{{ detail.capa ? 'Trocar capa' : 'Adicionar capa' }}<input aria-label="Imagem de capa" type="file" accept="image/jpeg,image/png,image/webp" [disabled]="saving" (change)="uploadCover($event, detail)"></label>
+      <button *ngIf="screen==='Objetivos' && editableDetail" class="secondary" type="button" (click)="showTarget=!showTarget">＋ Meta anual</button>
+    </div>
+  </header>
+  <img *ngIf="detail.capa" class="detail-cover" [src]="detail.capa" alt="Capa do planejamento">
+      <p class="board-feedback" *ngIf="moveNotice" role="status">{{ moveNotice }}</p>
+<nav aria-label="Seções do planejamento" class="plan-tabs"><button *ngFor="let tab of tabs" [attr.aria-current]="screen===tab?'page':null" (click)="screen=tab">{{ tab }}</button></nav>
+<section *ngIf="screen === 'Kanban'" class="panel">
+  <div class="card-title">
+    <h2>Kanban de ações</h2>
+    <label>Ano do prazo
+      <select [(ngModel)]="boardYear">
+        <option *ngFor="let year of boardYears" [ngValue]="year">{{ year }}</option>
+      </select>
+    </label>
+  </div>
+  <nav class="quarter-tabs" aria-label="Trimestre do Kanban">
+    <button *ngFor="let quarter of quarters" type="button" class="secondary"
+      [attr.aria-pressed]="boardQuarter === quarter" (click)="boardQuarter = quarter">Q{{ quarter }}</button>
+  </nav>
+  <p class="board-hint" *ngIf="editableDetail">Arraste pelo título do cartão para alterar sua situação. Ações pendentes de trimestres encerrados podem ser prorrogadas nos detalhes.</p>
+  <p *ngIf="!detail.objetivos.length">Cadastre um objetivo e suas ações para iniciar o quadro.</p>
+  <div class="kanban" cdkDropListGroup>
+    <section *ngFor="let col of columns" class="kanban-column" cdkDropList
+      [cdkDropListData]="col.key" [cdkDropListDisabled]="!editableDetail"
+      [cdkDropListSortingDisabled]="true" (cdkDropListDropped)="dropCard($event)">
+      <ng-container *ngIf="columnCards(detail, col.key) as cards">
+        <h5>{{ col.label }} <small>{{ cards.length }}</small></h5>
+        <div *ngFor="let a of cards; trackBy: trackCard" class="action-box" cdkDrag
+          [cdkDragData]="a" [cdkDragDisabled]="!editableDetail || pendingMoves.has(a.acao_id)">
+          <div class="mini-row action-handle" cdkDragHandle>{{ a.o_que }}</div>
+          <small class="action-deadline">{{ a.quando_fim | date:'dd/MM/yyyy' }} · {{ a.responsavel_texto }}</small>
+          <details>
+            <summary>Detalhes da ação</summary>
+            <label *ngIf="editableDetail">Situação
+              <select [disabled]="pendingMoves.has(a.acao_id)" [value]="a.status" (change)="moveAction(a,$event)">
+                <option *ngFor="let column of columns" [value]="column.key">{{ column.label }}</option>
+              </select>
+            </label>
+            <p><b>Objetivo</b> · {{ a.goalName }}</p>
+            <p><b>Indicador</b> · {{ a.kpiName }}</p>
+            <ng-container *ngTemplateOutlet="extensionForm; context: { $implicit: a }"></ng-container>
+            <div class="finance-line">
+              <span>Custo {{ a.custo_realizado | currency:'BRL' }} / {{ a.custo_previsto | currency:'BRL' }}</span>
+              <span>Despesa {{ a.despesa_realizada | currency:'BRL' }} / {{ a.despesa_prevista | currency:'BRL' }}</span>
+            </div>
+            <form *ngIf="editableDetail" class="measure-row" (ngSubmit)="recordActionActuals(a)">
+              <input type="number" min="0" step="0.01" name="actualcost-{{a.acao_id}}" [(ngModel)]="actionActuals[a.acao_id+'-cost']" placeholder="Custo realizado">
+              <input type="number" min="0" step="0.01" name="actualexpense-{{a.acao_id}}" [(ngModel)]="actionActuals[a.acao_id+'-expense']" placeholder="Despesa realizada">
+              <button class="secondary small">Salvar valores</button>
+            </form>
+            <h5>Fases da ação</h5>
+            <label *ngFor="let t of a.tarefas" class="task-row">
+              <input type="checkbox" [disabled]="!editableDetail" [checked]="t.status==='concluida'" (change)="toggleTask(t)">
+              <span>{{ t.nome }}</span><small>{{ t.status==='concluida'?'Concluída':'Em aberto' }}</small>
+            </label>
+            <form *ngIf="editableDetail" class="inline-form task-form" (ngSubmit)="createActionTask(a)">
+              <input name="task-{{a.acao_id}}" [(ngModel)]="taskNames[a.acao_id]" placeholder="Etapa executável" required minlength="2">
+              <button class="secondary small" [disabled]="saving">＋ Etapa</button>
+            </form>
+            <ng-container *ngTemplateOutlet="actionHistory; context: { $implicit: a }"></ng-container>
+          </details>
+        </div>
+      </ng-container>
+    </section>
+  </div>
+</section>
+
+<ng-template #extensionForm let-action>
+  <details *ngIf="canExtend(action)">
+    <summary>Prorrogar prazo</summary>
+    <form class="action-editor" (ngSubmit)="extendAction(action, due.value, reason.value)">
+      <label>Novo prazo<input #due type="date" [min]="detail.data_referencia" required></label>
+      <label>Motivo<textarea #reason minlength="2" maxlength="1000" required></textarea></label>
+      <button class="secondary" [disabled]="pendingMoves.has(action.acao_id)">Registrar prorrogação</button>
+    </form>
+  </details>
+</ng-template>
+
+<ng-template #actionHistory let-action>
+  <details (toggle)="loadHistory(action, $event)">
+    <summary>Histórico da ação</summary>
+    <div *ngFor="let entry of history[action.acao_id]">
+      <strong>{{ entry.autor }}</strong> · {{ entry.criado_em | date:'dd/MM/yyyy HH:mm' }}
+      <p>{{ entry.texto }}</p>
+      <img *ngIf="entry.imagem" [src]="entry.imagem" alt="Imagem do registro" style="max-width:100%">
+    </div>
+    <form *ngIf="editableDetail" (ngSubmit)="postHistory(action, note, photo)">
+      <textarea #note maxlength="4000" placeholder="Registrar atualização"></textarea>
+      <input #photo type="file" accept="image/png,image/jpeg,image/webp">
+      <button class="secondary" [disabled]="saving">Registrar no histórico</button>
+    </form>
+  </details>
+</ng-template>
+<ng-template #actionForm let-g><form class="action-editor" #af="ngForm" (ngSubmit)="createAction(g)"><h4>{{ editActionId ? 'Editar ação' : 'Nova ação' }}</h4><label>O que será feito?<input name="o_que" [(ngModel)]="actionDraft.o_que" required></label><label>Por quê?<textarea name="por_que" [(ngModel)]="actionDraft.por_que" required></textarea></label><label>Quem é responsável?<input name="responsavel_texto" [(ngModel)]="actionDraft.responsavel_texto" required></label><label>Onde?<input name="onde" [(ngModel)]="actionDraft.onde" required></label><label>Quando começa?<input name="quando_inicio" [(ngModel)]="actionDraft.quando_inicio" required type="date"></label><label>Quando termina?<input name="quando_fim" [(ngModel)]="actionDraft.quando_fim" [readonly]="editActionDue !== null && isClosed(editActionDue)" required type="date"></label><label>Como será feito?<textarea name="como" [(ngModel)]="actionDraft.como" required></textarea></label><label>Quanto · Custo previsto (R$)<input name="custo_previsto" [(ngModel)]="actionDraft.custo_previsto" required type="number" min="0" step="0.01"></label><label>Quanto · Despesa prevista (R$)<input name="despesa_prevista" [(ngModel)]="actionDraft.despesa_prevista" required type="number" min="0" step="0.01"></label><label>KPI<select name="kpi" [(ngModel)]="actionDraft.kpi_id"><option [ngValue]="null">Sem KPI</option><option *ngFor="let k of g.kpis" [ngValue]="k.kpi_id">{{ k.nome }}</option></select></label><footer><button class="primary" [disabled]="saving || af.invalid">Salvar ação</button><button type="button" class="secondary" (click)="actionOpenFor=null">Cancelar</button></footer></form></ng-template><section class="panel five-panel" *ngIf="screen==='5W2H'"><h2>Planos de ação 5W2H</h2><p *ngIf="!detail.objetivos.length">Adicione um objetivo para criar a primeira ação.</p><section class="five-group" *ngFor="let g of detail.objetivos"><header><div><small>Objetivo</small><h3>{{ g.nome }}</h3></div><button *ngIf="editableDetail" class="secondary" (click)="startAction(g)">＋ Nova ação</button></header><ng-container *ngIf="actionOpenFor===g.objetivo_id && !editActionId"><ng-container *ngTemplateOutlet="actionForm;context:{$implicit:g}"></ng-container></ng-container><details *ngFor="let a of g.acoes"><summary>{{ a.o_que }} <small>{{ a.responsavel_texto }} · {{ quarterLabel(a.quando_fim) }} · {{ a.quando_fim | date:'dd/MM/yyyy' }}</small></summary><button *ngIf="editableDetail" class="secondary" (click)="startAction(g,a)">Editar ação</button><ng-container *ngIf="actionOpenFor===g.objetivo_id && editActionId===a.acao_id; else readAction"><ng-container *ngTemplateOutlet="actionForm;context:{$implicit:g}"></ng-container></ng-container><ng-template #readAction><ng-container *ngTemplateOutlet="extensionForm; context: { $implicit: a }"></ng-container><dl><dt>O quê</dt><dd>{{ a.o_que }}</dd><dt>Por quê</dt><dd>{{ a.por_que }}</dd><dt>Onde</dt><dd>{{ a.onde }}</dd><dt>Quando</dt><dd>{{ a.quando_inicio }} — {{ a.quando_fim }}</dd><dt>Quem</dt><dd>{{ a.responsavel_texto }}</dd><dt>Como</dt><dd>{{ a.como }}</dd><dt>Quanto</dt><dd>Custo previsto / realizado: {{ a.custo_previsto | currency:'BRL' }} / {{ a.custo_realizado | currency:'BRL' }} · Despesa prevista / realizada: {{ a.despesa_prevista | currency:'BRL' }} / {{ a.despesa_realizada | currency:'BRL' }}</dd></dl><ng-container *ngTemplateOutlet="actionHistory; context: { $implicit: a }"></ng-container></ng-template></details></section></section>
+<section class="panel swot-panel" *ngIf="screen==='SWOT'">
+        <h3>Matriz SWOT</h3>
+        <div class="swot-matrix">
+          <section *ngFor="let q of quadrants" class="swot-cell" [attr.data-kind]="q.key">
+            <small>{{ q.origin }}</small><h4>{{ q.label }}</h4>
+            <ul *ngIf="swotItems(q.key) as items">
+              <li *ngFor="let item of items">{{ item.descricao }} <small *ngIf="item.impacto">Impacto {{ item.impacto }}/5</small><details *ngIf="editableDetail"><summary>Editar fator</summary><form class="action-editor" (ngSubmit)="saveFactor(item,sq.value,sd.value,sc.value,si.value)"><label>Quadrante<select #sq><option *ngFor="let x of quadrants" [value]="x.key" [selected]="x.key===item.quadrante">{{ x.label }}</option></select></label><label>Descrição<textarea #sd [value]="item.descricao" required></textarea></label><label>Categoria<input #sc [value]="item.categoria || ''"></label><label>Impacto (1–5)<input #si type="number" min="1" max="5" [value]="item.impacto ?? ''"></label><button class="secondary">Salvar fator</button></form></details></li>
+              <li class="swot-empty" *ngIf="!items.length">Nenhum fator registrado</li>
+            </ul>
+          </section>
+        </div>
+        <details *ngIf="editableDetail"><summary>Adicionar fator à matriz</summary><form class="assessment-form" (ngSubmit)="createSwot()"><select name="swotquad" [(ngModel)]="swotDraft.quadrante"><option value="forca">Força</option><option value="fraqueza">Fraqueza</option><option value="oportunidade">Oportunidade</option><option value="ameaca">Ameaça</option></select><input name="swotcat" [(ngModel)]="swotDraft.categoria" placeholder="Categoria"><select name="impact" [(ngModel)]="swotDraft.impacto"><option [ngValue]="null">Impacto</option><option [ngValue]="1">1 · Baixo</option><option [ngValue]="3">3 · Médio</option><option [ngValue]="5">5 · Alto</option></select><textarea name="swotdesc" [(ngModel)]="swotDraft.descricao" placeholder="Descreva o fator" required></textarea><button class="secondary small">＋ Registrar</button></form></details>
+      </section>
+            <section *ngIf="screen === 'Retrospectiva'" class="panel">
+        <h3>Retrospectiva</h3>
+        <form *ngIf="editableDetail" class="assessment-form" #retroForm="ngForm" (ngSubmit)="createRetrospective()">
+          <label>Resultado<select name="retrotype" [(ngModel)]="retroDraft.tipo">
+            <option value="falha">Falha</option><option value="sucesso">Sucesso</option>
+          </select></label>
+          <label>Descrição<textarea name="retrodesc" [(ngModel)]="retroDraft.descricao" required minlength="2"></textarea></label>
+          <button class="secondary small" [disabled]="retroForm.invalid">Registrar</button>
+        </form>
+        <div class="assessment-item" *ngFor="let item of detail.retrospectiva">
+          <b>{{ item.tipo === 'falha' ? 'Falha' : item.tipo === 'sucesso' ? 'Sucesso' : 'Em andamento' }}</b>
+          <span>{{ item.descricao }}</span>
+        </div>
+        <p *ngIf="!detail.retrospectiva.length">Nenhum registro de retrospectiva.</p>
+      </section>
+      <article *ngIf="screen === 'Objetivos' && childPlans.length" class="panel">
+        <h3>Unidades do ciclo</h3>
+        <p>Avanço consolidado · {{ detail.progresso_pct | number:'1.0-2' }}%</p>
+        <div class="child-plans">
+          <button *ngFor="let child of childPlans" class="secondary" (click)="open(child)">
+            {{ child.escopo_nome }} · {{ child.progresso_pct | number:'1.0-2' }}%
+          </button>
+        </div>
+      </article>
+<ng-container *ngIf="screen==='Objetivos'">
+      <section class="create-card target-form" *ngIf="showTarget && editableDetail"><div class="card-title"><div><h2>Meta e desdobramento trimestral</h2><p>Valores para os quatro trimestres do exercício.</p></div><button class="icon-btn" (click)="showTarget=false">×</button></div><form class="entry-form" (ngSubmit)="createTarget()"><div class="form-row"><input name="targetname" [(ngModel)]="targetDraft.nome" placeholder="Nome da meta" required><select name="targettype" [(ngModel)]="targetDraft.tipo"><option value="receita">Receita</option><option value="operacional">Operacional</option><option value="outro">Outra</option></select><input name="targetunit" [(ngModel)]="targetDraft.unidade" placeholder="Unidade (R$, %, unidades)" required><input name="targetyear" type="number" [(ngModel)]="targetDraft.valor_anual" placeholder="Meta anual" required></div><div class="form-row"><label>Q1<input name="q1" type="number" [(ngModel)]="targetDraft.trimestres[0]" required></label><label>Q2<input name="q2" type="number" [(ngModel)]="targetDraft.trimestres[1]" required></label><label>Q3<input name="q3" type="number" [(ngModel)]="targetDraft.trimestres[2]" required></label><label>Q4<input name="q4" type="number" [(ngModel)]="targetDraft.trimestres[3]" required></label><button class="primary small" [disabled]="saving">Salvar meta</button></div></form></section>
+      <section class="target-grid" *ngIf="detail.metas.length"><article class="target-card" *ngFor="let m of detail.metas"><div class="target-title"><div><small>{{ m.tipo==='receita'?'META DE RECEITA':'META '+m.tipo.toUpperCase() }}</small><h3>{{ m.nome }}</h3></div><b>{{ m.valor_anual | number:'1.0-2' }} {{ m.unidade }}</b></div><div class="quarter-grid"><div *ngFor="let q of m.trimestres" class="quarter"><small>Q{{ q.trimestre }}</small><b>{{ q.valor_realizado ?? '—' }} / {{ q.valor_meta }} {{ m.unidade }}</b><span>Real: {{ q.progresso_pct | number:'1.0-0' }}% · Objetivos: {{ q.progresso_objetivos_pct | number:'1.0-0' }}%</span><input *ngIf="editableDetail" aria-label="Realizado no trimestre" type="number" placeholder="Atualizar realizado" [(ngModel)]="targetActuals[m.meta_id+'-'+q.trimestre]"><button *ngIf="editableDetail" class="secondary small" (click)="recordTargetActual(m,q)">Registrar realizado</button></div></div><div class="target-links" *ngIf="editableDetail"><span>Objetivos que contribuem:</span><div *ngFor="let g of detail.objetivos" class="link-target"><span>{{ g.nome }}</span><button class="secondary small" (click)="linkGoalTarget(g,m)">Vincular</button></div></div></article></section>
+      <div class="detail-grid">
+        <article class="panel"><div class="card-title"><div><h3>Objetivos estratégicos</h3><p>Desdobramento e indicadores de resultado.</p></div><button *ngIf="editableDetail" class="secondary small" (click)="showGoal=!showGoal">＋ Objetivo</button></div>
+          <form class="inline-form" *ngIf="showGoal && editableDetail" (ngSubmit)="createGoal()"><input name="goalName" [(ngModel)]="goalName" placeholder="Nome do objetivo" required minlength="3"><input name="goalDescription" [(ngModel)]="goalDescription" placeholder="Descrição (opcional)"><button class="primary small" [disabled]="saving">Adicionar</button></form>
+          <div class="goal-list" *ngIf="detail.objetivos.length; else noGoals"><article class="goal" *ngFor="let g of detail.objetivos"><div class="goal-head"><div><span class="goal-status">{{ statusLabel(g.status) }}</span><h4>{{ g.nome }}</h4><p *ngIf="g.descricao">{{ g.descricao }}</p></div><b>{{ g.progresso_pct | number:'1.0-0' }}%</b></div><div class="progress"><span [style.width.%]="g.progresso_pct"></span></div>
+            <details *ngIf="editableDetail"><summary>Editar objetivo</summary><form class="action-editor" (ngSubmit)="saveGoal(g,gn.value,gd.value)"><label>Objetivo<input #gn [value]="g.nome" required minlength="3"></label><label>Descrição<textarea #gd [value]="g.descricao || ''"></textarea></label><button class="primary">Salvar objetivo</button></form></details><div class="goal-actions" *ngIf="editableDetail"><button class="secondary small" (click)="kpiOpenFor=kpiOpenFor===g.objetivo_id?null:g.objetivo_id">＋ KPI</button></div>
+            <form class="entry-form" *ngIf="editableDetail && kpiOpenFor===g.objetivo_id" (ngSubmit)="createKpi(g)"><b>Novo indicador</b><div class="form-row"><input name="kpiname" [(ngModel)]="kpiDraft.nome" placeholder="Nome do KPI" required><input name="kpiunit" [(ngModel)]="kpiDraft.unidade" placeholder="Unidade (%, R$, qtd.)" required><input name="kpitarget" type="number" [(ngModel)]="kpiDraft.valor_meta" placeholder="Meta" required></div><div class="form-row"><select name="kpiperiod" [(ngModel)]="kpiDraft.periodicidade"><option value="mensal">Mensal</option><option value="trimestral">Trimestral</option><option value="semanal">Semanal</option><option value="anual">Anual</option></select><select name="kpidirection" [(ngModel)]="kpiDraft.direcao"><option value="maior_melhor">Maior é melhor</option><option value="menor_melhor">Menor é melhor</option></select><select name="kpiorigin" [(ngModel)]="kpiDraft.origem_progresso"><option value="medicao">Valor medido</option><option value="execucao">Execução dos planos</option></select><button class="primary small" [disabled]="saving">Salvar KPI</button></div></form>
+            <div *ngFor="let k of g.kpis" class="kpi-record"><div class="mini-row"><span>{{ k.nome }} · {{ k.progresso_pct | number:'1.0-0' }}% atingido</span><b>{{ k.origem_progresso==='execucao'?'progresso pela execução':'lançar valor' }}</b></div><form *ngIf="editableDetail && k.origem_progresso!=='execucao'" class="measure-row" (ngSubmit)="recordKpi(k)"><input type="number" name="actual-{{k.kpi_id}}" [(ngModel)]="kpiActuals[k.kpi_id]" placeholder="Valor atual"><button class="secondary small">Registrar medição</button></form></div>
+            
+            <form *ngIf="editableDetail" class="quarter-progress" (ngSubmit)="updateGoalQuarter(g)"><span>Avanço trimestral do objetivo</span><select name="goal-quarter-{{g.objetivo_id}}" [(ngModel)]="quarterDraft(g.objetivo_id).trimestre"><option [ngValue]="1">Q1</option><option [ngValue]="2">Q2</option><option [ngValue]="3">Q3</option><option [ngValue]="4">Q4</option></select><input name="goal-progress-{{g.objetivo_id}}" type="number" min="0" max="100" [(ngModel)]="quarterDraft(g.objetivo_id).progresso_pct" placeholder="%" required><input name="goal-delivery-{{g.objetivo_id}}" [(ngModel)]="quarterDraft(g.objetivo_id).descricao_entrega" placeholder="Entrega prevista"><button class="secondary small">Salvar trimestre</button></form>
+
+            <form *ngIf="editableDetail && childBranchPlans.length" class="measure-row" (ngSubmit)="deployGoal(g, branch.value)">
+              <label>Desdobrar objetivo para a filial<select #branch required>
+                <option value="">Escolha uma filial</option>
+                <option *ngFor="let child of childBranchPlans" [value]="child.planejamento_id">{{ child.escopo_nome }}</option>
+              </select></label>
+              <button class="secondary small" [disabled]="saving || !branch.value">Criar objetivo na filial</button>
+            </form>
+            <p class="muted" *ngIf="!g.acoes.length">Cadastre um plano 5W2H para desdobrar as tarefas executáveis.</p>
+          </article></div><ng-template #noGoals><div class="empty compact"><h3>Defina o primeiro objetivo</h3><p>Conecte objetivos às metas do ciclo e acompanhe os KPIs.</p></div></ng-template>
+        </article>
+        <aside class="panel side-panel"><h3>Resumo do ciclo</h3><div class="stat"><span>Objetivos</span><b>{{ detail.objetivos.length }}</b></div><div class="stat"><span>Metas cadastradas</span><b>{{ detail.metas.length }}</b></div><div class="stat"><span>Progresso geral</span><b>{{ detail.progresso_pct | number:'1.0-0' }}%</b></div><div class="quarter-note"><b>Próxima etapa</b><p>Cadastre metas trimestrais e KPIs para acompanhar resultados e avanço do ano.</p></div></aside>
+      </div>
+    </ng-container></section>
+    
+  </section>
+</div>
+    </div>

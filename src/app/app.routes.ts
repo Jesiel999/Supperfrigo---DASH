@@ -28,6 +28,16 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'planejamento',
+    canActivate: [authGuard],
+    loadComponent: () => import('./layout/shell/shell').then(m => m.ShellComponent),
+    children: [
+      { path: '', pathMatch: 'full', canActivate: [permissaoGuard('planejamento_anual')],
+        data: menu('planejamento_anual', 'Planejamento Anual', 'Objetivos, KPIs, ações e acompanhamento estratégico por ciclo.', '🧭', 'Estratégia'),
+        loadComponent: () => import('./pages/planejamento/planejamento').then(m => m.PlanejamentoAnualComponent) },
+    ],
+  },
+  {
     path: 'financeiro',
     canActivate: [authGuard],
     loadComponent: () => import('./layout/shell/shell').then(m => m.ShellComponent),

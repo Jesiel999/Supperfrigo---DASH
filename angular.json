@@ -83,7 +83,9 @@
           "options": {
             "proxyConfig": "proxy.conf.json",
             "allowedHosts": [
-              "coruja.supperfrigo.com.br"
+              "coruja.supperfrigo.com.br",
+              "localhost",
+              "127.0.0.1"
             ]
           }
         }
