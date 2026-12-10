@@ -1,13 +1,19 @@
 const proxy = require('./proxy.conf.json');
 
+if (process.env.CORUJA_DASH_API_TARGET) {
+  for (const route of Object.values(proxy)) route.target = process.env.CORUJA_DASH_API_TARGET;
+}
+
 // Estas rotas compartilham o prefixo com endpoints da API.
-for (const prefix of ['/home', '/financeiro', '/estoque', '/telemetria']) {
+for (const prefix of ['/home', '/financeiro', '/estoque', '/telemetria', '/planejamento']) {
   proxy[prefix] = {
     ...proxy[prefix],
     bypass(request) {
       const isPageRequest = ['GET', 'HEAD'].includes(request.method)
         && request.headers.accept?.includes('text/html');
-      return isPageRequest ? '/index.html' : undefined;
+      const path = request.url?.split('?')[0];
+      const isPlanningPage = path === '/planejamento' || path === '/planejamento/';
+      return isPageRequest && (prefix !== '/planejamento' || isPlanningPage) ? '/index.html' : undefined;
     },
   };
 }

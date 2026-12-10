@@ -53,3 +53,6 @@ nginx.*
 
 #DOCS 
 docs.*
+
+#DEPLOY
+deploy

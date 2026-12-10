@@ -23,13 +23,627 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
   selector: 'app-planejamento-anual',
   standalone: true,
   imports: [CommonModule, FormsModule, CdkDrag, CdkDragHandle, CdkDropList, CdkDropListGroup],
-  templateUrl: './planejamento.html',
-  styleUrl: './planejamento.scss',
+  template: `
+        <div class="layout">
+    <div class="main">
+      <section class="content">
+
+        <div class="page-heading">
+          <div><div class="eyebrow">CICLO ESTRATÉGICO</div><h1>Planejamento anual</h1><p>Transforme prioridades em objetivos, indicadores e execução acompanhável.</p></div>
+          <button *ngIf="editableScopes.length" class="primary" (click)="openPlanForm()">＋ Novo planejamento</button>
+        </div>
+
+        <div class="notice error" *ngIf="scopeError || plansError" role="alert">
+          <p *ngIf="scopeError">{{ scopeError }}</p>
+          <p *ngIf="plansError">{{ plansError }}</p>
+          <button type="button" (click)="load()">Tentar novamente</button>
+        </div>
+        <div class="notice error" *ngIf="error" role="alert">{{ error }}</div>
+        <p *ngIf="loadingScopes || loadingPlans" role="status">Carregando unidades e ciclos…</p>
+        <p *ngIf="!loadingScopes && !scopeError && !scopes.length">Nenhuma unidade de planejamento está disponível para o seu usuário neste ambiente.</p>
+        <section class="create-card" *ngIf="showCreate">
+          <div class="card-title"><div><h2>Iniciar planejamento</h2><p>Selecione o escopo e o exercício.</p></div><button class="icon-btn" (click)="showCreate=false">×</button></div>
+          <form #createForm="ngForm" (ngSubmit)="createPlan()" class="create-form">
+            <label>Escopo<select name="scope" [(ngModel)]="newPlan.escopo_id" required><option [ngValue]="null" disabled>Escolha uma unidade</option><option *ngFor="let s of editableScopes" [ngValue]="s.escopo_id">{{ scopePath(s) }}</option></select></label>
+            <label>Exercício<input name="year" type="number" min="2000" max="2200" [(ngModel)]="newPlan.ano" required></label>
+            <label class="wide">Nome do ciclo<input name="title" [(ngModel)]="newPlan.titulo" required minlength="3" maxlength="180" placeholder="Ex.: Plano estratégico 2027"></label>
+            <button class="primary" [disabled]="saving || createForm.invalid || newPlan.titulo.trim().length < 3">{{ saving ? 'Salvando…' : 'Criar planejamento' }}</button>
+          </form>
+        </section>
+
+    <div class="toolbar">
+      <div class="toolbar-title"><h2>Seus ciclos</h2><p>{{ visiblePlans.length }} planejamento{{ visiblePlans.length === 1 ? '' : 's' }} disponível{{ visiblePlans.length === 1 ? '' : 'is' }}</p></div>
+      <div class="filters">
+        <label class="year-filter">Exercício<select aria-label="Filtrar por exercício" [(ngModel)]="yearFilter" (ngModelChange)="closeDetail()"><option [ngValue]="null">Todos</option><option *ngFor="let y of years" [ngValue]="y">{{ y }}</option></select></label>
+        <label>Unidade<select aria-label="Filtrar por unidade" [(ngModel)]="scopeFilter" (ngModelChange)="resetUnitFilter()"><option [ngValue]="null">Todas as unidades</option><option *ngFor="let s of orderedScopes" [ngValue]="s.escopo_id">{{ scopePath(s) }}</option></select></label>
+        <label>Responsável
+          <select [(ngModel)]="responsibleFilter" (ngModelChange)="closeDetail()">
+            <option value="">Todos os responsáveis</option>
+            <option *ngFor="let name of responsibleNames" [value]="name">{{ name }}</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <section class="panel progress-report" *ngIf="scopes.length">
+      <div class="card-title">
+        <h2>Avanço do planejamento</h2>
+        <label>Agrupar por
+          <select [(ngModel)]="progressGroup">
+            <option value="empresa">Empresa</option>
+            <option value="filial">Filial / área</option>
+            <option value="responsavel">Responsável</option>
+          </select>
+        </label>
+      </div>
+      <div class="progress-report-table">
+        <table *ngIf="progressRows as rows">
+          <thead><tr><th scope="col">{{ progressGroup === 'empresa' ? 'Empresa' : progressGroup === 'filial' ? 'Filial / área' : 'Responsável' }}</th><th scope="col">Objetivos</th><th scope="col">Avanço</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let row of rows">
+              <th scope="row">{{ row.label }}</th><td>{{ row.objetivos }}</td>
+              <td class="report-progress"><div class="progress" aria-hidden="true"><span [style.width.%]="row.progresso"></span></div>{{ row.progresso | number:'1.0-2' }}%</td>
+            </tr>
+            <tr *ngIf="!rows.length"><td colspan="3">Nenhuma unidade disponível para os filtros selecionados.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <div class="plan-grid" *ngIf="visiblePlans.length; else empty">
+          <button class="plan-card" *ngFor="let p of visiblePlans" (click)="open(p)">
+            <div class="plan-top"><span class="plan-year">{{ p.ano }}</span><span class="badge" [class.approved]="p.status==='aprovado'">{{ statusLabel(p.status) }}</span></div>
+            <h3>{{ p.titulo }}</h3><p class="scope">⌖ {{ p.escopo_nome }}</p>
+            <div class="progress-label"><span>Progresso médio</span><b>{{ p.progresso_pct | number:'1.0-0' }}%</b></div>
+            <div class="progress"><span [style.width.%]="p.progresso_pct"></span></div>
+            <div class="plan-foot"><span>{{ p.objetivos }} objetivos</span><span>Abrir ciclo <b>→</b></span></div>
+          </button>
+        </div>
+        <ng-template #empty><div class="empty" *ngIf="!loadingScopes && !loadingPlans && !scopeError && !plansError && scopes.length"><div class="empty-icon">↗</div><h3>Nenhum ciclo encontrado</h3><p>Crie um planejamento para começar a organizar metas e objetivos.</p><button *ngIf="editableScopes.length" class="secondary" (click)="openPlanForm()">Criar planejamento</button></div></ng-template>
+
+        <section class="detail" *ngIf="detail">
+      <header class="detail-head">
+        <div class="detail-title">
+          <button class="back" type="button" (click)="closeDetail()">← <span>Voltar aos ciclos</span></button>
+          <div class="eyebrow">CICLO {{ detail.ano }} <span>·</span> {{ detail.escopo_nome }}</div>
+          <h2>{{ detail.titulo }}</h2>
+          <p *ngIf="detailScope?.tipo === 'filial'">Responsáveis da unidade · {{ detailResponsibles }}</p>
+        </div>
+        <div class="detail-actions">
+          <label *ngIf="editableDetail" class="cover-upload">{{ detail.capa ? 'Trocar capa' : 'Adicionar capa' }}<input aria-label="Imagem de capa" type="file" accept="image/jpeg,image/png,image/webp" [disabled]="saving" (change)="uploadCover($event, detail)"></label>
+          <button *ngIf="screen==='Objetivos' && editableDetail" class="secondary" type="button" (click)="showTarget=!showTarget">＋ Meta anual</button>
+        </div>
+      </header>
+      <img *ngIf="detail.capa" class="detail-cover" [src]="detail.capa" alt="Capa do planejamento">
+          <p class="board-feedback" *ngIf="moveNotice" role="status">{{ moveNotice }}</p>
+    <nav aria-label="Seções do planejamento" class="plan-tabs"><button *ngFor="let tab of tabs" [attr.aria-current]="screen===tab?'page':null" (click)="screen=tab">{{ tab }}</button></nav>
+    <section *ngIf="screen === 'Kanban'" class="panel">
+      <div class="card-title">
+        <h2>Kanban de ações</h2>
+        <label>Ano do prazo
+          <select [(ngModel)]="boardYear">
+            <option *ngFor="let year of boardYears" [ngValue]="year">{{ year }}</option>
+          </select>
+        </label>
+      </div>
+      <nav class="quarter-tabs" aria-label="Trimestre do Kanban">
+        <button *ngFor="let quarter of quarters" type="button" class="secondary"
+          [attr.aria-pressed]="boardQuarter === quarter" (click)="boardQuarter = quarter">Q{{ quarter }}</button>
+      </nav>
+      <p class="board-hint" *ngIf="editableDetail">Arraste pelo título do cartão para alterar sua situação. Ações pendentes de trimestres encerrados podem ser prorrogadas nos detalhes.</p>
+      <p *ngIf="!detail.objetivos.length">Cadastre um objetivo e suas ações para iniciar o quadro.</p>
+      <div class="kanban" cdkDropListGroup>
+        <section *ngFor="let col of columns" class="kanban-column" cdkDropList
+          [cdkDropListData]="col.key" [cdkDropListDisabled]="!editableDetail"
+          [cdkDropListSortingDisabled]="true" (cdkDropListDropped)="dropCard($event)">
+          <ng-container *ngIf="columnCards(detail, col.key) as cards">
+            <h5>{{ col.label }} <small>{{ cards.length }}</small></h5>
+            <div *ngFor="let a of cards; trackBy: trackCard" class="action-box" cdkDrag
+              [cdkDragData]="a" [cdkDragDisabled]="!editableDetail || pendingMoves.has(a.acao_id)">
+              <div class="mini-row action-handle" cdkDragHandle>{{ a.o_que }}</div>
+              <small class="action-deadline">{{ a.quando_fim | date:'dd/MM/yyyy' }} · {{ a.responsavel_texto }}</small>
+              <details>
+                <summary>Detalhes da ação</summary>
+                <label *ngIf="editableDetail">Situação
+                  <select [disabled]="pendingMoves.has(a.acao_id)" [value]="a.status" (change)="moveAction(a,$event)">
+                    <option *ngFor="let column of columns" [value]="column.key">{{ column.label }}</option>
+                  </select>
+                </label>
+                <p><b>Objetivo</b> · {{ a.goalName }}</p>
+                <p><b>Indicador</b> · {{ a.kpiName }}</p>
+                <ng-container *ngTemplateOutlet="extensionForm; context: { $implicit: a }"></ng-container>
+                <div class="finance-line">
+                  <span>Custo {{ a.custo_realizado | currency:'BRL' }} / {{ a.custo_previsto | currency:'BRL' }}</span>
+                  <span>Despesa {{ a.despesa_realizada | currency:'BRL' }} / {{ a.despesa_prevista | currency:'BRL' }}</span>
+                </div>
+                <form *ngIf="editableDetail" class="measure-row" (ngSubmit)="recordActionActuals(a)">
+                  <input type="number" min="0" step="0.01" name="actualcost-{{a.acao_id}}" [(ngModel)]="actionActuals[a.acao_id+'-cost']" placeholder="Custo realizado">
+                  <input type="number" min="0" step="0.01" name="actualexpense-{{a.acao_id}}" [(ngModel)]="actionActuals[a.acao_id+'-expense']" placeholder="Despesa realizada">
+                  <button class="secondary small">Salvar valores</button>
+                </form>
+                <h5>Fases da ação</h5>
+                <label *ngFor="let t of a.tarefas" class="task-row">
+                  <input type="checkbox" [disabled]="!editableDetail" [checked]="t.status==='concluida'" (change)="toggleTask(t)">
+                  <span>{{ t.nome }}</span><small>{{ t.status==='concluida'?'Concluída':'Em aberto' }}</small>
+                </label>
+                <form *ngIf="editableDetail" class="inline-form task-form" (ngSubmit)="createActionTask(a)">
+                  <input name="task-{{a.acao_id}}" [(ngModel)]="taskNames[a.acao_id]" placeholder="Etapa executável" required minlength="2">
+                  <button class="secondary small" [disabled]="saving">＋ Etapa</button>
+                </form>
+                <ng-container *ngTemplateOutlet="actionHistory; context: { $implicit: a }"></ng-container>
+              </details>
+            </div>
+          </ng-container>
+        </section>
+      </div>
+    </section>
+
+    <ng-template #extensionForm let-action>
+      <details *ngIf="canExtend(action)">
+        <summary>Prorrogar prazo</summary>
+        <form class="action-editor" (ngSubmit)="extendAction(action, due.value, reason.value)">
+          <label>Novo prazo<input #due type="date" [min]="detail.data_referencia" required></label>
+          <label>Motivo<textarea #reason minlength="2" maxlength="1000" required></textarea></label>
+          <button class="secondary" [disabled]="pendingMoves.has(action.acao_id)">Registrar prorrogação</button>
+        </form>
+      </details>
+    </ng-template>
+
+    <ng-template #actionHistory let-action>
+      <details (toggle)="loadHistory(action, $event)">
+        <summary>Histórico da ação</summary>
+        <div *ngFor="let entry of history[action.acao_id]">
+          <strong>{{ entry.autor }}</strong> · {{ entry.criado_em | date:'dd/MM/yyyy HH:mm' }}
+          <p>{{ entry.texto }}</p>
+          <img *ngIf="entry.imagem" [src]="entry.imagem" alt="Imagem do registro" style="max-width:100%">
+        </div>
+        <form *ngIf="editableDetail" (ngSubmit)="postHistory(action, note, photo)">
+          <textarea #note maxlength="4000" placeholder="Registrar atualização"></textarea>
+          <input #photo type="file" accept="image/png,image/jpeg,image/webp">
+          <button class="secondary" [disabled]="saving">Registrar no histórico</button>
+        </form>
+      </details>
+    </ng-template>
+    <ng-template #actionForm let-g><form class="action-editor" #af="ngForm" (ngSubmit)="createAction(g)"><h4>{{ editActionId ? 'Editar ação' : 'Nova ação' }}</h4><label>O que será feito?<input name="o_que" [(ngModel)]="actionDraft.o_que" required></label><label>Por quê?<textarea name="por_que" [(ngModel)]="actionDraft.por_que" required></textarea></label><label>Quem é responsável?<input name="responsavel_texto" [(ngModel)]="actionDraft.responsavel_texto" required></label><label>Onde?<input name="onde" [(ngModel)]="actionDraft.onde" required></label><label>Quando começa?<input name="quando_inicio" [(ngModel)]="actionDraft.quando_inicio" required type="date"></label><label>Quando termina?<input name="quando_fim" [(ngModel)]="actionDraft.quando_fim" [readonly]="editActionDue !== null && isClosed(editActionDue)" required type="date"></label><label>Como será feito?<textarea name="como" [(ngModel)]="actionDraft.como" required></textarea></label><label>Quanto · Custo previsto (R$)<input name="custo_previsto" [(ngModel)]="actionDraft.custo_previsto" required type="number" min="0" step="0.01"></label><label>Quanto · Despesa prevista (R$)<input name="despesa_prevista" [(ngModel)]="actionDraft.despesa_prevista" required type="number" min="0" step="0.01"></label><label>KPI<select name="kpi" [(ngModel)]="actionDraft.kpi_id"><option [ngValue]="null">Sem KPI</option><option *ngFor="let k of g.kpis" [ngValue]="k.kpi_id">{{ k.nome }}</option></select></label><footer><button class="primary" [disabled]="saving || af.invalid">Salvar ação</button><button type="button" class="secondary" (click)="actionOpenFor=null">Cancelar</button></footer></form></ng-template><section class="panel five-panel" *ngIf="screen==='5W2H'"><h2>Planos de ação 5W2H</h2><p *ngIf="!detail.objetivos.length">Adicione um objetivo para criar a primeira ação.</p><section class="five-group" *ngFor="let g of detail.objetivos"><header><div><small>Objetivo</small><h3>{{ g.nome }}</h3></div><button *ngIf="editableDetail" class="secondary" (click)="startAction(g)">＋ Nova ação</button></header><ng-container *ngIf="actionOpenFor===g.objetivo_id && !editActionId"><ng-container *ngTemplateOutlet="actionForm;context:{$implicit:g}"></ng-container></ng-container><details *ngFor="let a of g.acoes"><summary>{{ a.o_que }} <small>{{ a.responsavel_texto }} · {{ quarterLabel(a.quando_fim) }} · {{ a.quando_fim | date:'dd/MM/yyyy' }}</small></summary><button *ngIf="editableDetail" class="secondary" (click)="startAction(g,a)">Editar ação</button><ng-container *ngIf="actionOpenFor===g.objetivo_id && editActionId===a.acao_id; else readAction"><ng-container *ngTemplateOutlet="actionForm;context:{$implicit:g}"></ng-container></ng-container><ng-template #readAction><ng-container *ngTemplateOutlet="extensionForm; context: { $implicit: a }"></ng-container><dl><dt>O quê</dt><dd>{{ a.o_que }}</dd><dt>Por quê</dt><dd>{{ a.por_que }}</dd><dt>Onde</dt><dd>{{ a.onde }}</dd><dt>Quando</dt><dd>{{ a.quando_inicio }} — {{ a.quando_fim }}</dd><dt>Quem</dt><dd>{{ a.responsavel_texto }}</dd><dt>Como</dt><dd>{{ a.como }}</dd><dt>Quanto</dt><dd>Custo previsto / realizado: {{ a.custo_previsto | currency:'BRL' }} / {{ a.custo_realizado | currency:'BRL' }} · Despesa prevista / realizada: {{ a.despesa_prevista | currency:'BRL' }} / {{ a.despesa_realizada | currency:'BRL' }}</dd></dl><ng-container *ngTemplateOutlet="actionHistory; context: { $implicit: a }"></ng-container></ng-template></details></section></section>
+    <section class="panel swot-panel" *ngIf="screen==='SWOT'">
+            <h3>Matriz SWOT</h3>
+            <div class="swot-matrix">
+              <section *ngFor="let q of quadrants" class="swot-cell" [attr.data-kind]="q.key">
+                <small>{{ q.origin }}</small><h4>{{ q.label }}</h4>
+                <ul *ngIf="swotItems(q.key) as items">
+                  <li *ngFor="let item of items">{{ item.descricao }} <small *ngIf="item.impacto">Impacto {{ item.impacto }}/5</small><details *ngIf="editableDetail"><summary>Editar fator</summary><form class="action-editor" (ngSubmit)="saveFactor(item,sq.value,sd.value,sc.value,si.value)"><label>Quadrante<select #sq><option *ngFor="let x of quadrants" [value]="x.key" [selected]="x.key===item.quadrante">{{ x.label }}</option></select></label><label>Descrição<textarea #sd [value]="item.descricao" required></textarea></label><label>Categoria<input #sc [value]="item.categoria || ''"></label><label>Impacto (1–5)<input #si type="number" min="1" max="5" [value]="item.impacto ?? ''"></label><button class="secondary">Salvar fator</button></form></details></li>
+                  <li class="swot-empty" *ngIf="!items.length">Nenhum fator registrado</li>
+                </ul>
+              </section>
+            </div>
+            <details *ngIf="editableDetail"><summary>Adicionar fator à matriz</summary><form class="assessment-form" (ngSubmit)="createSwot()"><select name="swotquad" [(ngModel)]="swotDraft.quadrante"><option value="forca">Força</option><option value="fraqueza">Fraqueza</option><option value="oportunidade">Oportunidade</option><option value="ameaca">Ameaça</option></select><input name="swotcat" [(ngModel)]="swotDraft.categoria" placeholder="Categoria"><select name="impact" [(ngModel)]="swotDraft.impacto"><option [ngValue]="null">Impacto</option><option [ngValue]="1">1 · Baixo</option><option [ngValue]="3">3 · Médio</option><option [ngValue]="5">5 · Alto</option></select><textarea name="swotdesc" [(ngModel)]="swotDraft.descricao" placeholder="Descreva o fator" required></textarea><button class="secondary small">＋ Registrar</button></form></details>
+          </section>
+                <section *ngIf="screen === 'Retrospectiva'" class="panel">
+            <h3>Retrospectiva</h3>
+            <form *ngIf="editableDetail" class="assessment-form" #retroForm="ngForm" (ngSubmit)="createRetrospective()">
+              <label>Resultado<select name="retrotype" [(ngModel)]="retroDraft.tipo">
+                <option value="falha">Falha</option><option value="sucesso">Sucesso</option>
+              </select></label>
+              <label>Descrição<textarea name="retrodesc" [(ngModel)]="retroDraft.descricao" required minlength="2"></textarea></label>
+              <button class="secondary small" [disabled]="retroForm.invalid">Registrar</button>
+            </form>
+            <div class="assessment-item" *ngFor="let item of detail.retrospectiva">
+              <b>{{ item.tipo === 'falha' ? 'Falha' : item.tipo === 'sucesso' ? 'Sucesso' : 'Em andamento' }}</b>
+              <span>{{ item.descricao }}</span>
+            </div>
+            <p *ngIf="!detail.retrospectiva.length">Nenhum registro de retrospectiva.</p>
+          </section>
+          <article *ngIf="screen === 'Objetivos' && childPlans.length" class="panel">
+            <h3>Unidades do ciclo</h3>
+            <p>Avanço consolidado · {{ detail.progresso_pct | number:'1.0-2' }}%</p>
+            <div class="child-plans">
+              <button *ngFor="let child of childPlans" class="secondary" (click)="open(child)">
+                {{ child.escopo_nome }} · {{ child.progresso_pct | number:'1.0-2' }}%
+              </button>
+            </div>
+          </article>
+    <ng-container *ngIf="screen==='Objetivos'">
+          <section class="create-card target-form" *ngIf="showTarget && editableDetail"><div class="card-title"><div><h2>Meta e desdobramento trimestral</h2><p>Valores para os quatro trimestres do exercício.</p></div><button class="icon-btn" (click)="showTarget=false">×</button></div><form class="entry-form" (ngSubmit)="createTarget()"><div class="form-row"><input name="targetname" [(ngModel)]="targetDraft.nome" placeholder="Nome da meta" required><select name="targettype" [(ngModel)]="targetDraft.tipo"><option value="receita">Receita</option><option value="operacional">Operacional</option><option value="outro">Outra</option></select><input name="targetunit" [(ngModel)]="targetDraft.unidade" placeholder="Unidade (R$, %, unidades)" required><input name="targetyear" type="number" [(ngModel)]="targetDraft.valor_anual" placeholder="Meta anual" required></div><div class="form-row"><label>Q1<input name="q1" type="number" [(ngModel)]="targetDraft.trimestres[0]" required></label><label>Q2<input name="q2" type="number" [(ngModel)]="targetDraft.trimestres[1]" required></label><label>Q3<input name="q3" type="number" [(ngModel)]="targetDraft.trimestres[2]" required></label><label>Q4<input name="q4" type="number" [(ngModel)]="targetDraft.trimestres[3]" required></label><button class="primary small" [disabled]="saving">Salvar meta</button></div></form></section>
+          <section class="target-grid" *ngIf="detail.metas.length"><article class="target-card" *ngFor="let m of detail.metas"><div class="target-title"><div><small>{{ m.tipo==='receita'?'META DE RECEITA':'META '+m.tipo.toUpperCase() }}</small><h3>{{ m.nome }}</h3></div><b>{{ m.valor_anual | number:'1.0-2' }} {{ m.unidade }}</b></div><div class="quarter-grid"><div *ngFor="let q of m.trimestres" class="quarter"><small>Q{{ q.trimestre }}</small><b>{{ q.valor_realizado ?? '—' }} / {{ q.valor_meta }} {{ m.unidade }}</b><span>Real: {{ q.progresso_pct | number:'1.0-0' }}% · Objetivos: {{ q.progresso_objetivos_pct | number:'1.0-0' }}%</span><input *ngIf="editableDetail" aria-label="Realizado no trimestre" type="number" placeholder="Atualizar realizado" [(ngModel)]="targetActuals[m.meta_id+'-'+q.trimestre]"><button *ngIf="editableDetail" class="secondary small" (click)="recordTargetActual(m,q)">Registrar realizado</button></div></div><div class="target-links" *ngIf="editableDetail"><span>Objetivos que contribuem:</span><div *ngFor="let g of detail.objetivos" class="link-target"><span>{{ g.nome }}</span><button class="secondary small" (click)="linkGoalTarget(g,m)">Vincular</button></div></div></article></section>
+          <div class="detail-grid">
+            <article class="panel"><div class="card-title"><div><h3>Objetivos estratégicos</h3><p>Desdobramento e indicadores de resultado.</p></div><button *ngIf="editableDetail" class="secondary small" (click)="showGoal=!showGoal">＋ Objetivo</button></div>
+              <form class="inline-form" *ngIf="showGoal && editableDetail" (ngSubmit)="createGoal()"><input name="goalName" [(ngModel)]="goalName" placeholder="Nome do objetivo" required minlength="3"><input name="goalDescription" [(ngModel)]="goalDescription" placeholder="Descrição (opcional)"><button class="primary small" [disabled]="saving">Adicionar</button></form>
+              <div class="goal-list" *ngIf="detail.objetivos.length; else noGoals"><article class="goal" *ngFor="let g of detail.objetivos"><div class="goal-head"><div><span class="goal-status">{{ statusLabel(g.status) }}</span><h4>{{ g.nome }}</h4><p *ngIf="g.descricao">{{ g.descricao }}</p></div><b>{{ g.progresso_pct | number:'1.0-0' }}%</b></div><div class="progress"><span [style.width.%]="g.progresso_pct"></span></div>
+                <details *ngIf="editableDetail"><summary>Editar objetivo</summary><form class="action-editor" (ngSubmit)="saveGoal(g,gn.value,gd.value)"><label>Objetivo<input #gn [value]="g.nome" required minlength="3"></label><label>Descrição<textarea #gd [value]="g.descricao || ''"></textarea></label><button class="primary">Salvar objetivo</button></form></details><div class="goal-actions" *ngIf="editableDetail"><button class="secondary small" (click)="kpiOpenFor=kpiOpenFor===g.objetivo_id?null:g.objetivo_id">＋ KPI</button></div>
+                <form class="entry-form" *ngIf="editableDetail && kpiOpenFor===g.objetivo_id" (ngSubmit)="createKpi(g)"><b>Novo indicador</b><div class="form-row"><input name="kpiname" [(ngModel)]="kpiDraft.nome" placeholder="Nome do KPI" required><input name="kpiunit" [(ngModel)]="kpiDraft.unidade" placeholder="Unidade (%, R$, qtd.)" required><input name="kpitarget" type="number" [(ngModel)]="kpiDraft.valor_meta" placeholder="Meta" required></div><div class="form-row"><select name="kpiperiod" [(ngModel)]="kpiDraft.periodicidade"><option value="mensal">Mensal</option><option value="trimestral">Trimestral</option><option value="semanal">Semanal</option><option value="anual">Anual</option></select><select name="kpidirection" [(ngModel)]="kpiDraft.direcao"><option value="maior_melhor">Maior é melhor</option><option value="menor_melhor">Menor é melhor</option></select><select name="kpiorigin" [(ngModel)]="kpiDraft.origem_progresso"><option value="medicao">Valor medido</option><option value="execucao">Execução dos planos</option></select><button class="primary small" [disabled]="saving">Salvar KPI</button></div></form>
+                <div *ngFor="let k of g.kpis" class="kpi-record"><div class="mini-row"><span>{{ k.nome }} · {{ k.progresso_pct | number:'1.0-0' }}% atingido</span><b>{{ k.origem_progresso==='execucao'?'progresso pela execução':'lançar valor' }}</b></div><form *ngIf="editableDetail && k.origem_progresso!=='execucao'" class="measure-row" (ngSubmit)="recordKpi(k)"><input type="number" name="actual-{{k.kpi_id}}" [(ngModel)]="kpiActuals[k.kpi_id]" placeholder="Valor atual"><button class="secondary small">Registrar medição</button></form></div>
+
+                <form *ngIf="editableDetail" class="quarter-progress" (ngSubmit)="updateGoalQuarter(g)"><span>Avanço trimestral do objetivo</span><select name="goal-quarter-{{g.objetivo_id}}" [(ngModel)]="quarterDraft(g.objetivo_id).trimestre"><option [ngValue]="1">Q1</option><option [ngValue]="2">Q2</option><option [ngValue]="3">Q3</option><option [ngValue]="4">Q4</option></select><input name="goal-progress-{{g.objetivo_id}}" type="number" min="0" max="100" [(ngModel)]="quarterDraft(g.objetivo_id).progresso_pct" placeholder="%" required><input name="goal-delivery-{{g.objetivo_id}}" [(ngModel)]="quarterDraft(g.objetivo_id).descricao_entrega" placeholder="Entrega prevista"><button class="secondary small">Salvar trimestre</button></form>
+
+                <form *ngIf="editableDetail && childBranchPlans.length" class="measure-row" (ngSubmit)="deployGoal(g, branch.value)">
+                  <label>Desdobrar objetivo para a filial<select #branch required>
+                    <option value="">Escolha uma filial</option>
+                    <option *ngFor="let child of childBranchPlans" [value]="child.planejamento_id">{{ child.escopo_nome }}</option>
+                  </select></label>
+                  <button class="secondary small" [disabled]="saving || !branch.value">Criar objetivo na filial</button>
+                </form>
+                <p class="muted" *ngIf="!g.acoes.length">Cadastre um plano 5W2H para desdobrar as tarefas executáveis.</p>
+              </article></div><ng-template #noGoals><div class="empty compact"><h3>Defina o primeiro objetivo</h3><p>Conecte objetivos às metas do ciclo e acompanhe os KPIs.</p></div></ng-template>
+            </article>
+            <aside class="panel side-panel"><h3>Resumo do ciclo</h3><div class="stat"><span>Objetivos</span><b>{{ detail.objetivos.length }}</b></div><div class="stat"><span>Metas cadastradas</span><b>{{ detail.metas.length }}</b></div><div class="stat"><span>Progresso geral</span><b>{{ detail.progresso_pct | number:'1.0-0' }}%</b></div><div class="quarter-note"><b>Próxima etapa</b><p>Cadastre metas trimestrais e KPIs para acompanhar resultados e avanço do ano.</p></div></aside>
+          </div>
+        </ng-container></section>
+
+      </section>
+    </div>
+        </div>
+  `,
+  styles: [`
+    :host {
+      display: block;
+      min-width: 0;
+      min-height: 100%;
+      color: var(--text);
+    }
+
+    .layout {
+      --plan-bg: var(--bg);
+      --plan-surface: var(--surface);
+      --plan-card: var(--card);
+      --plan-line: var(--border);
+      --plan-text: var(--text);
+      --plan-muted: var(--text-secondary, var(--muted));
+      --plan-accent: var(--accent);
+      --plan-accent-hover: var(--accent-hover, var(--accent));
+      --plan-positive: var(--pos, #34d399);
+      --plan-info: var(--info, #38bdf8);
+      --plan-warning: var(--warn, #fb923c);
+      --plan-negative: var(--neg, #f43f5e);
+      width: 100%;
+      min-width: 0;
+      color: var(--plan-text);
+      font: 400 14px/1.5 'Outfit', 'Segoe UI', sans-serif;
+    }
+
+    .main,
+    .content { width: 100%; min-width: 0; }
+    .content { max-width: 1480px; margin-inline: auto; padding: 0; }
+
+    h1, h2, h3, h4, h5, p { margin: 0; }
+    h1, h2, h3, h4, h5 { color: var(--plan-text); letter-spacing: -.02em; }
+    p { color: var(--plan-muted); }
+    button, input, select, textarea { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible,
+    textarea:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--plan-info);
+      outline-offset: 2px;
+    }
+
+    .page-heading {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin: 4px 0 28px;
+    }
+    .eyebrow {
+      margin-bottom: 8px;
+      color: var(--plan-accent);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+    }
+    .page-heading h1 { font-size: clamp(26px, 3vw, 36px); line-height: 1.15; }
+    .page-heading p { margin-top: 8px; max-width: 62ch; font-size: 15px; }
+
+    .primary, .secondary, .icon-btn, .back, .cover-upload {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 9px 14px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.2;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color .15s ease, border-color .15s ease, transform .15s ease;
+    }
+    .primary { background: var(--plan-accent); color: #fff; }
+    .primary:hover:not(:disabled) { background: var(--plan-accent-hover); transform: translateY(-1px); }
+    .primary:disabled, .secondary:disabled { opacity: .55; cursor: not-allowed; }
+    .secondary, .cover-upload { border-color: var(--plan-line); background: var(--plan-surface); color: var(--plan-text); }
+    .secondary:hover:not(:disabled), .cover-upload:hover { border-color: var(--plan-accent); }
+    .small { min-height: 34px; padding: 7px 10px; font-size: 13px; }
+    .icon-btn { width: 40px; padding: 0; border-color: var(--plan-line); background: var(--plan-surface); font-size: 22px; }
+    .back { min-height: 32px; justify-content: flex-start; padding: 4px 0; border: 0; background: transparent; color: var(--plan-muted); }
+    .back:hover { color: var(--plan-accent); }
+
+    .notice {
+      margin: 0 0 18px;
+      padding: 12px 14px;
+      border: 1px solid color-mix(in srgb, var(--plan-negative) 38%, var(--plan-line));
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--plan-negative) 10%, var(--plan-card));
+      color: var(--plan-text);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      margin: 30px 0 14px;
+    }
+    .toolbar-title h2 { font-size: 21px; }
+    .toolbar-title p { margin-top: 3px; font-size: 13px; }
+    .filters { display: flex; align-items: flex-end; gap: 12px; }
+    .filters label, .create-form label, .assessment-form label, .action-editor label,
+    .entry-form label, .cover-upload {
+      display: grid;
+      gap: 6px;
+      min-width: 0;
+      color: var(--plan-muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .filters select { min-width: 175px; }
+    input, select, textarea {
+      width: 100%;
+      min-width: 0;
+      min-height: 42px;
+      padding: 9px 11px;
+      border: 1px solid var(--plan-line);
+      border-radius: 8px;
+      background: var(--plan-surface);
+      color: var(--plan-text);
+    }
+    textarea { min-height: 96px; resize: vertical; }
+    input::placeholder, textarea::placeholder { color: var(--plan-muted); opacity: .8; }
+    input[type=checkbox] { width: 18px; min-height: 18px; accent-color: var(--plan-accent); }
+
+    .create-card, .panel, .empty {
+      min-width: 0;
+      padding: 22px;
+      border: 1px solid var(--plan-line);
+      border-radius: 14px;
+      background: var(--plan-card);
+      color: var(--plan-text);
+      box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow-color, #000) 8%, transparent);
+    }
+    .create-card { margin: 18px 0; }
+    .card-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+    .card-title h2, .panel h2 { font-size: 20px; }
+    .card-title p { margin-top: 4px; font-size: 14px; }
+    .create-form { display: grid; grid-template-columns: minmax(180px, 1.3fr) minmax(130px, .7fr) minmax(220px, 2fr) auto; align-items: end; gap: 14px; }
+    .create-form .primary { white-space: nowrap; }
+
+    .plan-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+      gap: 16px;
+      margin-top: 18px;
+    }
+    .plan-card {
+      display: flex;
+      min-width: 0;
+      min-height: 220px;
+      flex-direction: column;
+      align-items: stretch;
+      padding: 20px;
+      border: 1px solid var(--plan-line);
+      border-radius: 14px;
+      background: var(--plan-card);
+      color: var(--plan-text);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color .16s ease, transform .16s ease, box-shadow .16s ease;
+    }
+    .plan-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--plan-accent) 55%, var(--plan-line)); box-shadow: 0 10px 26px color-mix(in srgb, var(--shadow-color, #000) 12%, transparent); }
+    .plan-card h3 { margin: 16px 0 5px; font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
+    .plan-top, .plan-foot, .progress-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .plan-year { color: var(--plan-accent); font-size: 13px; font-weight: 700; }
+    .badge { padding: 5px 9px; border-radius: 999px; background: var(--tint-2, color-mix(in srgb, var(--plan-muted) 14%, transparent)); color: var(--plan-muted); font-size: 11px; font-weight: 600; }
+    .badge.approved { background: color-mix(in srgb, var(--plan-positive) 16%, var(--plan-card)); color: var(--plan-positive); }
+    .scope { font-size: 13px; }
+    .progress-label { margin-top: auto; padding-top: 20px; color: var(--plan-muted); font-size: 12px; }
+    .progress-label b { color: var(--plan-text); font-size: 14px; }
+    .progress { height: 7px; overflow: hidden; margin-top: 7px; border-radius: 99px; background: var(--tint-2, color-mix(in srgb, var(--plan-muted) 15%, transparent)); }
+    .progress span { display: block; height: 100%; border-radius: inherit; background: var(--plan-positive); transition: width .25s ease; }
+    .plan-foot { margin-top: 14px; color: var(--plan-muted); font-size: 12px; }
+    .plan-foot span:last-child { color: var(--plan-accent); font-weight: 600; }
+    .empty { display: grid; justify-items: center; gap: 10px; margin-top: 18px; padding: 48px 24px; text-align: center; }
+    .empty h3 { font-size: 19px; }
+    .empty p { max-width: 48ch; }
+    .empty-icon { color: var(--plan-accent); font-size: 32px; }
+    .empty.compact { margin: 0; padding: 30px 18px; }
+
+    .detail { min-width: 0; margin-top: 28px; }
+    .detail-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
+    .detail-title { min-width: 0; }
+    .detail-title .eyebrow { margin: 10px 0 4px; }
+    .detail-title h2 { font-size: clamp(22px, 2.8vw, 30px); line-height: 1.2; overflow-wrap: anywhere; }
+    .detail-title p { margin-top: 5px; }
+    .detail-actions { display: flex; align-items: center; gap: 9px; }
+    .cover-upload { position: relative; display: inline-flex; min-height: 38px; padding: 8px 12px; white-space: nowrap; }
+    .cover-upload input { position: absolute; width: 1px; height: 1px; min-height: 1px; overflow: hidden; opacity: 0; }
+    .detail-cover { display: block; width: 100%; max-height: 220px; margin: 0 0 18px; border: 1px solid var(--plan-line); border-radius: 12px; object-fit: cover; }
+    .plan-tabs { position: sticky; z-index: 2; top: 0; display: flex; gap: 5px; overflow-x: auto; margin: 0 0 16px; padding: 6px; border: 1px solid var(--plan-line); border-radius: 11px; background: var(--plan-surface); scrollbar-width: thin; }
+    .plan-tabs button { flex: 0 0 auto; min-height: 38px; padding: 8px 14px; border: 0; border-radius: 8px; background: transparent; color: var(--plan-muted); font-weight: 600; cursor: pointer; }
+    .plan-tabs button[aria-current=page] { background: var(--plan-accent); color: #fff; }
+    .panel { margin-bottom: 16px; }
+    .panel > h2, .panel > h3 { margin-bottom: 8px; }
+    .detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 290px); align-items: start; gap: 16px; }
+    .detail-grid > .panel { min-width: 0; }
+    .side-panel { position: sticky; top: 70px; }
+    .stat { display: flex; justify-content: space-between; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--plan-line); color: var(--plan-muted); }
+    .stat b { color: var(--plan-text); }
+    .quarter-note { margin-top: 16px; padding: 14px; border-radius: 10px; background: var(--tint-1, color-mix(in srgb, var(--plan-text) 5%, transparent)); }
+    .quarter-note p { margin-top: 5px; font-size: 13px; }
+
+    .goal-list { display: grid; gap: 12px; margin-top: 14px; }
+    .goal { min-width: 0; padding: 17px; border: 1px solid var(--plan-line); border-radius: 12px; background: var(--plan-surface); }
+    .goal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .goal-head h4 { margin: 7px 0 4px; font-size: 17px; }
+    .goal-head p { font-size: 14px; }
+    .goal-head > b { flex: 0 0 auto; color: var(--plan-positive); font-size: 20px; }
+    .goal-status { color: var(--plan-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+    .goal-actions, .inline-form, .measure-row, .form-row { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+    .goal-actions { margin-top: 12px; }
+    .inline-form { margin: 14px 0; }
+    .inline-form > * { flex: 1 1 180px; min-width: 0; }
+    .goal details, .action-box details { margin-top: 12px; }
+    summary { color: var(--plan-info); font-weight: 600; cursor: pointer; }
+    .kpi-record { margin-top: 12px; padding: 13px; border: 1px solid var(--plan-line); border-radius: 10px; background: var(--plan-card); }
+    .mini-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; color: var(--plan-text); font-weight: 600; }
+    .mini-row b { color: var(--plan-muted); font-size: 12px; font-weight: 500; }
+    .measure-row { margin-top: 10px; }
+    .measure-row input { flex: 1 1 180px; }
+    .entry-form, .assessment-form { display: grid; gap: 12px; margin-top: 14px; padding: 16px; border: 1px solid var(--plan-line); border-radius: 11px; background: var(--plan-bg); }
+    .entry-form > b { color: var(--plan-text); }
+    .quarter-progress { display: grid; grid-template-columns: 1fr auto minmax(80px, .45fr) minmax(140px, 1fr) auto; align-items: center; gap: 9px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--plan-line); }
+    .quarter-progress > span { color: var(--plan-muted); font-size: 13px; }
+    .muted { margin-top: 13px; color: var(--plan-muted); }
+
+    .target-grid { display: grid; gap: 14px; margin-bottom: 16px; }
+    .target-card { padding: 18px; border: 1px solid var(--plan-line); border-radius: 12px; background: var(--plan-card); }
+    .target-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+    .target-title small { color: var(--plan-muted); font-size: 11px; font-weight: 700; letter-spacing: .07em; }
+    .target-title h3 { margin-top: 4px; font-size: 17px; }
+    .target-title > b { color: var(--plan-positive); text-align: right; }
+    .quarter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+    .quarter { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--plan-line); border-radius: 10px; }
+    .quarter > small { color: var(--plan-accent); font-weight: 700; }
+    .quarter > b { font-size: 13px; overflow-wrap: anywhere; }
+    .quarter > span { color: var(--plan-muted); font-size: 12px; }
+    .target-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; color: var(--plan-muted); font-size: 13px; }
+    .link-target { display: inline-flex; align-items: center; gap: 6px; padding: 5px 7px 5px 10px; border: 1px solid var(--plan-line); border-radius: 99px; background: var(--plan-surface); color: var(--plan-text); }
+
+    .assessment-form { margin: 14px 0 4px; }
+    .assessment-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--plan-line); color: var(--plan-text); }
+    .assessment-item > b { min-width: 92px; color: var(--plan-accent); text-transform: capitalize; }
+    .assessment-item small { color: var(--plan-muted); }
+    .assessment-item span { min-width: 0; overflow-wrap: anywhere; }
+    .swot-panel { margin-top: 0; }
+    .swot-matrix { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+    .swot-cell { min-width: 0; padding: 18px; border: 1px solid var(--plan-line); border-left: 4px solid var(--quadrant); border-radius: 12px; background: color-mix(in srgb, var(--quadrant) 10%, var(--plan-card)); color: var(--plan-text); overflow-wrap: anywhere; }
+    .swot-cell[data-kind=forca] { --quadrant: #22c55e; }
+    .swot-cell[data-kind=fraqueza] { --quadrant: #ef4444; }
+    .swot-cell[data-kind=oportunidade] { --quadrant: #3b82f6; }
+    .swot-cell[data-kind=ameaca] { --quadrant: #eab308; }
+    .swot-cell > small { color: var(--plan-muted); font-size: 11px; font-weight: 600; }
+    .swot-cell h4 { margin: 5px 0 12px; font-size: 18px; }
+    .swot-cell ul { display: grid; gap: 8px; padding-left: 18px; }
+    .swot-cell li { line-height: 1.5; }
+    .swot-cell li small { display: block; color: var(--plan-muted); }
+    .swot-empty { list-style: none; margin-left: -18px; color: var(--plan-muted); }
+
+    .kanban { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 12px; max-width: 100%; overflow-x: auto; padding: 12px 1px 16px; scrollbar-width: thin; }
+    .kanban-column { min-width: 230px; min-height: 140px; padding: 12px; border: 1px solid var(--plan-line); border-top: 3px solid var(--column-color, var(--plan-muted)); border-radius: 12px; background: var(--plan-bg); }
+    .kanban-column:nth-child(1) { --column-color: var(--plan-muted); }
+    .kanban-column:nth-child(2) { --column-color: var(--plan-info); }
+    .kanban-column:nth-child(3) { --column-color: var(--plan-warning); }
+    .kanban-column:nth-child(4) { --column-color: var(--plan-positive); }
+    .kanban-column h5 { display: flex; justify-content: space-between; gap: 10px; margin: 2px 0 12px; font-size: 14px; }
+    .kanban-column h5 small { padding: 2px 8px; border-radius: 999px; background: var(--plan-surface); color: var(--plan-muted); }
+    .action-box { min-width: 0; margin: 9px 0; padding: 13px; border: 1px solid var(--plan-line); border-radius: 10px; background: var(--plan-card); overflow-wrap: anywhere; }
+    .action-box .mini-row { line-height: 1.4; }
+    .action-box p { margin: 9px 0; font-size: 13px; }
+    .action-box select { margin-top: 5px; }
+    .kanban-column.cdk-drop-list-receiving { outline: 2px dashed var(--plan-info); outline-offset: -3px; }
+    .action-box.cdk-drag-placeholder { opacity: .25; }
+    .cdk-drag-preview { background: var(--surface, #fff); box-shadow: 0 12px 28px #0004; }
+    .cdk-drag-animating { transition: transform 180ms cubic-bezier(.2, 0, 0, 1); }
+    .action-handle { font-weight: 600; overflow-wrap: anywhere; }
+    .cdk-drag:not(.cdk-drag-disabled) .action-handle { cursor: grab; }
+    .action-deadline { display: block; margin-bottom: 8px; color: var(--plan-muted); }
+    .quarter-tabs, .child-plans { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+    .quarter-tabs button[aria-pressed=true] { border-color: var(--plan-info); background: color-mix(in srgb, var(--plan-info) 15%, var(--plan-card)); }
+    .progress-report { margin-block: 12px 20px; }
+    .progress-report-table { overflow-x: auto; }
+    .progress-report table { width: 100%; border-collapse: collapse; text-align: left; }
+    .progress-report th, .progress-report td { padding: 9px 8px; border-bottom: 1px solid var(--plan-line); }
+    .report-progress { white-space: nowrap; }
+    .report-progress .progress { display: inline-block; vertical-align: middle; width: clamp(40px, 12vw, 120px); margin-inline-end: 10px; }
+    .board-hint, .board-feedback { color: var(--plan-muted); font-size: 13px; }
+    .finance-line { display: grid; gap: 5px; margin: 10px 0; color: var(--plan-muted); font-size: 12px; }
+    .task-row { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-top: 1px solid var(--plan-line); color: var(--plan-text); }
+    .task-row span { flex: 1; }
+    .task-row small { color: var(--plan-muted); }
+    .task-form { display: flex; gap: 8px; margin: 10px 0; }
+    .task-form input { flex: 1; }
+
+    .five-group { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--plan-line); }
+    .five-group > header, .five-group > details > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .five-group > header h3 { margin-top: 3px; font-size: 17px; }
+    .five-group > details { margin-top: 10px; padding: 12px; border: 1px solid var(--plan-line); border-radius: 10px; background: var(--plan-surface); }
+    .five-group > details summary { color: var(--plan-text); }
+    .five-group > details summary small { display: block; color: var(--plan-muted); font-weight: 400; }
+    .five-group dl { display: grid; grid-template-columns: minmax(90px, .3fr) minmax(0, 1fr); gap: 10px 14px; margin-top: 14px; }
+    .five-group dt { color: var(--plan-muted); font-weight: 600; }
+    .five-group dd { margin: 0; color: var(--plan-text); white-space: pre-line; overflow-wrap: anywhere; }
+    .action-editor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin: 12px 0; padding: 16px; border: 1px solid var(--plan-line); border-radius: 11px; background: var(--plan-bg); }
+    .action-editor h4, .action-editor footer { grid-column: 1 / -1; }
+    .action-editor footer { display: flex; gap: 9px; }
+    .action-editor label:has(textarea) { grid-column: span 2; }
+
+    @media (max-width: 1100px) {
+      .create-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .create-form .wide { grid-column: span 2; }
+      .kanban { grid-template-columns: repeat(4, minmax(240px, 1fr)); }
+      .detail-grid { grid-template-columns: minmax(0, 1fr) 240px; }
+    }
+
+    @media (max-width: 800px) {
+      .page-heading { align-items: flex-start; flex-direction: column; margin-bottom: 22px; }
+      .page-heading > .primary { width: 100%; }
+      .toolbar { align-items: stretch; flex-direction: column; gap: 12px; margin-top: 24px; }
+      .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .filters select { min-width: 0; }
+      .detail-head { align-items: flex-start; flex-direction: column; }
+      .detail-actions { width: 100%; flex-wrap: wrap; }
+      .detail-grid { grid-template-columns: minmax(0, 1fr); }
+      .side-panel { position: static; }
+      .quarter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .quarter-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .quarter-progress > span { grid-column: 1 / -1; }
+      .quarter-progress > button { grid-column: 1 / -1; }
+      .kanban { display: flex; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; }
+      .kanban-column { flex: 0 0 min(82vw, 330px); scroll-snap-align: start; }
+    }
+
+    @media (max-width: 560px) {
+      .content { padding: 0; }
+      .page-heading p { font-size: 14px; }
+      .create-card, .panel, .empty { padding: 16px; border-radius: 12px; }
+      .create-form { grid-template-columns: minmax(0, 1fr); }
+      .create-form .wide { grid-column: auto; }
+      .create-form .primary { width: 100%; }
+      .filters { grid-template-columns: minmax(0, 1fr); }
+      .plan-grid { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+      .plan-card { min-height: 200px; padding: 16px; }
+      .detail-actions > * { flex: 1 1 140px; }
+      .plan-tabs { margin-inline: -2px; }
+      .plan-tabs button { flex: 1 0 calc(50% - 6px); }
+      .swot-matrix { grid-template-columns: minmax(0, 1fr); }
+      .quarter-grid { grid-template-columns: minmax(0, 1fr); }
+      .target-title { flex-direction: column; }
+      .target-title > b { text-align: left; }
+      .goal { padding: 14px; }
+      .goal-head h4 { font-size: 16px; }
+      .goal-head > b { font-size: 18px; }
+      .action-editor { grid-template-columns: minmax(0, 1fr); padding: 13px; }
+      .action-editor h4, .action-editor footer, .action-editor label:has(textarea) { grid-column: auto; }
+      .action-editor footer { flex-direction: column; }
+      .action-editor footer button { width: 100%; }
+      .five-group dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+      .five-group dd { margin-bottom: 8px; }
+      .assessment-item { flex-direction: column; gap: 4px; }
+    }
+  `],
 })
 export class PlanejamentoAnualComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
-  private readonly base = `${environment.apiUrl}/api/planejamento`;
+  private readonly base = `${environment.apiUrl}/planejamento`;
   readonly tabs = ['Retrospectiva', 'SWOT', 'Objetivos', '5W2H', 'Kanban'];
   screen = 'Objetivos';
   scopeFilter: number | null = null;
@@ -181,7 +795,7 @@ export class PlanejamentoAnualComponent implements OnInit {
     this.error = '';
     this.moveNotice = '';
     const planId = this.detail?.planejamento_id;
-    this.http.patch(`${this.base}/v1/actions/${action.acao_id}/extension`, {
+    this.http.patch(`${this.base}/actions/${action.acao_id}/extension`, {
       prazo_anterior: action.quando_fim, novo_prazo: newDue, motivo: reason.trim(),
     }).subscribe({
       next: () => {
@@ -227,7 +841,7 @@ export class PlanejamentoAnualComponent implements OnInit {
     this.moveNotice = '';
     const planId = this.detail?.planejamento_id;
     this.pendingMoves.add(a.acao_id);
-    this.http.patch(this.base + '/v1/actions/' + a.acao_id + '/status', {status}).subscribe({
+    this.http.patch(this.base + '/actions/' + a.acao_id + '/status', {status}).subscribe({
       next: () => {
         this.pendingMoves.delete(a.acao_id);
         if (this.detail?.planejamento_id !== planId) return;
@@ -254,7 +868,7 @@ export class PlanejamentoAnualComponent implements OnInit {
     this.error = '';
     this.scopeError = '';
     this.loadingScopes = true;
-    this.http.get<Scope[]>(`${this.base}/v1/scopes`).pipe(finalize(() => {
+    this.http.get<Scope[]>(`${this.base}/scopes`).pipe(finalize(() => {
       this.loadingScopes = false;
       this.cdr.markForCheck();
     })).subscribe({
@@ -276,7 +890,7 @@ export class PlanejamentoAnualComponent implements OnInit {
   loadPlans(): void {
     this.plansError = '';
     this.loadingPlans = true;
-    this.http.get<Plan[]>(`${this.base}/v1/plans`).pipe(finalize(() => {
+    this.http.get<Plan[]>(`${this.base}/plans`).pipe(finalize(() => {
       this.loadingPlans = false;
       this.cdr.markForCheck();
     })).subscribe({
@@ -292,7 +906,7 @@ export class PlanejamentoAnualComponent implements OnInit {
     if (!value || this.saving) return;
     const planId=Number(value);
     this.saving=true;
-    this.http.post(this.base+'/v1/goals/'+g.objetivo_id+'/deploy/'+planId,{}).subscribe({
+    this.http.post(this.base+'/goals/'+g.objetivo_id+'/deploy/'+planId,{}).subscribe({
       next:()=>{this.saving=false;this.open({planejamento_id:planId});this.loadPlans();},
       error:e=>{this.saving=false;this.handleError(e);}
     });
@@ -300,7 +914,7 @@ export class PlanejamentoAnualComponent implements OnInit {
   history: Record<number,{autor:string;texto:string;criado_em:string;imagem:string|null}[]> = {};
   loadHistory(a: Action,event?: Event): void {
     if (event && !(event.target as HTMLDetailsElement).open) return;
-    this.http.get<typeof this.history[number]>(this.base+'/v1/actions/'+a.acao_id+'/history').subscribe({
+    this.http.get<typeof this.history[number]>(this.base+'/actions/'+a.acao_id+'/history').subscribe({
       next: rows => this.history[a.acao_id]=rows, error:e=>this.handleError(e)
     });
   }
@@ -318,7 +932,7 @@ export class PlanejamentoAnualComponent implements OnInit {
           reader.readAsDataURL(blob);
         });
       }
-      this.http.post(this.base+'/v1/actions/'+a.acao_id+'/history',{texto:note.value,imagem}).subscribe({
+      this.http.post(this.base+'/actions/'+a.acao_id+'/history',{texto:note.value,imagem}).subscribe({
         next:()=>{this.saving=false; note.value=''; photo.value=''; this.loadHistory(a);},
         error:e=>{this.saving=false;this.handleError(e);}
       });
@@ -349,7 +963,7 @@ export class PlanejamentoAnualComponent implements OnInit {
     this.saving = true;
     try {
       const blob=await this.prepareImage(file);
-      this.http.put(this.base + '/v1/plans/' + plan.planejamento_id + '/cover', blob).subscribe({
+      this.http.put(this.base + '/plans/' + plan.planejamento_id + '/cover', blob).subscribe({
         next: () => { this.saving = false; this.refreshDetail(); },
         error: e => { this.saving = false; this.handleError(e); }
       });
@@ -370,7 +984,7 @@ export class PlanejamentoAnualComponent implements OnInit {
         || plan.ano < 2000 || plan.ano > 2200 || plan.titulo.length < 3 || plan.titulo.length > 180) return;
     this.error = '';
     this.saving = true;
-    this.http.post<Pick<Plan, 'planejamento_id'>>(`${this.base}/v1/plans`, plan).subscribe({
+    this.http.post<Pick<Plan, 'planejamento_id'>>(`${this.base}/plans`, plan).subscribe({
       next: created => {
         this.yearFilter = plan.ano;
         this.showCreate = false;
@@ -390,7 +1004,7 @@ export class PlanejamentoAnualComponent implements OnInit {
   }
   open(plan: Pick<Plan, 'planejamento_id'>): void {
     const request = ++this.detailRequest;
-    this.http.get<PlanDetail>(`${this.base}/v1/plans/${plan.planejamento_id}`).subscribe({
+    this.http.get<PlanDetail>(`${this.base}/plans/${plan.planejamento_id}`).subscribe({
       next: detail => {
         if (request !== this.detailRequest) return;
         if (this.detail?.planejamento_id !== detail.planejamento_id) {
@@ -412,7 +1026,7 @@ export class PlanejamentoAnualComponent implements OnInit {
   createGoal(): void {
     if (!this.detail || !this.goalName.trim()) return;
     this.saving = true;
-    this.http.post(`${this.base}/v1/plans/${this.detail.planejamento_id}/goals`, { nome: this.goalName, descricao: this.goalDescription || null }).subscribe({
+    this.http.post(`${this.base}/plans/${this.detail.planejamento_id}/goals`, { nome: this.goalName, descricao: this.goalDescription || null }).subscribe({
       next: () => { this.goalName = ''; this.goalDescription = ''; this.showGoal = false; this.saving = false; this.refreshDetail(); },
       error: e => { this.saving = false; this.handleError(e); },
     });
@@ -420,7 +1034,7 @@ export class PlanejamentoAnualComponent implements OnInit {
 
   createKpi(goal: Goal): void {
     this.saving = true;
-    this.http.post(`${this.base}/v1/goals/${goal.objetivo_id}/kpis`, this.kpiDraft).subscribe({
+    this.http.post(`${this.base}/goals/${goal.objetivo_id}/kpis`, this.kpiDraft).subscribe({
       next: () => { this.kpiDraft = { nome: '', unidade: '', valor_meta: 0, periodicidade: 'mensal', direcao: 'maior_melhor', origem_progresso: 'medicao' }; this.kpiOpenFor = null; this.saving = false; this.refreshDetail(); },
       error: e => { this.saving = false; this.handleError(e); },
     });
@@ -429,7 +1043,7 @@ export class PlanejamentoAnualComponent implements OnInit {
   createTarget(): void {
     if (!this.detail) return;
     this.saving = true;
-    this.http.post(`${this.base}/v1/plans/${this.detail.planejamento_id}/targets`, this.targetDraft).subscribe({
+    this.http.post(`${this.base}/plans/${this.detail.planejamento_id}/targets`, this.targetDraft).subscribe({
       next: () => { this.targetDraft = { nome: '', tipo: 'receita', unidade: 'R$', valor_anual: 0, trimestres: [0, 0, 0, 0] }; this.showTarget = false; this.saving = false; this.refreshDetail(); },
       error: e => { this.saving = false; this.handleError(e); },
     });
@@ -439,7 +1053,7 @@ export class PlanejamentoAnualComponent implements OnInit {
     const key = `${target.meta_id}-${quarter.trimestre}`;
     const valor_realizado = this.targetActuals[key];
     if (valor_realizado === undefined) return;
-    this.http.patch(`${this.base}/v1/targets/${target.meta_id}/quarters/${quarter.trimestre}`, { valor_realizado }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
+    this.http.patch(`${this.base}/targets/${target.meta_id}/quarters/${quarter.trimestre}`, { valor_realizado }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
   }
 
   recordKpi(kpi: Kpi): void {
@@ -448,27 +1062,27 @@ export class PlanejamentoAnualComponent implements OnInit {
     const today = new Date();
     const start = new Date(today.getFullYear(), today.getMonth(), 1);
     const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    this.http.post(`${this.base}/v1/kpis/${kpi.kpi_id}/measurements`, { periodo_inicio: iso(start), periodo_fim: iso(today), valor_realizado: actual }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
+    this.http.post(`${this.base}/kpis/${kpi.kpi_id}/measurements`, { periodo_inicio: iso(start), periodo_fim: iso(today), valor_realizado: actual }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
   }
 
   linkGoalTarget(goal: Goal, target: Target): void {
-    this.http.put(`${this.base}/v1/goals/${goal.objetivo_id}/targets/${target.meta_id}`, { peso_contribuicao: 1 }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
+    this.http.put(`${this.base}/goals/${goal.objetivo_id}/targets/${target.meta_id}`, { peso_contribuicao: 1 }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
   }
 
   recordActionActuals(action: Action): void {
     const cost = this.actionActuals[`${action.acao_id}-cost`];
     const expense = this.actionActuals[`${action.acao_id}-expense`];
-    this.http.patch(`${this.base}/v1/actions/${action.acao_id}/actuals`, { custo_realizado: cost, despesa_realizada: expense }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
+    this.http.patch(`${this.base}/actions/${action.acao_id}/actuals`, { custo_realizado: cost, despesa_realizada: expense }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
   }
 
   createRetrospective(): void {
     if (!this.detail) return;
-    this.http.post(`${this.base}/v1/plans/${this.detail.planejamento_id}/retrospective`, this.retroDraft).subscribe({ next: () => { this.retroDraft = { tipo: 'falha', descricao: '' }; this.refreshDetail(); }, error: e => this.handleError(e) });
+    this.http.post(`${this.base}/plans/${this.detail.planejamento_id}/retrospective`, this.retroDraft).subscribe({ next: () => { this.retroDraft = { tipo: 'falha', descricao: '' }; this.refreshDetail(); }, error: e => this.handleError(e) });
   }
 
   createSwot(): void {
     if (!this.detail) return;
-    this.http.post(`${this.base}/v1/plans/${this.detail.planejamento_id}/swot`, this.swotDraft).subscribe({ next: () => { this.swotDraft = { quadrante: 'forca', categoria: '', descricao: '', impacto: null }; this.refreshDetail(); }, error: e => this.handleError(e) });
+    this.http.post(`${this.base}/plans/${this.detail.planejamento_id}/swot`, this.swotDraft).subscribe({ next: () => { this.swotDraft = { quadrante: 'forca', categoria: '', descricao: '', impacto: null }; this.refreshDetail(); }, error: e => this.handleError(e) });
   }
 
   quarterDraft(goalId: number): { trimestre: number; progresso_pct: number; descricao_entrega: string } {
@@ -478,7 +1092,7 @@ export class PlanejamentoAnualComponent implements OnInit {
   updateGoalQuarter(goal: Goal): void {
     const draft = this.quarterDrafts[goal.objetivo_id];
     if (!draft) return;
-    this.http.put(`${this.base}/v1/goals/${goal.objetivo_id}/quarters/${draft.trimestre}`, draft).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
+    this.http.put(`${this.base}/goals/${goal.objetivo_id}/quarters/${draft.trimestre}`, draft).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
   }
 
   editActionId:number|null=null;
@@ -490,14 +1104,14 @@ export class PlanejamentoAnualComponent implements OnInit {
     this.actionDraft=a ? {...a} : {kpi_id:null,o_que:'',por_que:'',onde:'',quando_inicio:'',quando_fim:'',responsavel_texto:this.detailScope?.responsaveis.join(', ') ?? '',como:'',custo_previsto:0,despesa_prevista:0};
   }
   saveGoal(g:Goal,nome:string,descricao:string):void {
-    this.http.put(this.base+'/v1/plans/'+this.detail!.planejamento_id+'/goals/'+g.objetivo_id,{nome,descricao}).subscribe({next:()=>this.refreshDetail(),error:e=>this.handleError(e)});
+    this.http.put(this.base+'/plans/'+this.detail!.planejamento_id+'/goals/'+g.objetivo_id,{nome,descricao}).subscribe({next:()=>this.refreshDetail(),error:e=>this.handleError(e)});
   }
   saveFactor(item:Assessment,quadrante:string,descricao:string,categoria:string,impacto:string):void {
-    this.http.put(this.base+'/v1/plans/'+this.detail!.planejamento_id+'/swot/'+item.swot_id,{quadrante,descricao,categoria,impacto:impacto?Number(impacto):null}).subscribe({next:()=>this.refreshDetail(),error:e=>this.handleError(e)});
+    this.http.put(this.base+'/plans/'+this.detail!.planejamento_id+'/swot/'+item.swot_id,{quadrante,descricao,categoria,impacto:impacto?Number(impacto):null}).subscribe({next:()=>this.refreshDetail(),error:e=>this.handleError(e)});
   }
   createAction(goal: Goal): void {
     this.saving = true;
-    (this.editActionId ? this.http.put(this.base+"/v1/plans/"+this.detail!.planejamento_id+"/actions/"+this.editActionId,this.actionDraft) : this.http.post(this.base+"/v1/goals/"+goal.objetivo_id+"/actions",this.actionDraft)).subscribe({
+    (this.editActionId ? this.http.put(this.base+"/plans/"+this.detail!.planejamento_id+"/actions/"+this.editActionId,this.actionDraft) : this.http.post(this.base+"/goals/"+goal.objetivo_id+"/actions",this.actionDraft)).subscribe({
       next: () => { this.actionDraft = { kpi_id: null, o_que: '', por_que: '', onde: '', quando_inicio: '', quando_fim: '', responsavel_texto: '', como: '', custo_previsto: 0, despesa_prevista: 0 }; this.actionOpenFor = null; this.saving = false; this.refreshDetail(); },
       error: e => { this.saving = false; this.handleError(e); },
     });
@@ -506,7 +1120,7 @@ export class PlanejamentoAnualComponent implements OnInit {
   createActionTask(action: Action): void {
     const nome = this.taskNames[action.acao_id]?.trim(); if (!nome) return;
     this.saving = true;
-    this.http.post(`${this.base}/v1/actions/${action.acao_id}/tasks`, { nome }).subscribe({
+    this.http.post(`${this.base}/actions/${action.acao_id}/tasks`, { nome }).subscribe({
       next: () => { this.taskNames[action.acao_id] = ''; this.saving = false; this.refreshDetail(); },
       error: e => { this.saving = false; this.handleError(e); },
     });
@@ -514,7 +1128,7 @@ export class PlanejamentoAnualComponent implements OnInit {
 
   toggleTask(task: Task): void {
     const status = task.status === 'concluida' ? 'a_fazer' : 'concluida';
-    this.http.patch(`${this.base}/v1/tasks/${task.tarefa_id}`, { status }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
+    this.http.patch(`${this.base}/tasks/${task.tarefa_id}`, { status }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
   }
 
   refreshDetail(): void { if (this.detail) this.open(this.detail); this.loadPlans(); }
@@ -532,8 +1146,17 @@ export class PlanejamentoAnualComponent implements OnInit {
     if (error.status === 401) return 'Sua sessão expirou. Entre no CORUJA novamente.';
     if (typeof detail === 'string' && detail !== 'Not Found') return `${failed} ${detail}`;
     if (error.status === 403) return `${failed} Verifique o acesso do usuário à unidade.`;
-    if (error.status === 404 || error.status === 200) return `${failed} Verifique se a rota /api/planejamento está publicada na API do CORUJA.`;
-    if (error.status === 422) return 'Confira os campos informados e tente novamente.';
+    if (error.status === 404 || error.status === 200) return `${failed} Verifique se a rota /planejamento está publicada na API do CORUJA.`;
+    if (error.status === 422) {
+      const fields = Array.isArray(detail) ? [...new Set(detail.flatMap(issue => {
+        if (!Array.isArray(issue?.loc)) return [];
+        const field = issue.loc.slice(1).join('.');
+        return field ? [field] : [];
+      }))] : [];
+      return fields.length
+        ? `${failed} Campos rejeitados pela API (HTTP 422): ${fields.join(', ')}.`
+        : `${failed} A API rejeitou os dados da requisição (HTTP 422).`;
+    }
     return `${failed} A API do Planejamento respondeu com erro HTTP ${error.status}.`;
   }
 }
