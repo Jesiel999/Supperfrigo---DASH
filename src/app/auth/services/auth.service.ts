@@ -24,10 +24,24 @@ export class AuthService {
 
   private readonly _token   = signal<string | null>(localStorage.getItem(TOKEN_KEY));
   private readonly _usuario = signal<Usuario | null>(this._parsarUsuarioStorage());
+  private readonly expiraEm = computed(() => {
+    const partes = this._token()?.split('.');
+    if (partes?.length !== 3 || partes.some(parte => !parte)) return 0;
+    try {
+      const payload = JSON.parse(atob(partes[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return typeof payload.exp === 'number' && Number.isFinite(payload.exp) ? payload.exp * 1000 : 0;
+    } catch {
+      return 0;
+    }
+  });
 
   readonly token   = this._token.asReadonly();
   readonly usuario = this._usuario.asReadonly();
-  readonly logado  = computed(() => !!this._token());
+  readonly logado = () => this.getToken() !== null;
+
+  constructor() {
+    if (this._token() && !this.logado()) this.limparSessao();
+  }
 
   // ── Tenant atual ──────────────────────────────────────────────
   readonly tenantAtual = computed((): TenantInfo | null => {
@@ -84,6 +98,11 @@ export class AuthService {
 
   // ── Logout ────────────────────────────────────────────────────
   logout() {
+    this.limparSessao();
+    void this.router.navigateByUrl('/', { replaceUrl: true });
+  }
+
+  private limparSessao(): void {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem(TENANT_KEY);
@@ -91,10 +110,11 @@ export class AuthService {
     localStorage.removeItem(EMPRESA_GLOBAL);
     this._token.set(null);
     this._usuario.set(null);
-    this.router.navigate(['']);
   }
 
-  getToken() { return this._token(); }
+  getToken(): string | null {
+    return this._usuario()?.id && this.expiraEm() > Date.now() ? this._token() : null;
+  }
 
   // ── Verificação de permissão ──────────────────────────────────
   // permissoes chega como { modulo: ['visualizar','editar', ...] }

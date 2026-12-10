@@ -1,11 +1,16 @@
 import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { AuthService } from '../services/auth.service';
 
 export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
+  if (req.url === `${environment.apiUrl}/auth/login`) return next(req);
+
   const auth  = inject(AuthService);
+  const sessionToken = auth.token();
   const token = auth.getToken();
+  if (sessionToken && !token) auth.logout();
 
   const authReq = token
     ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
@@ -13,7 +18,7 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(authReq).pipe(
     catchError((err: HttpErrorResponse) => {
-      if (err.status === 401) {
+      if (err.status === 401 && sessionToken && auth.token() === sessionToken) {
         auth.logout();
       }
       return throwError(() => err);
