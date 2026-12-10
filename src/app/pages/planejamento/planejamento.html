@@ -4,17 +4,24 @@
     
     <div class="page-heading">
       <div><div class="eyebrow">CICLO ESTRATÉGICO</div><h1>Planejamento anual</h1><p>Transforme prioridades em objetivos, indicadores e execução acompanhável.</p></div>
-      <button *ngIf="editableScopes.length" class="primary" (click)="showCreate = !showCreate">＋ Novo planejamento</button>
+      <button *ngIf="editableScopes.length" class="primary" (click)="openPlanForm()">＋ Novo planejamento</button>
     </div>
 
-    <div class="notice error" *ngIf="error">{{ error }} <button (click)="load()">Tentar novamente</button></div>
+    <div class="notice error" *ngIf="scopeError || plansError" role="alert">
+      <p *ngIf="scopeError">{{ scopeError }}</p>
+      <p *ngIf="plansError">{{ plansError }}</p>
+      <button type="button" (click)="load()">Tentar novamente</button>
+    </div>
+    <div class="notice error" *ngIf="error" role="alert">{{ error }}</div>
+    <p *ngIf="loadingScopes || loadingPlans" role="status">Carregando unidades e ciclos…</p>
+    <p *ngIf="!loadingScopes && !scopeError && !scopes.length">Nenhuma unidade de planejamento está disponível para o seu usuário neste ambiente.</p>
     <section class="create-card" *ngIf="showCreate">
       <div class="card-title"><div><h2>Iniciar planejamento</h2><p>Selecione o escopo e o exercício.</p></div><button class="icon-btn" (click)="showCreate=false">×</button></div>
-      <form (ngSubmit)="createPlan()" class="create-form">
+      <form #createForm="ngForm" (ngSubmit)="createPlan()" class="create-form">
         <label>Escopo<select name="scope" [(ngModel)]="newPlan.escopo_id" required><option [ngValue]="null" disabled>Escolha uma unidade</option><option *ngFor="let s of editableScopes" [ngValue]="s.escopo_id">{{ scopePath(s) }}</option></select></label>
         <label>Exercício<input name="year" type="number" min="2000" max="2200" [(ngModel)]="newPlan.ano" required></label>
         <label class="wide">Nome do ciclo<input name="title" [(ngModel)]="newPlan.titulo" required minlength="3" maxlength="180" placeholder="Ex.: Plano estratégico 2027"></label>
-        <button class="primary" [disabled]="saving">{{ saving ? 'Salvando…' : 'Criar planejamento' }}</button>
+        <button class="primary" [disabled]="saving || createForm.invalid || newPlan.titulo.trim().length < 3">{{ saving ? 'Salvando…' : 'Criar planejamento' }}</button>
       </form>
     </section>
 
@@ -64,7 +71,7 @@
         <div class="plan-foot"><span>{{ p.objetivos }} objetivos</span><span>Abrir ciclo <b>→</b></span></div>
       </button>
     </div>
-    <ng-template #empty><div class="empty"><div class="empty-icon">↗</div><h3>Nenhum ciclo encontrado</h3><p>Crie um planejamento para começar a organizar metas e objetivos.</p><button *ngIf="editableScopes.length" class="secondary" (click)="showCreate=true">Criar planejamento</button></div></ng-template>
+    <ng-template #empty><div class="empty" *ngIf="!loadingScopes && !loadingPlans && !scopeError && !plansError && scopes.length"><div class="empty-icon">↗</div><h3>Nenhum ciclo encontrado</h3><p>Crie um planejamento para começar a organizar metas e objetivos.</p><button *ngIf="editableScopes.length" class="secondary" (click)="openPlanForm()">Criar planejamento</button></div></ng-template>
 
     <section class="detail" *ngIf="detail">
   <header class="detail-head">

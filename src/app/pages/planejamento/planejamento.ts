@@ -3,6 +3,7 @@ import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, CdkDropListGroup } fr
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { finalize } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 interface Scope { escopo_id: number; pai_escopo_id: number | null; tipo: string; nome: string; pode_editar: boolean; responsaveis: string[]; }
@@ -28,7 +29,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
 export class PlanejamentoAnualComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
-  private readonly base = `${environment.apiUrl}/planejamento`;
+  private readonly base = `${environment.apiUrl}/api/planejamento`;
   readonly tabs = ['Retrospectiva', 'SWOT', 'Objetivos', '5W2H', 'Kanban'];
   screen = 'Objetivos';
   scopeFilter: number | null = null;
@@ -128,6 +129,10 @@ export class PlanejamentoAnualComponent implements OnInit {
   actionOpenFor: number | null = null;
   saving = false;
   error = '';
+  scopeError = '';
+  plansError = '';
+  loadingScopes = true;
+  loadingPlans = true;
   goalName = '';
   goalDescription = '';
   kpiDraft = { nome: '', unidade: '', valor_meta: 0, periodicidade: 'mensal', direcao: 'maior_melhor', origem_progresso: 'medicao' };
@@ -176,7 +181,7 @@ export class PlanejamentoAnualComponent implements OnInit {
     this.error = '';
     this.moveNotice = '';
     const planId = this.detail?.planejamento_id;
-    this.http.patch(`${this.base}/api/v1/actions/${action.acao_id}/extension`, {
+    this.http.patch(`${this.base}/v1/actions/${action.acao_id}/extension`, {
       prazo_anterior: action.quando_fim, novo_prazo: newDue, motivo: reason.trim(),
     }).subscribe({
       next: () => {
@@ -222,7 +227,7 @@ export class PlanejamentoAnualComponent implements OnInit {
     this.moveNotice = '';
     const planId = this.detail?.planejamento_id;
     this.pendingMoves.add(a.acao_id);
-    this.http.patch(this.base + '/api/v1/actions/' + a.acao_id + '/status', {status}).subscribe({
+    this.http.patch(this.base + '/v1/actions/' + a.acao_id + '/status', {status}).subscribe({
       next: () => {
         this.pendingMoves.delete(a.acao_id);
         if (this.detail?.planejamento_id !== planId) return;
@@ -247,28 +252,47 @@ export class PlanejamentoAnualComponent implements OnInit {
   ngOnInit(): void { this.load(); }
   load(): void {
     this.error = '';
-    this.http.get<Scope[]>(`${this.base}/api/v1/scopes`).subscribe({
+    this.scopeError = '';
+    this.loadingScopes = true;
+    this.http.get<Scope[]>(`${this.base}/v1/scopes`).pipe(finalize(() => {
+      this.loadingScopes = false;
+      this.cdr.markForCheck();
+    })).subscribe({
       next: scopes => {
+        if (!Array.isArray(scopes)) {
+          this.scopeError = 'Não foi possível carregar as unidades. A API devolveu uma resposta inesperada.';
+          return;
+        }
         this.scopes = scopes;
         if (this.progressGroup === 'empresa' && !scopes.some(scope => scope.tipo === 'empresa')) {
           this.progressGroup = 'filial';
         }
-        this.cdr.markForCheck();
       },
-      error: e => this.handleError(e),
+      error: e => { this.scopeError = this.requestError(e, 'carregar as unidades'); },
     });
     this.loadPlans();
   }
 
   loadPlans(): void {
-    this.http.get<Plan[]>(`${this.base}/api/v1/plans`).subscribe({ next: v => { this.plans = v; this.cdr.markForCheck(); }, error: e => this.handleError(e) });
+    this.plansError = '';
+    this.loadingPlans = true;
+    this.http.get<Plan[]>(`${this.base}/v1/plans`).pipe(finalize(() => {
+      this.loadingPlans = false;
+      this.cdr.markForCheck();
+    })).subscribe({
+      next: plans => {
+        if (Array.isArray(plans)) this.plans = plans;
+        else this.plansError = 'Não foi possível carregar os ciclos. A API devolveu uma resposta inesperada.';
+      },
+      error: e => { this.plansError = this.requestError(e, 'carregar os ciclos'); },
+    });
   }
 
   deployGoal(g: Goal, value: string): void {
     if (!value || this.saving) return;
     const planId=Number(value);
     this.saving=true;
-    this.http.post(this.base+'/api/v1/goals/'+g.objetivo_id+'/deploy/'+planId,{}).subscribe({
+    this.http.post(this.base+'/v1/goals/'+g.objetivo_id+'/deploy/'+planId,{}).subscribe({
       next:()=>{this.saving=false;this.open({planejamento_id:planId});this.loadPlans();},
       error:e=>{this.saving=false;this.handleError(e);}
     });
@@ -276,7 +300,7 @@ export class PlanejamentoAnualComponent implements OnInit {
   history: Record<number,{autor:string;texto:string;criado_em:string;imagem:string|null}[]> = {};
   loadHistory(a: Action,event?: Event): void {
     if (event && !(event.target as HTMLDetailsElement).open) return;
-    this.http.get<typeof this.history[number]>(this.base+'/api/v1/actions/'+a.acao_id+'/history').subscribe({
+    this.http.get<typeof this.history[number]>(this.base+'/v1/actions/'+a.acao_id+'/history').subscribe({
       next: rows => this.history[a.acao_id]=rows, error:e=>this.handleError(e)
     });
   }
@@ -294,7 +318,7 @@ export class PlanejamentoAnualComponent implements OnInit {
           reader.readAsDataURL(blob);
         });
       }
-      this.http.post(this.base+'/api/v1/actions/'+a.acao_id+'/history',{texto:note.value,imagem}).subscribe({
+      this.http.post(this.base+'/v1/actions/'+a.acao_id+'/history',{texto:note.value,imagem}).subscribe({
         next:()=>{this.saving=false; note.value=''; photo.value=''; this.loadHistory(a);},
         error:e=>{this.saving=false;this.handleError(e);}
       });
@@ -325,7 +349,7 @@ export class PlanejamentoAnualComponent implements OnInit {
     this.saving = true;
     try {
       const blob=await this.prepareImage(file);
-      this.http.put(this.base + '/api/v1/plans/' + plan.planejamento_id + '/cover', blob).subscribe({
+      this.http.put(this.base + '/v1/plans/' + plan.planejamento_id + '/cover', blob).subscribe({
         next: () => { this.saving = false; this.refreshDetail(); },
         error: e => { this.saving = false; this.handleError(e); }
       });
@@ -335,11 +359,26 @@ export class PlanejamentoAnualComponent implements OnInit {
     }
   }
 
+  openPlanForm(): void {
+    this.newPlan.ano = this.yearFilter ?? new Date().getFullYear();
+    this.showCreate = true;
+  }
+
   createPlan(): void {
-    if (this.newPlan.escopo_id === null) return;
+    const plan = { ...this.newPlan, titulo: this.newPlan.titulo.trim() };
+    if (this.saving || plan.escopo_id === null || !Number.isInteger(plan.ano)
+        || plan.ano < 2000 || plan.ano > 2200 || plan.titulo.length < 3 || plan.titulo.length > 180) return;
+    this.error = '';
     this.saving = true;
-    this.http.post(`${this.base}/api/v1/plans`, this.newPlan).subscribe({
-      next: () => { this.showCreate = false; this.newPlan.titulo = ''; this.saving = false; this.loadPlans(); },
+    this.http.post<Pick<Plan, 'planejamento_id'>>(`${this.base}/v1/plans`, plan).subscribe({
+      next: created => {
+        this.yearFilter = plan.ano;
+        this.showCreate = false;
+        this.newPlan.titulo = '';
+        this.saving = false;
+        this.loadPlans();
+        this.open(created);
+      },
       error: e => { this.saving = false; this.handleError(e); },
     });
   }
@@ -351,7 +390,7 @@ export class PlanejamentoAnualComponent implements OnInit {
   }
   open(plan: Pick<Plan, 'planejamento_id'>): void {
     const request = ++this.detailRequest;
-    this.http.get<PlanDetail>(`${this.base}/api/v1/plans/${plan.planejamento_id}`).subscribe({
+    this.http.get<PlanDetail>(`${this.base}/v1/plans/${plan.planejamento_id}`).subscribe({
       next: detail => {
         if (request !== this.detailRequest) return;
         if (this.detail?.planejamento_id !== detail.planejamento_id) {
@@ -373,7 +412,7 @@ export class PlanejamentoAnualComponent implements OnInit {
   createGoal(): void {
     if (!this.detail || !this.goalName.trim()) return;
     this.saving = true;
-    this.http.post(`${this.base}/api/v1/plans/${this.detail.planejamento_id}/goals`, { nome: this.goalName, descricao: this.goalDescription || null }).subscribe({
+    this.http.post(`${this.base}/v1/plans/${this.detail.planejamento_id}/goals`, { nome: this.goalName, descricao: this.goalDescription || null }).subscribe({
       next: () => { this.goalName = ''; this.goalDescription = ''; this.showGoal = false; this.saving = false; this.refreshDetail(); },
       error: e => { this.saving = false; this.handleError(e); },
     });
@@ -381,7 +420,7 @@ export class PlanejamentoAnualComponent implements OnInit {
 
   createKpi(goal: Goal): void {
     this.saving = true;
-    this.http.post(`${this.base}/api/v1/goals/${goal.objetivo_id}/kpis`, this.kpiDraft).subscribe({
+    this.http.post(`${this.base}/v1/goals/${goal.objetivo_id}/kpis`, this.kpiDraft).subscribe({
       next: () => { this.kpiDraft = { nome: '', unidade: '', valor_meta: 0, periodicidade: 'mensal', direcao: 'maior_melhor', origem_progresso: 'medicao' }; this.kpiOpenFor = null; this.saving = false; this.refreshDetail(); },
       error: e => { this.saving = false; this.handleError(e); },
     });
@@ -390,7 +429,7 @@ export class PlanejamentoAnualComponent implements OnInit {
   createTarget(): void {
     if (!this.detail) return;
     this.saving = true;
-    this.http.post(`${this.base}/api/v1/plans/${this.detail.planejamento_id}/targets`, this.targetDraft).subscribe({
+    this.http.post(`${this.base}/v1/plans/${this.detail.planejamento_id}/targets`, this.targetDraft).subscribe({
       next: () => { this.targetDraft = { nome: '', tipo: 'receita', unidade: 'R$', valor_anual: 0, trimestres: [0, 0, 0, 0] }; this.showTarget = false; this.saving = false; this.refreshDetail(); },
       error: e => { this.saving = false; this.handleError(e); },
     });
@@ -400,7 +439,7 @@ export class PlanejamentoAnualComponent implements OnInit {
     const key = `${target.meta_id}-${quarter.trimestre}`;
     const valor_realizado = this.targetActuals[key];
     if (valor_realizado === undefined) return;
-    this.http.patch(`${this.base}/api/v1/targets/${target.meta_id}/quarters/${quarter.trimestre}`, { valor_realizado }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
+    this.http.patch(`${this.base}/v1/targets/${target.meta_id}/quarters/${quarter.trimestre}`, { valor_realizado }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
   }
 
   recordKpi(kpi: Kpi): void {
@@ -409,27 +448,27 @@ export class PlanejamentoAnualComponent implements OnInit {
     const today = new Date();
     const start = new Date(today.getFullYear(), today.getMonth(), 1);
     const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    this.http.post(`${this.base}/api/v1/kpis/${kpi.kpi_id}/measurements`, { periodo_inicio: iso(start), periodo_fim: iso(today), valor_realizado: actual }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
+    this.http.post(`${this.base}/v1/kpis/${kpi.kpi_id}/measurements`, { periodo_inicio: iso(start), periodo_fim: iso(today), valor_realizado: actual }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
   }
 
   linkGoalTarget(goal: Goal, target: Target): void {
-    this.http.put(`${this.base}/api/v1/goals/${goal.objetivo_id}/targets/${target.meta_id}`, { peso_contribuicao: 1 }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
+    this.http.put(`${this.base}/v1/goals/${goal.objetivo_id}/targets/${target.meta_id}`, { peso_contribuicao: 1 }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
   }
 
   recordActionActuals(action: Action): void {
     const cost = this.actionActuals[`${action.acao_id}-cost`];
     const expense = this.actionActuals[`${action.acao_id}-expense`];
-    this.http.patch(`${this.base}/api/v1/actions/${action.acao_id}/actuals`, { custo_realizado: cost, despesa_realizada: expense }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
+    this.http.patch(`${this.base}/v1/actions/${action.acao_id}/actuals`, { custo_realizado: cost, despesa_realizada: expense }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
   }
 
   createRetrospective(): void {
     if (!this.detail) return;
-    this.http.post(`${this.base}/api/v1/plans/${this.detail.planejamento_id}/retrospective`, this.retroDraft).subscribe({ next: () => { this.retroDraft = { tipo: 'falha', descricao: '' }; this.refreshDetail(); }, error: e => this.handleError(e) });
+    this.http.post(`${this.base}/v1/plans/${this.detail.planejamento_id}/retrospective`, this.retroDraft).subscribe({ next: () => { this.retroDraft = { tipo: 'falha', descricao: '' }; this.refreshDetail(); }, error: e => this.handleError(e) });
   }
 
   createSwot(): void {
     if (!this.detail) return;
-    this.http.post(`${this.base}/api/v1/plans/${this.detail.planejamento_id}/swot`, this.swotDraft).subscribe({ next: () => { this.swotDraft = { quadrante: 'forca', categoria: '', descricao: '', impacto: null }; this.refreshDetail(); }, error: e => this.handleError(e) });
+    this.http.post(`${this.base}/v1/plans/${this.detail.planejamento_id}/swot`, this.swotDraft).subscribe({ next: () => { this.swotDraft = { quadrante: 'forca', categoria: '', descricao: '', impacto: null }; this.refreshDetail(); }, error: e => this.handleError(e) });
   }
 
   quarterDraft(goalId: number): { trimestre: number; progresso_pct: number; descricao_entrega: string } {
@@ -439,7 +478,7 @@ export class PlanejamentoAnualComponent implements OnInit {
   updateGoalQuarter(goal: Goal): void {
     const draft = this.quarterDrafts[goal.objetivo_id];
     if (!draft) return;
-    this.http.put(`${this.base}/api/v1/goals/${goal.objetivo_id}/quarters/${draft.trimestre}`, draft).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
+    this.http.put(`${this.base}/v1/goals/${goal.objetivo_id}/quarters/${draft.trimestre}`, draft).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
   }
 
   editActionId:number|null=null;
@@ -451,14 +490,14 @@ export class PlanejamentoAnualComponent implements OnInit {
     this.actionDraft=a ? {...a} : {kpi_id:null,o_que:'',por_que:'',onde:'',quando_inicio:'',quando_fim:'',responsavel_texto:this.detailScope?.responsaveis.join(', ') ?? '',como:'',custo_previsto:0,despesa_prevista:0};
   }
   saveGoal(g:Goal,nome:string,descricao:string):void {
-    this.http.put(this.base+'/api/v1/plans/'+this.detail!.planejamento_id+'/goals/'+g.objetivo_id,{nome,descricao}).subscribe({next:()=>this.refreshDetail(),error:e=>this.handleError(e)});
+    this.http.put(this.base+'/v1/plans/'+this.detail!.planejamento_id+'/goals/'+g.objetivo_id,{nome,descricao}).subscribe({next:()=>this.refreshDetail(),error:e=>this.handleError(e)});
   }
   saveFactor(item:Assessment,quadrante:string,descricao:string,categoria:string,impacto:string):void {
-    this.http.put(this.base+'/api/v1/plans/'+this.detail!.planejamento_id+'/swot/'+item.swot_id,{quadrante,descricao,categoria,impacto:impacto?Number(impacto):null}).subscribe({next:()=>this.refreshDetail(),error:e=>this.handleError(e)});
+    this.http.put(this.base+'/v1/plans/'+this.detail!.planejamento_id+'/swot/'+item.swot_id,{quadrante,descricao,categoria,impacto:impacto?Number(impacto):null}).subscribe({next:()=>this.refreshDetail(),error:e=>this.handleError(e)});
   }
   createAction(goal: Goal): void {
     this.saving = true;
-    (this.editActionId ? this.http.put(this.base+"/api/v1/plans/"+this.detail!.planejamento_id+"/actions/"+this.editActionId,this.actionDraft) : this.http.post(this.base+"/api/v1/goals/"+goal.objetivo_id+"/actions",this.actionDraft)).subscribe({
+    (this.editActionId ? this.http.put(this.base+"/v1/plans/"+this.detail!.planejamento_id+"/actions/"+this.editActionId,this.actionDraft) : this.http.post(this.base+"/v1/goals/"+goal.objetivo_id+"/actions",this.actionDraft)).subscribe({
       next: () => { this.actionDraft = { kpi_id: null, o_que: '', por_que: '', onde: '', quando_inicio: '', quando_fim: '', responsavel_texto: '', como: '', custo_previsto: 0, despesa_prevista: 0 }; this.actionOpenFor = null; this.saving = false; this.refreshDetail(); },
       error: e => { this.saving = false; this.handleError(e); },
     });
@@ -467,7 +506,7 @@ export class PlanejamentoAnualComponent implements OnInit {
   createActionTask(action: Action): void {
     const nome = this.taskNames[action.acao_id]?.trim(); if (!nome) return;
     this.saving = true;
-    this.http.post(`${this.base}/api/v1/actions/${action.acao_id}/tasks`, { nome }).subscribe({
+    this.http.post(`${this.base}/v1/actions/${action.acao_id}/tasks`, { nome }).subscribe({
       next: () => { this.taskNames[action.acao_id] = ''; this.saving = false; this.refreshDetail(); },
       error: e => { this.saving = false; this.handleError(e); },
     });
@@ -475,16 +514,26 @@ export class PlanejamentoAnualComponent implements OnInit {
 
   toggleTask(task: Task): void {
     const status = task.status === 'concluida' ? 'a_fazer' : 'concluida';
-    this.http.patch(`${this.base}/api/v1/tasks/${task.tarefa_id}`, { status }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
+    this.http.patch(`${this.base}/v1/tasks/${task.tarefa_id}`, { status }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
   }
 
   refreshDetail(): void { if (this.detail) this.open(this.detail); this.loadPlans(); }
   scopeLabel(s: Scope): string { return s.tipo === 'grupo' ? 'Grupo' : s.tipo === 'empresa' ? 'Empresa' : s.tipo === 'corporativo' ? 'Corporativo' : 'Filial'; }
   statusLabel(s: string): string { return ({ rascunho: 'Em elaboração', revisao: 'Em revisão', aprovado: 'Aprovado', encerrado: 'Encerrado', planejado: 'Planejado', ativo: 'Em andamento', em_risco: 'Em risco', concluido: 'Concluído' } as Record<string, string>)[s] ?? s; }
   handleError(error: HttpErrorResponse): void {
+    this.error = this.requestError(error, 'concluir a operação');
+    this.cdr.markForCheck();
+  }
+
+  private requestError(error: HttpErrorResponse, operation: string): string {
     const detail = error.error?.detail;
-    this.error = error.status === 0 ? 'Não foi possível conectar à API de Planejamento.'
-      : error.status === 401 ? 'Sua sessão expirou ou o módulo não recebeu um token válido.'
-      : typeof detail === 'string' ? detail : 'Confira os campos informados e tente novamente.';
+    const failed = `Não foi possível ${operation}.`;
+    if (error.status === 0) return `${failed} Verifique a conexão com a API do CORUJA.`;
+    if (error.status === 401) return 'Sua sessão expirou. Entre no CORUJA novamente.';
+    if (typeof detail === 'string' && detail !== 'Not Found') return `${failed} ${detail}`;
+    if (error.status === 403) return `${failed} Verifique o acesso do usuário à unidade.`;
+    if (error.status === 404 || error.status === 200) return `${failed} Verifique se a rota /api/planejamento está publicada na API do CORUJA.`;
+    if (error.status === 422) return 'Confira os campos informados e tente novamente.';
+    return `${failed} A API do Planejamento respondeu com erro HTTP ${error.status}.`;
   }
 }
