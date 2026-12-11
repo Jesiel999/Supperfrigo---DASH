@@ -3,7 +3,7 @@ import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, CdkDropListGroup } fr
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { finalize, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 interface Scope { escopo_id: number; pai_escopo_id: number | null; tipo: string; nome: string; pode_editar: boolean; responsaveis: string[]; }
@@ -12,10 +12,12 @@ interface Goal { objetivo_id: number; nome: string; descricao: string | null; pr
 interface Kpi { kpi_id: number; nome: string; unidade: string; valor_meta: number; valor_atual: number | null; progresso_pct: number; origem_progresso: string; }
 interface TargetQuarter { trimestre: number; valor_meta: number; valor_realizado: number | null; progresso_pct: number; progresso_objetivos_pct: number; }
 interface Target { meta_id: number; nome: string; tipo: string; unidade: string; valor_anual: number; trimestres: TargetQuarter[]; }
-interface Assessment { retrospectiva_id?: number; swot_id?: number; tipo?: string; quadrante?: string; descricao: string; categoria?: string; impacto?: number; indicador?: string; valor?: number; unidade?: string; }
+interface Assessment { swot_id?: number; quadrante?: string; descricao: string; categoria?: string; impacto?: number; }
+interface RetrospectiveDraft { tipo: 'falha' | 'sucesso' | 'em_andamento'; descricao: string; }
+interface RetrospectiveEntry extends RetrospectiveDraft { retrospectiva_id: number; }
 interface Task { tarefa_id: number; nome: string; status: string; progresso_pct: number; vencimento: string | null; }
 interface Action { por_que:string; onde:string; quando_inicio:string; responsavel_texto:string; como:string; kpi_id: number | null; acao_id: number; o_que: string; status: string; progresso_pct: number; quando_fim: string; custo_previsto: number; custo_realizado: number; despesa_prevista: number; despesa_realizada: number; tarefas: Task[]; }
-type PlanDetail = Omit<Plan, 'objetivos'> & { metas: Target[]; objetivos: Goal[]; swot: Assessment[]; retrospectiva: Assessment[]; data_referencia: string };
+type PlanDetail = Omit<Plan, 'objetivos'> & { metas: Target[]; objetivos: Goal[]; swot: Assessment[]; retrospectiva: RetrospectiveEntry[]; retrospectiva_confirmada: boolean; data_referencia: string };
 type ProgressGroup = 'empresa' | 'filial' | 'responsavel';
 type ProgressRow = { label: string; objetivos: number; progresso: number };
 
@@ -216,18 +218,38 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
             </div>
             <details *ngIf="editableDetail"><summary>Adicionar fator à matriz</summary><form class="assessment-form" (ngSubmit)="createSwot()"><select name="swotquad" [(ngModel)]="swotDraft.quadrante"><option value="forca">Força</option><option value="fraqueza">Fraqueza</option><option value="oportunidade">Oportunidade</option><option value="ameaca">Ameaça</option></select><input name="swotcat" [(ngModel)]="swotDraft.categoria" placeholder="Categoria"><select name="impact" [(ngModel)]="swotDraft.impacto"><option [ngValue]="null">Impacto</option><option [ngValue]="1">1 · Baixo</option><option [ngValue]="3">3 · Médio</option><option [ngValue]="5">5 · Alto</option></select><textarea name="swotdesc" [(ngModel)]="swotDraft.descricao" placeholder="Descreva o fator" required></textarea><button class="secondary small">＋ Registrar</button></form></details>
           </section>
-                <section *ngIf="screen === 'Retrospectiva'" class="panel">
-            <h3>Retrospectiva</h3>
-            <form *ngIf="editableDetail" class="assessment-form" #retroForm="ngForm" (ngSubmit)="createRetrospective()">
+          <section *ngIf="screen === 'Retrospectiva'" class="panel">
+            <div class="card-title">
+              <h3>Retrospectiva</h3>
+              <p *ngIf="detail.retrospectiva_confirmada" role="status">Retrospectiva confirmada · Somente leitura</p>
+              <button *ngIf="editableRetrospective && detail.retrospectiva.length" class="primary small" type="button"
+                [disabled]="retroBusy || retroEditId !== null || !!retroDraft.descricao.trim()"
+                (click)="confirmRetrospective()">Confirmar retrospectiva</button>
+            </div>
+            <p *ngIf="retroError" class="notice error" role="alert">{{ retroError }}</p>
+            <form *ngIf="editableRetrospective" class="assessment-form" #retroForm="ngForm" (ngSubmit)="saveRetrospective()">
               <label>Resultado<select name="retrotype" [(ngModel)]="retroDraft.tipo">
-                <option value="falha">Falha</option><option value="sucesso">Sucesso</option>
+                <option value="falha">Falha</option>
+                <option value="sucesso">Sucesso</option>
+                <option *ngIf="retroEditId !== null" value="em_andamento">Em andamento</option>
               </select></label>
               <label>Descrição<textarea name="retrodesc" [(ngModel)]="retroDraft.descricao" required minlength="2"></textarea></label>
-              <button class="secondary small" [disabled]="retroForm.invalid">Registrar</button>
+              <div class="detail-actions">
+                <button class="secondary small" [disabled]="retroBusy || retroForm.invalid">{{ retroEditId === null ? 'Registrar' : 'Salvar alterações' }}</button>
+                <button *ngIf="retroEditId !== null || retroDraft.descricao" class="secondary small" type="button"
+                  [disabled]="retroBusy" (click)="resetRetrospectiveForm()">Cancelar</button>
+              </div>
             </form>
             <div class="assessment-item" *ngFor="let item of detail.retrospectiva">
-              <b>{{ item.tipo === 'falha' ? 'Falha' : item.tipo === 'sucesso' ? 'Sucesso' : 'Em andamento' }}</b>
+              <b class="badge" [attr.data-status]="item.tipo"
+                [style.color]="item.tipo === 'falha' ? 'var(--plan-negative)' : item.tipo === 'sucesso' ? 'var(--plan-positive)' : null">
+                {{ item.tipo === 'falha' ? 'Falha' : item.tipo === 'sucesso' ? 'Sucesso' : 'Em andamento' }}
+              </b>
               <span>{{ item.descricao }}</span>
+              <div *ngIf="editableRetrospective" class="detail-actions">
+                <button class="secondary small" type="button" [disabled]="retroBusy" (click)="editRetrospective(item)">Editar</button>
+                <button class="secondary small" type="button" [disabled]="retroBusy" (click)="deleteRetrospective(item)">Excluir</button>
+              </div>
             </div>
             <p *ngIf="!detail.retrospectiva.length">Nenhum registro de retrospectiva.</p>
           </section>
@@ -519,8 +541,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
 
     .assessment-form { margin: 14px 0 4px; }
     .assessment-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--plan-line); color: var(--plan-text); }
-    .assessment-item > b { min-width: 92px; color: var(--plan-accent); text-transform: capitalize; }
-    .assessment-item small { color: var(--plan-muted); }
+    .assessment-item > b { min-width: 92px; color: var(--plan-info); }
     .assessment-item span { min-width: 0; overflow-wrap: anywhere; }
     .swot-panel { margin-top: 0; }
     .swot-matrix { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
@@ -657,6 +678,7 @@ export class PlanejamentoAnualComponent implements OnInit {
   get editableScopes(): Scope[] { return this.orderedScopes.filter(s => s.pode_editar); }
   get detailScope(): Scope | undefined { return this.scopes.find(s => s.escopo_id === this.detail?.escopo_id); }
   get editableDetail(): boolean { return !!this.detailScope?.pode_editar; }
+  get editableRetrospective(): boolean { return this.editableDetail && !this.detail?.retrospectiva_confirmada; }
   get detailResponsibles(): string {
     return this.detailScope?.responsaveis.join(', ') || 'A definir';
   }
@@ -758,7 +780,10 @@ export class PlanejamentoAnualComponent implements OnInit {
   actionActuals: Record<string, number> = {};
   quarterDrafts: Record<number, { trimestre: number; progresso_pct: number; descricao_entrega: string }> = {};
   targetDraft = { nome: '', tipo: 'receita', unidade: 'R$', valor_anual: 0, trimestres: [0, 0, 0, 0] };
-  retroDraft = { tipo: 'falha', descricao: '' };
+  retroDraft: RetrospectiveDraft = { tipo: 'falha', descricao: '' };
+  retroEditId: number | null = null;
+  retroBusy = false;
+  retroError = '';
   readonly columns = [
     {key:'novo', label:'Novo'},
     {key:'em_andamento', label:'Em andamento'},
@@ -1013,6 +1038,8 @@ export class PlanejamentoAnualComponent implements OnInit {
           this.kpiOpenFor = null;
           this.actionOpenFor = null;
           this.moveNotice = '';
+          this.resetRetrospectiveForm();
+          this.retroError = '';
           this.boardYear = detail.ano;
           this.boardQuarter = detail.data_referencia.startsWith(String(detail.ano)) ? this.quarterOf(detail.data_referencia) : 1;
         }
@@ -1075,9 +1102,69 @@ export class PlanejamentoAnualComponent implements OnInit {
     this.http.patch(`${this.base}/actions/${action.acao_id}/actuals`, { custo_realizado: cost, despesa_realizada: expense }).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
   }
 
-  createRetrospective(): void {
-    if (!this.detail) return;
-    this.http.post(`${this.base}/plans/${this.detail.planejamento_id}/retrospective`, this.retroDraft).subscribe({ next: () => { this.retroDraft = { tipo: 'falha', descricao: '' }; this.refreshDetail(); }, error: e => this.handleError(e) });
+  resetRetrospectiveForm(): void {
+    this.retroDraft = { tipo: 'falha', descricao: '' };
+    this.retroEditId = null;
+  }
+
+  editRetrospective(item: RetrospectiveEntry): void {
+    if (!this.editableRetrospective || this.retroBusy) return;
+    this.retroEditId = item.retrospectiva_id;
+    this.retroDraft = { tipo: item.tipo, descricao: item.descricao };
+    this.retroError = '';
+  }
+
+  saveRetrospective(): void {
+    if (!this.detail || !this.editableRetrospective || this.retroBusy) return;
+    const descricao = this.retroDraft.descricao.trim();
+    if (descricao.length < 2) return;
+    const url = `${this.base}/plans/${this.detail.planejamento_id}/retrospective`;
+    const data = { tipo: this.retroDraft.tipo, descricao };
+    const request = this.retroEditId === null
+      ? this.http.post(url, data)
+      : this.http.put(`${url}/${this.retroEditId}`, data);
+    this.changeRetrospective(request, this.detail.planejamento_id, () => this.resetRetrospectiveForm());
+  }
+
+  deleteRetrospective(item: RetrospectiveEntry): void {
+    if (!this.detail || !this.editableRetrospective || this.retroBusy) return;
+    if (!window.confirm('Excluir este registro da retrospectiva?')) return;
+    const planId = this.detail.planejamento_id;
+    const request = this.http.delete(`${this.base}/plans/${planId}/retrospective/${item.retrospectiva_id}`);
+    this.changeRetrospective(request, planId, () => {
+      if (this.retroEditId === item.retrospectiva_id) this.resetRetrospectiveForm();
+    });
+  }
+
+  confirmRetrospective(): void {
+    const plan = this.detail;
+    if (!plan?.retrospectiva.length || !this.editableRetrospective || this.retroBusy) return;
+    if (this.retroEditId !== null || this.retroDraft.descricao.trim()) return;
+    if (!window.confirm('Confirmar a retrospectiva deste ciclo? A confirmação bloqueia novas inclusões, edições e exclusões.')) return;
+    const request = this.http.put(`${this.base}/plans/${plan.planejamento_id}/retrospective/confirmation`, {});
+    this.changeRetrospective(request, plan.planejamento_id, () => {
+      if (this.detail) this.detail.retrospectiva_confirmada = true;
+    });
+  }
+
+  private changeRetrospective(request: Observable<unknown>, planId: number, onSaved: () => void): void {
+    this.retroBusy = true;
+    this.retroError = '';
+    request.pipe(finalize(() => {
+      this.retroBusy = false;
+      this.cdr.markForCheck();
+    })).subscribe({
+      next: () => {
+        if (this.detail?.planejamento_id !== planId) return;
+        onSaved();
+        this.refreshDetail();
+      },
+      error: e => {
+        if (this.detail?.planejamento_id !== planId) return;
+        this.retroError = this.requestError(e, 'salvar a retrospectiva');
+        if (e.status === 409) this.refreshDetail();
+      },
+    });
   }
 
   createSwot(): void {
