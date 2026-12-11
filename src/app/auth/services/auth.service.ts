@@ -1,7 +1,7 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpContextToken, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { tap, catchError, throwError } from 'rxjs';
+import { tap, catchError, map, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   AuthResponse,
@@ -16,6 +16,8 @@ const USER_KEY   = 'ff_usuario';
 const TENANT_KEY = 'ff_tenant_id';
 const EMPRESA    = 'ff_empresas_selecionadas';
 const EMPRESA_GLOBAL = 'ff_empresas_selecionadas_global';
+
+export const VALIDAR_NOVO_TOKEN = new HttpContextToken(() => false);
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -79,6 +81,7 @@ export class AuthService {
         { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
       )
       .pipe(
+        switchMap(res => this.confirmarSessao(res)),
         tap(res => this._persistir(res)),
         catchError(err =>
           throwError(() => new Error(err.error?.detail ?? err.message ?? 'Erro ao fazer login'))
@@ -91,9 +94,35 @@ export class AuthService {
     return this.http
       .post<AuthResponse>(`${environment.apiUrl}/auth/trocar-tenant`, { tenant_id: tenantId })
       .pipe(
+        switchMap(res => this.confirmarSessao(res)),
         tap(res => this._persistir(res)),
         catchError(err => throwError(() => new Error(err.error?.detail ?? 'Erro ao trocar tenant')))
       );
+  }
+
+  private confirmarSessao(sessao: AuthResponse) {
+    if (!sessao?.access_token) {
+      return throwError(() => new Error('A API respondeu ao login sem emitir um token de acesso.'));
+    }
+    return this.http.get<Usuario>(`${environment.apiUrl}/auth/me`, {
+      context: new HttpContext().set(VALIDAR_NOVO_TOKEN, true),
+      headers: { Authorization: `Bearer ${sessao.access_token}` },
+    }).pipe(
+      catchError((erro: HttpErrorResponse) => {
+        const referencia = erro.headers.get('X-Auth-Request-ID');
+        const retorno = erro.status ? `HTTP ${erro.status}` : 'sem resposta da API';
+        const mensagem = erro.status === 401
+          ? 'O servidor rejeitou o token da nova sessão ao consultar /auth/me.'
+          : erro.status === 200
+            ? 'A rota /auth/me devolveu uma resposta que o CORUJA não conseguiu ler.'
+            : `Não foi possível confirmar a sessão em /auth/me (${retorno}).`;
+        return throwError(() => new Error(referencia ? `${mensagem} Referência ${referencia}.` : mensagem));
+      }),
+      map(usuario => {
+        if (!usuario?.id) throw new Error('A rota /auth/me não identificou o usuário da nova sessão.');
+        return { ...sessao, usuario };
+      }),
+    );
   }
 
   // ── Logout ────────────────────────────────────────────────────

@@ -2,10 +2,10 @@ import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AuthService } from '../services/auth.service';
+import { AuthService, VALIDAR_NOVO_TOKEN } from '../services/auth.service';
 
 export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
-  if (req.url === `${environment.apiUrl}/auth/login`) return next(req);
+  if (req.url === `${environment.apiUrl}/auth/login` || req.context.get(VALIDAR_NOVO_TOKEN)) return next(req);
 
   const auth  = inject(AuthService);
   const sessionToken = auth.token();
