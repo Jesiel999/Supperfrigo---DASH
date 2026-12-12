@@ -283,6 +283,7 @@ export class ApiService {
       params = params.append('id_empresa', String(codigo));
     }
     if (filtros.sem_empresas) params = params.set('sem_empresas', 'true');
+    if (filtros.saldo) params = params.set('saldo', filtros.saldo);
     if (filtros.busca?.trim()) params = params.set('busca', filtros.busca.trim());
     if (filtros.situacao) params = params.set('situacao', filtros.situacao);
     if (filtros.disponibilidade) params = params.set('disponibilidade', filtros.disponibilidade);

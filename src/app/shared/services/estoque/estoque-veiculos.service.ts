@@ -15,6 +15,7 @@ export class EstoqueVeiculosService {
   readonly busca = signal('');
   readonly situacao = signal('');
   readonly disponibilidade = signal('');
+  readonly saldo = signal<EstoqueVeiculoFiltros['saldo']>(undefined);
   readonly modelo = signal('');
   readonly ano = signal<number | null>(null);
   readonly reservado = signal('');
@@ -59,6 +60,7 @@ export class EstoqueVeiculosService {
     return {
       ...(todas ? {} : { id_empresa: selecionadas }),
       sem_empresas: !todas && selecionadas.length === 0,
+      saldo: this.saldo(),
       busca: this.busca().trim() || undefined,
       situacao: this.situacao() || undefined,
       disponibilidade: this.disponibilidade() || undefined,

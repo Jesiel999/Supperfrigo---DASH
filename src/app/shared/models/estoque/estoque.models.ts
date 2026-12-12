@@ -110,7 +110,7 @@ export interface EstoqueVeiculoApiItem {
   situacao: string | null;
   disponibilidade: string | null;
   status_estoque: string | null;
-  ativo_no_estoque: boolean | number;
+  ativo_no_estoque: boolean | number | null;
   reservado: boolean | number;
   consignado: boolean | number;
   preco_venda: number | null;
@@ -128,6 +128,7 @@ export interface EstoqueVeiculoApiItem {
 export interface EstoqueVeiculoFiltros {
   id_empresa?: number[];
   sem_empresas?: boolean;
+  saldo?: 'COM_SALDO' | 'SEM_SALDO';
   busca?: string;
   situacao?: string;
   disponibilidade?: string;

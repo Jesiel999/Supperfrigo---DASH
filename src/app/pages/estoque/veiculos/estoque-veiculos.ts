@@ -16,12 +16,18 @@ import { EstoqueVeiculosService } from '../../../shared/services/estoque/estoque
     <div class="page">
       <header class="page-header">
         <div>
-          <h1 class="page-title">Estoque atual de <span>veículos</span></h1>
-          <p class="page-sub">Posição corrente · Última atualização: <strong>{{ svc.ultimaAtualizacao() || '—' }}</strong></p>
+          <h1 class="page-title">Estoque disponível de <span>veículos</span></h1>
+          <p class="page-sub">Última atualização: <strong>{{ svc.ultimaAtualizacao() || '—' }}</strong></p>
         </div>
         <div class="filters">
           <input type="search" placeholder="Código, placa, chassi ou modelo" [value]="svc.busca()"
             (input)="svc.busca.set($any($event.target).value)" (keydown.enter)="svc.aplicarFiltros()" />
+          <select aria-label="Saldo de estoque" [value]="svc.saldo() ?? ''"
+            (change)="svc.saldo.set($any($event.target).value || undefined)">
+            <option value="">Saldo de estoque: todos</option>
+            <option value="COM_SALDO">Com saldo em estoque</option>
+            <option value="SEM_SALDO">Sem saldo em estoque</option>
+          </select>
           <select [value]="svc.situacao()" (change)="svc.situacao.set($any($event.target).value)">
             <option value="">Todas as situações</option>
             @for (item of svc.resumo()?.por_situacao ?? []; track item.nome) {
@@ -52,14 +58,14 @@ import { EstoqueVeiculosService } from '../../../shared/services/estoque/estoque
         } @else if (svc.carregandoResumo()) {
           <p class="summary-loading" role="status">Carregando indicadores do estoque de veículos…</p>
         }
-        <app-kpi-card label="Veículos no estoque" icon="🚗" variant="info" [value]="svc.resumo()?.totais?.ativos ?? 0" [isCurrency]="false" [showDelta]="false" />
+        <app-kpi-card label="Veículos com saldo" icon="🚗" variant="info" [value]="svc.resumo()?.totais?.ativos ?? 0" [isCurrency]="false" [showDelta]="false" />
         <app-kpi-card label="Reservados" icon="🔒" variant="warning" [value]="svc.resumo()?.totais?.reservados ?? 0" [isCurrency]="false" [showDelta]="false" />
         <app-kpi-card label="Custo conhecido" icon="💰" variant="success" [value]="svc.resumo()?.totais?.custo_total ?? 0" [isCurrency]="true" [showDelta]="false" />
         <app-kpi-card label="Margem bruta potencial" icon="📊" variant="info" [value]="svc.resumo()?.totais?.margem_bruta_potencial ?? 0" [isCurrency]="true" [showDelta]="false" />
       </section>
 
       @if ((svc.resumo()?.totais?.sem_custo ?? 0) > 0 || (svc.resumo()?.totais?.sem_preco ?? 0) > 0) {
-        <p class="limitation">Valores disponíveis para {{ (svc.resumo()?.totais?.ativos ?? 0) - (svc.resumo()?.totais?.sem_custo ?? 0) }} veículo(s) com custo; {{ svc.resumo()?.totais?.sem_custo }} sem custo e {{ svc.resumo()?.totais?.sem_preco }} sem preço de venda.</p>
+        <p class="limitation">{{ (svc.resumo()?.totais?.veiculos ?? 0) - (svc.resumo()?.totais?.sem_custo ?? 0) }} veículo(s) com custo conhecido, {{ svc.resumo()?.totais?.sem_custo }} sem custo e {{ svc.resumo()?.totais?.sem_preco }} sem preço de venda.</p>
       }
 
       <section class="charts">
@@ -68,7 +74,7 @@ import { EstoqueVeiculosService } from '../../../shared/services/estoque/estoque
       </section>
 
       <section class="card">
-        <div class="table-head"><div><h2>Veículos na posição atual</h2><p>{{ svc.total() }} registros · a API aplica tenant e empresas autorizadas</p></div>
+        <div class="table-head"><div><h2>Veículos</h2><p>{{ svc.total() }} registros</p></div>
           <button type="button" (click)="exportar()" [disabled]="!svc.dados().length">Exportar página</button></div>
         @if (svc.erro()) { <p class="error" role="alert">{{ svc.erro() }}</p> }
         @if (svc.carregando()) { <p role="status">Carregando posição de estoque…</p> }
@@ -117,6 +123,7 @@ export class EstoqueVeiculosComponent {
     { field: 'quilometragem', headerName: 'Quilometragem', width: 130 },
     { field: 'situacao', headerName: 'Situação', width: 145 },
     { field: 'disponibilidade', headerName: 'Disponibilidade', width: 150 },
+    { field: 'ativo_no_estoque', headerName: 'Saldo em estoque', width: 145, valueFormatter: p => this.saldoEstoque(p.value) },
     { field: 'reservado', headerName: 'Reservado', width: 105 },
     { field: 'consignado', headerName: 'Consignado', width: 105 },
     { field: 'custo_total', headerName: 'Custo total', width: 140, valueFormatter: p => this.moeda(p.value) },
@@ -144,15 +151,20 @@ export class EstoqueVeiculosComponent {
     return Number.isFinite(numero) ? numero.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—';
   }
 
+  private saldoEstoque(ativo: EstoqueVeiculoApiItem['ativo_no_estoque']): string {
+    return ativo ? 'Com saldo' : 'Sem saldo';
+  }
+
   exportar(): void {
     const linhas = this.svc.dados().map(v => ({
       Código: v.codigo, Empresa: v.nome_empresa, Placa: v.placa, Chassi: v.chassi,
       Modelo: v.modelo, 'Ano fabricação': v.ano_fabricacao, 'Ano modelo': v.ano_modelo,
       Quilometragem: v.quilometragem, Situação: v.situacao, Disponibilidade: v.disponibilidade,
+      'Saldo em estoque': this.saldoEstoque(v.ativo_no_estoque),
       Reservado: v.reservado, Consignado: v.consignado, 'Custo total': v.custo_total,
       'Preço efetivo': v.preco_efetivo, 'Margem potencial': v.margem_bruta,
       'Dias em estoque': v.dias_estoque, 'Última atualização': v.atualizado_em,
     }));
-    this.excel.exportar(linhas, 'estoque_atual_veiculos_pagina');
+    this.excel.exportar(linhas, 'estoque_disponivel_veiculos_pagina');
   }
 }
