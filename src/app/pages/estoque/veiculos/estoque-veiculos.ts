@@ -178,7 +178,11 @@ export class EstoqueVeiculosComponent {
     { titulo: 'Quantidade total', descricao: 'Número de veículos de todas as páginas do estoque filtrado.' },
     { titulo: 'Veículos com saldo', descricao: 'Quantidade de veículos ativos no estoque dentro dos filtros aplicados.' },
     { titulo: 'Reservados', descricao: 'Quantidade de veículos marcados como reservados no resultado filtrado.' },
+<<<<<<< HEAD
     { titulo: 'Custo total de compra', descricao: 'Soma do valor de compra dos veículos filtrados. Quando esse valor está ausente, é usado o custo total registrado, que pode incluir despesas.' },
+=======
+    { titulo: 'Custo total de compra', descricao: 'Soma do valor de compra informado para os veículos do estoque filtrado.' },
+>>>>>>> 41772d68e0414629f50c2af19d6350b8bf6232e6
     { titulo: 'Margem bruta potencial', descricao: 'Soma das margens calculadas na origem com o preço efetivo e o custo que inclui despesas registradas.' },
     { titulo: 'Veículos por situação', descricao: 'Quantidade e participação dos veículos em cada situação do estoque.' },
     { titulo: 'Veículos por disponibilidade', descricao: 'Quantidade e participação dos veículos em cada classificação de disponibilidade.' },
@@ -189,7 +193,11 @@ export class EstoqueVeiculosComponent {
 
   protected readonly totaisPagina: TotalConfig<EstoqueVeiculoApiItem>[] = [
     { campo: 'quantidade', label: 'Quantidade na página', tipo: 'numero', valor: () => 1 },
+<<<<<<< HEAD
     { campo: 'valor_compra', label: 'Custo na página', tipo: 'moeda', valor: v => this.custoVeiculo(v) ?? 0 },
+=======
+    { campo: 'valor_compra', label: 'Custo na página', tipo: 'moeda' },
+>>>>>>> 41772d68e0414629f50c2af19d6350b8bf6232e6
   ];
 
   protected readonly custoCompra = computed(() => {
@@ -203,9 +211,13 @@ export class EstoqueVeiculosComponent {
     { field: 'placa', headerName: 'Placa', width: 110 },
     { field: 'chassi', headerName: 'Chassi', width: 170 },
     { field: 'serie_nf_compra', headerName: 'Série', width: 100, headerTooltip: 'Série da nota fiscal de compra' },
+<<<<<<< HEAD
     { colId: 'valor_compra', headerName: 'Valor de compra', width: 145, type: 'numericColumn', filter: 'agNumberColumnFilter',
       headerTooltip: 'Valor de compra ou custo total registrado quando o valor de compra estiver ausente',
       valueGetter: p => this.custoVeiculo(p.data), valueFormatter: p => this.moeda(p.value) },
+=======
+    { field: 'valor_compra', headerName: 'Valor de compra', headerTooltip: 'Custo de compra', width: 145, valueFormatter: p => this.moeda(p.value) },
+>>>>>>> 41772d68e0414629f50c2af19d6350b8bf6232e6
     { field: 'situacao', headerName: 'Situação', width: 145 },
     { field: 'disponibilidade', headerName: 'Disponibilidade', width: 150 },
     { headerName: 'Marca/Modelo', width: 240, valueGetter: p => p.data ? this.marcaModelo(p.data) : '' },
@@ -241,6 +253,7 @@ export class EstoqueVeiculosComponent {
     return valor == null ? '—' : valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   }
 
+<<<<<<< HEAD
   private custoVeiculo(veiculo: EstoqueVeiculoApiItem | undefined): number | null {
     return veiculo?.valor_compra ?? veiculo?.custo_total ?? null;
   }
@@ -249,6 +262,12 @@ export class EstoqueVeiculosComponent {
     return formatarMarcaModelo(veiculo.marca, veiculo.modelo_catalogo ?? veiculo.modelo);
   }
 
+=======
+  private marcaModelo(veiculo: EstoqueVeiculoApiItem): string {
+    return formatarMarcaModelo(veiculo.marca, veiculo.modelo_catalogo ?? veiculo.modelo);
+  }
+
+>>>>>>> 41772d68e0414629f50c2af19d6350b8bf6232e6
   private saldoEstoque(ativo: EstoqueVeiculoApiItem['ativo_no_estoque'] | undefined): string {
     return ativo ? 'Sim' : 'Não';
   }
@@ -270,7 +289,11 @@ export class EstoqueVeiculosComponent {
         Placa: v.placa,
         Chassi: v.chassi,
         Série: v.serie_nf_compra ?? null,
+<<<<<<< HEAD
         'Valor de compra': this.custoVeiculo(v),
+=======
+        'Valor de compra': v.valor_compra ?? null,
+>>>>>>> 41772d68e0414629f50c2af19d6350b8bf6232e6
         Situação: v.situacao,
         Disponibilidade: v.disponibilidade,
         'Marca/Modelo': this.marcaModelo(v),
