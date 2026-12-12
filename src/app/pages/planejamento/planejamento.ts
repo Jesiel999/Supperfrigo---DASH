@@ -3,6 +3,12 @@ import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, CdkDropListGroup } fr
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { MetaPeriodosComponent } from './meta-periodos';
+import { CartaoAcaoComponent } from './cartao-acao';
+import { HistoricoAcaoComponent } from './historico-acao';
+import { HistoricoProgressoComponent } from './historico-progresso';
+import { prepararImagemPlanejamento } from './imagem-planejamento';
 import { finalize, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
@@ -24,7 +30,8 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
 @Component({
   selector: 'app-planejamento-anual',
   standalone: true,
-  imports: [CommonModule, FormsModule, CdkDrag, CdkDragHandle, CdkDropList, CdkDropListGroup],
+  imports: [CommonModule, FormsModule, RouterLink, MetaPeriodosComponent, CartaoAcaoComponent,
+    HistoricoAcaoComponent, HistoricoProgressoComponent, CdkDrag, CdkDragHandle, CdkDropList, CdkDropListGroup],
   template: `
         <div class="layout">
     <div class="main">
@@ -32,7 +39,10 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
 
         <div class="page-heading">
           <div><div class="eyebrow">CICLO ESTRATÉGICO</div><h1>Planejamento anual</h1><p>Transforme prioridades em objetivos, indicadores e execução acompanhável.</p></div>
-          <button *ngIf="editableScopes.length" class="primary" (click)="openPlanForm()">＋ Novo planejamento</button>
+          <div class="detail-actions">
+            <a class="secondary" routerLink="/planejamento-gerencial">Acompanhamento gerencial</a>
+            <button *ngIf="editableScopes.length" class="primary" (click)="openPlanForm()">＋ Novo planejamento</button>
+          </div>
         </div>
 
         <div class="notice error" *ngIf="scopeError || plansError" role="alert">
@@ -130,7 +140,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
         <button *ngFor="let quarter of quarters" type="button" class="secondary"
           [attr.aria-pressed]="boardQuarter === quarter" (click)="boardQuarter = quarter">Q{{ quarter }}</button>
       </nav>
-      <p class="board-hint" *ngIf="editableDetail">Arraste pelo título do cartão para alterar sua situação. Ações pendentes de trimestres encerrados podem ser prorrogadas nos detalhes.</p>
+      <p class="board-hint" *ngIf="editableDetail">Arraste pelo título para alterar a situação. Selecione o cartão e cole uma imagem com Ctrl+V. Para prorrogar uma ação de trimestre encerrado, abra os detalhes.</p>
       <p *ngIf="!detail.objetivos.length">Cadastre um objetivo e suas ações para iniciar o quadro.</p>
       <div class="kanban" cdkDropListGroup>
         <section *ngFor="let col of columns" class="kanban-column" cdkDropList
@@ -139,16 +149,16 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
           <ng-container *ngIf="columnCards(detail, col.key) as cards">
             <h5>{{ col.label }} <small>{{ cards.length }}</small></h5>
             <div *ngFor="let a of cards; trackBy: trackCard" class="action-box" cdkDrag
-              [cdkDragData]="a" [cdkDragDisabled]="!editableDetail || pendingMoves.has(a.acao_id)">
+              [cdkDragData]="a" [cdkDragDisabled]="!editableDetail || pendingMoves.has(a.acao_id)"
+              [attr.tabindex]="editableDetail ? 0 : null"
+              (keydown)="prepareActionPaste($event, kanbanDetails, kanbanHistory)"
+              (paste)="pasteActionUpdate($event, kanbanDetails, kanbanHistory)">
               <div class="mini-row action-handle" cdkDragHandle>{{ a.o_que }}</div>
               <small class="action-deadline">{{ a.quando_fim | date:'dd/MM/yyyy' }} · {{ a.responsavel_texto }}</small>
-              <details>
+              <button *ngIf="editableDetail" type="button" class="secondary small"
+                (click)="openActionUpdate(kanbanDetails, kanbanHistory)">Registrar avanço</button>
+              <details #kanbanDetails>
                 <summary>Detalhes da ação</summary>
-                <label *ngIf="editableDetail">Situação
-                  <select [disabled]="pendingMoves.has(a.acao_id)" [value]="a.status" (change)="moveAction(a,$event)">
-                    <option *ngFor="let column of columns" [value]="column.key">{{ column.label }}</option>
-                  </select>
-                </label>
                 <p><b>Objetivo</b> · {{ a.goalName }}</p>
                 <p><b>Indicador</b> · {{ a.kpiName }}</p>
                 <ng-container *ngTemplateOutlet="extensionForm; context: { $implicit: a }"></ng-container>
@@ -170,7 +180,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
                   <input name="task-{{a.acao_id}}" [(ngModel)]="taskNames[a.acao_id]" placeholder="Etapa executável" required minlength="2">
                   <button class="secondary small" [disabled]="saving">＋ Etapa</button>
                 </form>
-                <ng-container *ngTemplateOutlet="actionHistory; context: { $implicit: a }"></ng-container>
+                <app-historico-acao #kanbanHistory [acaoId]="a.acao_id" [editavel]="editableDetail" />
               </details>
             </div>
           </ng-container>
@@ -189,29 +199,84 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
       </details>
     </ng-template>
 
-    <ng-template #actionHistory let-action>
-      <details (toggle)="loadHistory(action, $event)">
-        <summary>Histórico da ação</summary>
-        <div *ngFor="let entry of history[action.acao_id]">
-          <strong>{{ entry.autor }}</strong> · {{ entry.criado_em | date:'dd/MM/yyyy HH:mm' }}
-          <p>{{ entry.texto }}</p>
-          <img *ngIf="entry.imagem" [src]="entry.imagem" alt="Imagem do registro" style="max-width:100%">
-        </div>
-        <form *ngIf="editableDetail" (ngSubmit)="postHistory(action, note, photo)">
-          <textarea #note maxlength="4000" placeholder="Registrar atualização"></textarea>
-          <input #photo type="file" accept="image/png,image/jpeg,image/webp">
-          <button class="secondary" [disabled]="saving">Registrar no histórico</button>
-        </form>
-      </details>
+    <ng-template #actionForm let-g>
+      <form class="action-editor" #af="ngForm" (ngSubmit)="createAction(g)">
+        <h4>{{ editActionId ? 'Editar ação' : 'Nova ação' }}</h4>
+        <label>O que será feito?<input name="o_que" [(ngModel)]="actionDraft.o_que" required></label>
+        <label>Quem é responsável?<input name="responsavel_texto" [(ngModel)]="actionDraft.responsavel_texto" required></label>
+        <label>Por quê?<textarea name="por_que" [(ngModel)]="actionDraft.por_que" required></textarea></label>
+        <label>Onde?<input name="onde" [(ngModel)]="actionDraft.onde" required></label>
+        <label>KPI<select name="kpi" [(ngModel)]="actionDraft.kpi_id">
+          <option [ngValue]="null">Sem KPI</option>
+          <option *ngFor="let k of g.kpis" [ngValue]="k.kpi_id">{{ k.nome }}</option>
+        </select></label>
+        <label>Quando começa?<input name="quando_inicio" [(ngModel)]="actionDraft.quando_inicio" required type="date"></label>
+        <label>Quando termina?<input name="quando_fim" [(ngModel)]="actionDraft.quando_fim"
+          [readonly]="editActionDue !== null && isClosed(editActionDue)" required type="date"></label>
+        <label>Como será feito?<textarea name="como" [(ngModel)]="actionDraft.como" required></textarea></label>
+        <label>Custo previsto (R$)<input name="custo_previsto" [(ngModel)]="actionDraft.custo_previsto" type="number" min="0" step="0.01" required></label>
+        <label>Despesa prevista (R$)<input name="despesa_prevista" [(ngModel)]="actionDraft.despesa_prevista" type="number" min="0" step="0.01" required></label>
+        <footer>
+          <button class="primary" [disabled]="saving || af.invalid">Salvar ação</button>
+          <button type="button" class="secondary" (click)="actionOpenFor=null">Cancelar</button>
+        </footer>
+      </form>
     </ng-template>
-    <ng-template #actionForm let-g><form class="action-editor" #af="ngForm" (ngSubmit)="createAction(g)"><h4>{{ editActionId ? 'Editar ação' : 'Nova ação' }}</h4><label>O que será feito?<input name="o_que" [(ngModel)]="actionDraft.o_que" required></label><label>Por quê?<textarea name="por_que" [(ngModel)]="actionDraft.por_que" required></textarea></label><label>Quem é responsável?<input name="responsavel_texto" [(ngModel)]="actionDraft.responsavel_texto" required></label><label>Onde?<input name="onde" [(ngModel)]="actionDraft.onde" required></label><label>Quando começa?<input name="quando_inicio" [(ngModel)]="actionDraft.quando_inicio" required type="date"></label><label>Quando termina?<input name="quando_fim" [(ngModel)]="actionDraft.quando_fim" [readonly]="editActionDue !== null && isClosed(editActionDue)" required type="date"></label><label>Como será feito?<textarea name="como" [(ngModel)]="actionDraft.como" required></textarea></label><label>Quanto · Custo previsto (R$)<input name="custo_previsto" [(ngModel)]="actionDraft.custo_previsto" required type="number" min="0" step="0.01"></label><label>Quanto · Despesa prevista (R$)<input name="despesa_prevista" [(ngModel)]="actionDraft.despesa_prevista" required type="number" min="0" step="0.01"></label><label>KPI<select name="kpi" [(ngModel)]="actionDraft.kpi_id"><option [ngValue]="null">Sem KPI</option><option *ngFor="let k of g.kpis" [ngValue]="k.kpi_id">{{ k.nome }}</option></select></label><footer><button class="primary" [disabled]="saving || af.invalid">Salvar ação</button><button type="button" class="secondary" (click)="actionOpenFor=null">Cancelar</button></footer></form></ng-template><section class="panel five-panel" *ngIf="screen==='5W2H'"><h2>Planos de ação 5W2H</h2><p *ngIf="!detail.objetivos.length">Adicione um objetivo para criar a primeira ação.</p><section class="five-group" *ngFor="let g of detail.objetivos"><header><div><small>Objetivo</small><h3>{{ g.nome }}</h3></div><button *ngIf="editableDetail" class="secondary" (click)="startAction(g)">＋ Nova ação</button></header><ng-container *ngIf="actionOpenFor===g.objetivo_id && !editActionId"><ng-container *ngTemplateOutlet="actionForm;context:{$implicit:g}"></ng-container></ng-container><details *ngFor="let a of g.acoes"><summary>{{ a.o_que }} <small>{{ a.responsavel_texto }} · {{ quarterLabel(a.quando_fim) }} · {{ a.quando_fim | date:'dd/MM/yyyy' }}</small></summary><button *ngIf="editableDetail" class="secondary" (click)="startAction(g,a)">Editar ação</button><ng-container *ngIf="actionOpenFor===g.objetivo_id && editActionId===a.acao_id; else readAction"><ng-container *ngTemplateOutlet="actionForm;context:{$implicit:g}"></ng-container></ng-container><ng-template #readAction><ng-container *ngTemplateOutlet="extensionForm; context: { $implicit: a }"></ng-container><dl><dt>O quê</dt><dd>{{ a.o_que }}</dd><dt>Por quê</dt><dd>{{ a.por_que }}</dd><dt>Onde</dt><dd>{{ a.onde }}</dd><dt>Quando</dt><dd>{{ a.quando_inicio }} — {{ a.quando_fim }}</dd><dt>Quem</dt><dd>{{ a.responsavel_texto }}</dd><dt>Como</dt><dd>{{ a.como }}</dd><dt>Quanto</dt><dd>Custo previsto / realizado: {{ a.custo_previsto | currency:'BRL' }} / {{ a.custo_realizado | currency:'BRL' }} · Despesa prevista / realizada: {{ a.despesa_prevista | currency:'BRL' }} / {{ a.despesa_realizada | currency:'BRL' }}</dd></dl><ng-container *ngTemplateOutlet="actionHistory; context: { $implicit: a }"></ng-container></ng-template></details></section></section>
+
+    <section class="panel five-panel" *ngIf="screen === '5W2H'">
+      <h2>Planos de ação 5W2H</h2>
+      <p *ngIf="!detail.objetivos.length">Adicione um objetivo para criar a primeira ação.</p>
+      <section class="five-group" *ngFor="let g of detail.objetivos">
+        <header>
+          <div>
+            <small>Objetivo</small><h3>{{ g.nome }}</h3>
+          </div>
+          <div class="detail-actions">
+            <span class="badge">{{ g.acoes.length }} {{ g.acoes.length === 1 ? 'ação' : 'ações' }}</span>
+            <button *ngIf="editableDetail" type="button" class="primary small" (click)="startAction(g)">＋ Nova ação</button>
+          </div>
+        </header>
+        <app-historico-progresso [objetivo]="g" />
+        <ng-container *ngIf="actionOpenFor === g.objetivo_id && editActionId === null">
+          <ng-container *ngTemplateOutlet="actionForm; context: { $implicit: g }"></ng-container>
+        </ng-container>
+        <app-cartao-acao *ngFor="let a of g.acoes" [acao]="a"
+          [trimestre]="quarterLabel(a.quando_fim)" [situacao]="statusLabel(a.status)">
+          <button *ngIf="editableDetail" type="button" class="secondary small" (click)="startAction(g, a)">Editar ação</button>
+          <ng-container *ngIf="actionOpenFor === g.objetivo_id && editActionId === a.acao_id; else actionTools">
+            <ng-container *ngTemplateOutlet="actionForm; context: { $implicit: g }"></ng-container>
+          </ng-container>
+          <ng-template #actionTools>
+            <ng-container *ngTemplateOutlet="extensionForm; context: { $implicit: a }"></ng-container>
+            <app-historico-acao [acaoId]="a.acao_id" [editavel]="editableDetail" />
+          </ng-template>
+        </app-cartao-acao>
+      </section>
+    </section>
     <section class="panel swot-panel" *ngIf="screen==='SWOT'">
             <h3>Matriz SWOT</h3>
             <div class="swot-matrix">
               <section *ngFor="let q of quadrants" class="swot-cell" [attr.data-kind]="q.key">
                 <small>{{ q.origin }}</small><h4>{{ q.label }}</h4>
                 <ul *ngIf="swotItems(q.key) as items">
-                  <li *ngFor="let item of items">{{ item.descricao }} <small *ngIf="item.impacto">Impacto {{ item.impacto }}/5</small><details *ngIf="editableDetail"><summary>Editar fator</summary><form class="action-editor" (ngSubmit)="saveFactor(item,sq.value,sd.value,sc.value,si.value)"><label>Quadrante<select #sq><option *ngFor="let x of quadrants" [value]="x.key" [selected]="x.key===item.quadrante">{{ x.label }}</option></select></label><label>Descrição<textarea #sd [value]="item.descricao" required></textarea></label><label>Categoria<input #sc [value]="item.categoria || ''"></label><label>Impacto (1–5)<input #si type="number" min="1" max="5" [value]="item.impacto ?? ''"></label><button class="secondary">Salvar fator</button></form></details></li>
+                  <li *ngFor="let item of items">
+                    <div class="mini-row">
+                      <span>{{ item.descricao }}</span>
+                      <span class="badge" *ngIf="item.impacto">Impacto {{ item.impacto }}/5</span>
+                      <button *ngIf="editableDetail" class="secondary small" type="button" [disabled]="saving" style="color: var(--plan-negative)"
+                        (click)="deleteFactor(item)">Excluir fator</button>
+                    </div>
+                    <details *ngIf="editableDetail">
+                      <summary class="secondary small">Editar fator</summary>
+                      <form class="action-editor" (ngSubmit)="saveFactor(item,sq.value,sd.value,sc.value,si.value)">
+                        <label>Quadrante<select #sq><option *ngFor="let x of quadrants" [value]="x.key" [selected]="x.key===item.quadrante">{{ x.label }}</option></select></label>
+                        <label>Descrição<textarea #sd [value]="item.descricao" required></textarea></label>
+                        <label>Categoria<input #sc [value]="item.categoria || ''"></label>
+                        <label>Impacto (1–5)<input #si type="number" min="1" max="5" [value]="item.impacto ?? ''"></label>
+                        <footer><button class="primary small" [disabled]="saving">Salvar fator</button></footer>
+                      </form>
+                    </details>
+                  </li>
                   <li class="swot-empty" *ngIf="!items.length">Nenhum fator registrado</li>
                 </ul>
               </section>
@@ -263,15 +328,28 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
             </div>
           </article>
     <ng-container *ngIf="screen==='Objetivos'">
-          <section class="create-card target-form" *ngIf="showTarget && editableDetail"><div class="card-title"><div><h2>Meta e desdobramento trimestral</h2><p>Valores para os quatro trimestres do exercício.</p></div><button class="icon-btn" (click)="showTarget=false">×</button></div><form class="entry-form" (ngSubmit)="createTarget()"><div class="form-row"><input name="targetname" [(ngModel)]="targetDraft.nome" placeholder="Nome da meta" required><select name="targettype" [(ngModel)]="targetDraft.tipo"><option value="receita">Receita</option><option value="operacional">Operacional</option><option value="outro">Outra</option></select><input name="targetunit" [(ngModel)]="targetDraft.unidade" placeholder="Unidade (R$, %, unidades)" required><input name="targetyear" type="number" [(ngModel)]="targetDraft.valor_anual" placeholder="Meta anual" required></div><div class="form-row"><label>Q1<input name="q1" type="number" [(ngModel)]="targetDraft.trimestres[0]" required></label><label>Q2<input name="q2" type="number" [(ngModel)]="targetDraft.trimestres[1]" required></label><label>Q3<input name="q3" type="number" [(ngModel)]="targetDraft.trimestres[2]" required></label><label>Q4<input name="q4" type="number" [(ngModel)]="targetDraft.trimestres[3]" required></label><button class="primary small" [disabled]="saving">Salvar meta</button></div></form></section>
-          <section class="target-grid" *ngIf="detail.metas.length"><article class="target-card" *ngFor="let m of detail.metas"><div class="target-title"><div><small>{{ m.tipo==='receita'?'META DE RECEITA':'META '+m.tipo.toUpperCase() }}</small><h3>{{ m.nome }}</h3></div><b>{{ m.valor_anual | number:'1.0-2' }} {{ m.unidade }}</b></div><div class="quarter-grid"><div *ngFor="let q of m.trimestres" class="quarter"><small>Q{{ q.trimestre }}</small><b>{{ q.valor_realizado ?? '—' }} / {{ q.valor_meta }} {{ m.unidade }}</b><span>Real: {{ q.progresso_pct | number:'1.0-0' }}% · Objetivos: {{ q.progresso_objetivos_pct | number:'1.0-0' }}%</span><input *ngIf="editableDetail" aria-label="Realizado no trimestre" type="number" placeholder="Atualizar realizado" [(ngModel)]="targetActuals[m.meta_id+'-'+q.trimestre]"><button *ngIf="editableDetail" class="secondary small" (click)="recordTargetActual(m,q)">Registrar realizado</button></div></div><div class="target-links" *ngIf="editableDetail"><span>Objetivos que contribuem:</span><div *ngFor="let g of detail.objetivos" class="link-target"><span>{{ g.nome }}</span><button class="secondary small" (click)="linkGoalTarget(g,m)">Vincular</button></div></div></article></section>
+          <section class="create-card target-form" *ngIf="showTarget && editableDetail"><div class="card-title"><div><h2>Meta e desdobramento trimestral</h2><p>Distribua o valor anual entre Q1 e Q4. As metas mensais e semanais são calculadas a partir dos trimestres.</p></div><button class="icon-btn" (click)="showTarget=false">×</button></div><form class="entry-form" (ngSubmit)="createTarget()"><div class="form-row"><input name="targetname" [(ngModel)]="targetDraft.nome" placeholder="Nome da meta" required><select name="targettype" [(ngModel)]="targetDraft.tipo"><option value="receita">Receita</option><option value="operacional">Operacional</option><option value="outro">Outra</option></select><input name="targetunit" [(ngModel)]="targetDraft.unidade" placeholder="Unidade (R$, %, unidades)" required><input name="targetyear" type="number" step="0.01" [(ngModel)]="targetDraft.valor_anual" placeholder="Meta anual" required>
+        <button class="secondary small" type="button" (click)="distributeTarget()">Dividir entre Q1 e Q4</button></div><div class="form-row"><label>Q1<input name="q1" type="number" step="0.01" [(ngModel)]="targetDraft.trimestres[0]" required></label><label>Q2<input name="q2" type="number" step="0.01" [(ngModel)]="targetDraft.trimestres[1]" required></label><label>Q3<input name="q3" type="number" step="0.01" [(ngModel)]="targetDraft.trimestres[2]" required></label><label>Q4<input name="q4" type="number" step="0.01" [(ngModel)]="targetDraft.trimestres[3]" required></label><button class="primary small" [disabled]="saving">Salvar meta</button></div></form></section>
+          <section class="target-grid" *ngIf="detail.metas.length"><article class="target-card" *ngFor="let m of detail.metas; trackBy: targetKey"><div class="target-title"><div><small>{{ m.tipo==='receita'?'META DE RECEITA':'META '+m.tipo.toUpperCase() }}</small><h3>{{ m.nome }}</h3></div><b>{{ m.valor_anual | number:'1.0-2' }} {{ m.unidade }}</b></div><div class="quarter-grid"><div *ngFor="let q of m.trimestres" class="quarter"><small>Q{{ q.trimestre }}</small><b>{{ q.valor_realizado ?? '—' }} / {{ q.valor_meta }} {{ m.unidade }}</b><span>Real: {{ q.progresso_pct | number:'1.0-0' }}% · Objetivos: {{ q.progresso_objetivos_pct | number:'1.0-0' }}%</span><input *ngIf="editableDetail && m.tipo!=='receita'" aria-label="Realizado no trimestre" type="number" placeholder="Atualizar realizado" [(ngModel)]="targetActuals[m.meta_id+'-'+q.trimestre]"><button *ngIf="editableDetail && m.tipo!=='receita'" class="secondary small" (click)="recordTargetActual(m,q)">Registrar realizado</button></div></div>
+              <app-meta-periodos [metaId]="m.meta_id" [unidade]="m.unidade" [faturamento]="m.tipo==='receita'"
+                [editavel]="editableDetail && m.tipo==='receita'" (salvo)="refreshDetail()" />
+              <button *ngIf="editableDetail" type="button" class="secondary small" [disabled]="saving"
+                (click)="deleteTarget(m)">Excluir meta</button>
+              <div class="target-links" *ngIf="editableDetail"><span>Objetivos que contribuem:</span><div *ngFor="let g of detail.objetivos" class="link-target"><span>{{ g.nome }}</span><button class="secondary small" (click)="linkGoalTarget(g,m)">Vincular</button></div></div></article></section>
           <div class="detail-grid">
             <article class="panel"><div class="card-title"><div><h3>Objetivos estratégicos</h3><p>Desdobramento e indicadores de resultado.</p></div><button *ngIf="editableDetail" class="secondary small" (click)="showGoal=!showGoal">＋ Objetivo</button></div>
               <form class="inline-form" *ngIf="showGoal && editableDetail" (ngSubmit)="createGoal()"><input name="goalName" [(ngModel)]="goalName" placeholder="Nome do objetivo" required minlength="3"><input name="goalDescription" [(ngModel)]="goalDescription" placeholder="Descrição (opcional)"><button class="primary small" [disabled]="saving">Adicionar</button></form>
-              <div class="goal-list" *ngIf="detail.objetivos.length; else noGoals"><article class="goal" *ngFor="let g of detail.objetivos"><div class="goal-head"><div><span class="goal-status">{{ statusLabel(g.status) }}</span><h4>{{ g.nome }}</h4><p *ngIf="g.descricao">{{ g.descricao }}</p></div><b>{{ g.progresso_pct | number:'1.0-0' }}%</b></div><div class="progress"><span [style.width.%]="g.progresso_pct"></span></div>
-                <details *ngIf="editableDetail"><summary>Editar objetivo</summary><form class="action-editor" (ngSubmit)="saveGoal(g,gn.value,gd.value)"><label>Objetivo<input #gn [value]="g.nome" required minlength="3"></label><label>Descrição<textarea #gd [value]="g.descricao || ''"></textarea></label><button class="primary">Salvar objetivo</button></form></details><div class="goal-actions" *ngIf="editableDetail"><button class="secondary small" (click)="kpiOpenFor=kpiOpenFor===g.objetivo_id?null:g.objetivo_id">＋ KPI</button></div>
+              <div class="goal-list" *ngIf="detail.objetivos.length; else noGoals"><article class="goal" *ngFor="let g of detail.objetivos; trackBy: goalKey"><div class="goal-head"><div><span class="goal-status">{{ statusLabel(g.status) }}</span><h4>{{ g.nome }}</h4><p *ngIf="g.descricao">{{ g.descricao }}</p></div><b>{{ g.progresso_pct | number:'1.0-0' }}%</b></div><div class="progress"><span [style.width.%]="g.progresso_pct"></span></div>
+                <app-historico-progresso [objetivo]="g" />
+                <details *ngIf="editableDetail"><summary>Editar objetivo</summary><form class="action-editor" (ngSubmit)="saveGoal(g,gn.value,gd.value)"><label>Objetivo<input #gn [value]="g.nome" required minlength="3"></label><label>Descrição<textarea #gd [value]="g.descricao || ''"></textarea></label><button class="primary">Salvar objetivo</button></form></details><div class="goal-actions detail-actions" *ngIf="editableDetail">
+                  <button type="button" class="secondary small" (click)="kpiOpenFor=kpiOpenFor===g.objetivo_id?null:g.objetivo_id">＋ KPI</button>
+                  <button type="button" class="secondary small" [disabled]="saving" (click)="deleteGoal(g)">Excluir objetivo</button>
+                </div>
                 <form class="entry-form" *ngIf="editableDetail && kpiOpenFor===g.objetivo_id" (ngSubmit)="createKpi(g)"><b>Novo indicador</b><div class="form-row"><input name="kpiname" [(ngModel)]="kpiDraft.nome" placeholder="Nome do KPI" required><input name="kpiunit" [(ngModel)]="kpiDraft.unidade" placeholder="Unidade (%, R$, qtd.)" required><input name="kpitarget" type="number" [(ngModel)]="kpiDraft.valor_meta" placeholder="Meta" required></div><div class="form-row"><select name="kpiperiod" [(ngModel)]="kpiDraft.periodicidade"><option value="mensal">Mensal</option><option value="trimestral">Trimestral</option><option value="semanal">Semanal</option><option value="anual">Anual</option></select><select name="kpidirection" [(ngModel)]="kpiDraft.direcao"><option value="maior_melhor">Maior é melhor</option><option value="menor_melhor">Menor é melhor</option></select><select name="kpiorigin" [(ngModel)]="kpiDraft.origem_progresso"><option value="medicao">Valor medido</option><option value="execucao">Execução dos planos</option></select><button class="primary small" [disabled]="saving">Salvar KPI</button></div></form>
-                <div *ngFor="let k of g.kpis" class="kpi-record"><div class="mini-row"><span>{{ k.nome }} · {{ k.progresso_pct | number:'1.0-0' }}% atingido</span><b>{{ k.origem_progresso==='execucao'?'progresso pela execução':'lançar valor' }}</b></div><form *ngIf="editableDetail && k.origem_progresso!=='execucao'" class="measure-row" (ngSubmit)="recordKpi(k)"><input type="number" name="actual-{{k.kpi_id}}" [(ngModel)]="kpiActuals[k.kpi_id]" placeholder="Valor atual"><button class="secondary small">Registrar medição</button></form></div>
+                <div *ngFor="let k of g.kpis" class="kpi-record"><div class="mini-row"><span>{{ k.nome }} · {{ k.progresso_pct | number:'1.0-0' }}% atingido</span><div class="detail-actions">
+                  <b>{{ k.origem_progresso==='execucao'?'progresso pela execução':'lançar valor' }}</b>
+                  <button *ngIf="editableDetail" type="button" class="secondary small" [disabled]="saving" (click)="deleteKpi(g,k)">Excluir KPI</button>
+                </div></div><form *ngIf="editableDetail && k.origem_progresso!=='execucao'" class="measure-row" (ngSubmit)="recordKpi(k)"><input type="number" name="actual-{{k.kpi_id}}" [(ngModel)]="kpiActuals[k.kpi_id]" placeholder="Valor atual"><button class="secondary small">Registrar medição</button></form></div>
 
                 <form *ngIf="editableDetail" class="quarter-progress" (ngSubmit)="updateGoalQuarter(g)"><span>Avanço trimestral do objetivo</span><select name="goal-quarter-{{g.objetivo_id}}" [(ngModel)]="quarterDraft(g.objetivo_id).trimestre"><option [ngValue]="1">Q1</option><option [ngValue]="2">Q2</option><option [ngValue]="3">Q3</option><option [ngValue]="4">Q4</option></select><input name="goal-progress-{{g.objetivo_id}}" type="number" min="0" max="100" [(ngModel)]="quarterDraft(g.objetivo_id).progresso_pct" placeholder="%" required><input name="goal-delivery-{{g.objetivo_id}}" [(ngModel)]="quarterDraft(g.objetivo_id).descricao_entrega" placeholder="Entrega prevista"><button class="secondary small">Salvar trimestre</button></form>
 
@@ -566,13 +644,12 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
     .kanban-column h5 { display: flex; justify-content: space-between; gap: 10px; margin: 2px 0 12px; font-size: 14px; }
     .kanban-column h5 small { padding: 2px 8px; border-radius: 999px; background: var(--plan-surface); color: var(--plan-muted); }
     .action-box { min-width: 0; margin: 9px 0; padding: 13px; border: 1px solid var(--plan-line); border-radius: 10px; background: var(--plan-card); overflow-wrap: anywhere; }
+    .action-box:focus-visible { outline: 2px solid var(--plan-info); outline-offset: 2px; }
     .action-box .mini-row { line-height: 1.4; }
     .action-box p { margin: 9px 0; font-size: 13px; }
-    .action-box select { margin-top: 5px; }
     .kanban-column.cdk-drop-list-receiving { outline: 2px dashed var(--plan-info); outline-offset: -3px; }
     .action-box.cdk-drag-placeholder { opacity: .25; }
     .cdk-drag-preview { background: var(--surface, #fff); box-shadow: 0 12px 28px #0004; }
-    .cdk-drag-animating { transition: transform 180ms cubic-bezier(.2, 0, 0, 1); }
     .action-handle { font-weight: 600; overflow-wrap: anywhere; }
     .cdk-drag:not(.cdk-drag-disabled) .action-handle { cursor: grab; }
     .action-deadline { display: block; margin-bottom: 8px; color: var(--plan-muted); }
@@ -593,14 +670,8 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
     .task-form input { flex: 1; }
 
     .five-group { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--plan-line); }
-    .five-group > header, .five-group > details > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .five-group > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .five-group > header h3 { margin-top: 3px; font-size: 17px; }
-    .five-group > details { margin-top: 10px; padding: 12px; border: 1px solid var(--plan-line); border-radius: 10px; background: var(--plan-surface); }
-    .five-group > details summary { color: var(--plan-text); }
-    .five-group > details summary small { display: block; color: var(--plan-muted); font-weight: 400; }
-    .five-group dl { display: grid; grid-template-columns: minmax(90px, .3fr) minmax(0, 1fr); gap: 10px 14px; margin-top: 14px; }
-    .five-group dt { color: var(--plan-muted); font-weight: 600; }
-    .five-group dd { margin: 0; color: var(--plan-text); white-space: pre-line; overflow-wrap: anywhere; }
     .action-editor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin: 12px 0; padding: 16px; border: 1px solid var(--plan-line); border-radius: 11px; background: var(--plan-bg); }
     .action-editor h4, .action-editor footer { grid-column: 1 / -1; }
     .action-editor footer { display: flex; gap: 9px; }
@@ -655,8 +726,6 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
       .action-editor h4, .action-editor footer, .action-editor label:has(textarea) { grid-column: auto; }
       .action-editor footer { flex-direction: column; }
       .action-editor footer button { width: 100%; }
-      .five-group dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-      .five-group dd { margin-bottom: 8px; }
       .assessment-item { flex-direction: column; gap: 4px; }
     }
   `],
@@ -829,7 +898,6 @@ export class PlanejamentoAnualComponent implements OnInit {
         this.boardYear = Number(newDue.slice(0, 4));
         this.boardQuarter = this.quarterOf(newDue);
         this.moveNotice = `Prazo prorrogado para ${this.quarterLabel(newDue)}.`;
-        delete this.history[action.acao_id];
         this.refreshDetail();
       },
       error: error => {
@@ -840,7 +908,8 @@ export class PlanejamentoAnualComponent implements OnInit {
   }
   columnCards(plan: PlanDetail, status: string) {
     return plan.objetivos.flatMap(goal => goal.acoes
-      .filter(action => action.status === status && Number(action.quando_fim.slice(0, 4)) === this.boardYear
+      .filter(action => (this.pendingStatuses.get(action.acao_id) ?? action.status) === status
+        && Number(action.quando_fim.slice(0, 4)) === this.boardYear
         && this.quarterOf(action.quando_fim) === this.boardQuarter)
       .map(action => ({
         ...action, goalName: goal.nome,
@@ -850,30 +919,51 @@ export class PlanejamentoAnualComponent implements OnInit {
   trackCard(_: number, action: Action): number { return action.acao_id; }
 
   pendingMoves = new Set<number>();
+  private readonly pendingStatuses = new Map<number, string>();
   moveNotice = '';
 
   dropCard(event: CdkDragDrop<string, string, Action>): void {
-    if (event.isPointerOverContainer) this.saveMove(event.item.data, event.container.data);
-  }
-  moveAction(a: Action, event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    const status = select.value;
-    select.value = a.status;
-    this.saveMove(a,status);
-  }
-  private saveMove(a: Action,status: string): void {
-    if (!this.editableDetail || status===a.status || this.pendingMoves.has(a.acao_id)) return;
-    this.moveNotice = '';
     const planId = this.detail?.planejamento_id;
-    this.pendingMoves.add(a.acao_id);
-    this.http.patch(this.base + '/actions/' + a.acao_id + '/status', {status}).subscribe({
+    const { acao_id: actionId } = event.item.data;
+    const status = event.container.data;
+    if (event.container === event.previousContainer || planId == null
+      || !this.editableDetail || this.pendingMoves.has(actionId)) return;
+
+    const column: HTMLElement = event.container.element.nativeElement;
+    const release = event.event;
+    const pointer = 'changedTouches' in release ? release.changedTouches[0] : release;
+    if (!pointer || !column.contains(column.ownerDocument.elementFromPoint(pointer.clientX, pointer.clientY))) return;
+
+    this.error = '';
+    this.moveNotice = '';
+    this.pendingMoves.add(actionId);
+    this.pendingStatuses.set(actionId, status);
+    this.cdr.markForCheck();
+
+    this.http.patch(`${this.base}/actions/${actionId}/status`, { status }).pipe(
+      finalize(() => {
+        this.pendingMoves.delete(actionId);
+        this.pendingStatuses.delete(actionId);
+        this.cdr.markForCheck();
+      }),
+    ).subscribe({
       next: () => {
-        this.pendingMoves.delete(a.acao_id);
-        if (this.detail?.planejamento_id !== planId) return;
-        this.moveNotice = 'Situação atualizada: ' + this.columns.find(c=>c.key===status)?.label;
+        const detail = this.detail;
+        if (detail?.planejamento_id !== planId) return;
+        for (const goal of detail.objetivos) {
+          const action = goal.acoes.find(item => item.acao_id === actionId);
+          if (action) {
+            action.status = status;
+            break;
+          }
+        }
+        this.moveNotice = `Situação atualizada: ${this.statusLabel(status)}`;
         this.refreshDetail();
       },
-      error: e => { this.pendingMoves.delete(a.acao_id); this.moveNotice='Falha ao mover a ação.'; this.handleError(e); }
+      error: error => {
+        if (this.detail?.planejamento_id !== planId) return;
+        this.moveNotice = this.requestError(error, 'mover a ação');
+      },
     });
   }
   readonly quadrants = [
@@ -936,49 +1026,22 @@ export class PlanejamentoAnualComponent implements OnInit {
       error:e=>{this.saving=false;this.handleError(e);}
     });
   }
-  history: Record<number,{autor:string;texto:string;criado_em:string;imagem:string|null}[]> = {};
-  loadHistory(a: Action,event?: Event): void {
-    if (event && !(event.target as HTMLDetailsElement).open) return;
-    this.http.get<typeof this.history[number]>(this.base+'/actions/'+a.acao_id+'/history').subscribe({
-      next: rows => this.history[a.acao_id]=rows, error:e=>this.handleError(e)
-    });
+  openActionUpdate(details: HTMLDetailsElement, history: HistoricoAcaoComponent): void {
+    details.open = true;
+    history.abrirComentario();
   }
-  async postHistory(a:Action,note:HTMLTextAreaElement,photo:HTMLInputElement): Promise<void> {
-    if (this.saving || (!note.value.trim() && !photo.files?.length)) return;
-    this.saving=true;
-    try {
-      let imagem='';
-      if (photo.files?.[0]) {
-        const blob=await this.prepareImage(photo.files[0]);
-        const reader=new FileReader();
-        imagem=await new Promise<string>((resolve,reject)=>{
-          reader.onload=()=>resolve(String(reader.result).split(',')[1]);
-          reader.onerror=()=>reject(new Error('Falha ao ler imagem'));
-          reader.readAsDataURL(blob);
-        });
-      }
-      this.http.post(this.base+'/actions/'+a.acao_id+'/history',{texto:note.value,imagem}).subscribe({
-        next:()=>{this.saving=false; note.value=''; photo.value=''; this.loadHistory(a);},
-        error:e=>{this.saving=false;this.handleError(e);}
-      });
-    } catch { this.saving=false;this.error='Escolha uma imagem JPG, PNG ou WebP de até 12 MB.'; }
+
+  prepareActionPaste(event: KeyboardEvent, details: HTMLDetailsElement, history: HistoricoAcaoComponent): void {
+    if (this.editableDetail && event.target === event.currentTarget &&
+        (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') {
+      this.openActionUpdate(details, history);
+    }
   }
-  private async prepareImage(file: File): Promise<Blob> {
-      if (file.size > 12_000_000) throw new Error('Escolha uma imagem de até 12 MB.');
-      const bitmap = await createImageBitmap(file);
-      const scale = Math.min(1, 960 / bitmap.width, 540 / bitmap.height);
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      const ctx = canvas.getContext('2d')!;
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      bitmap.close();
-      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.72));
-      if (!blob || blob.size > 300000) throw new Error('Escolha uma imagem menor.');
-      return blob;
+
+  pasteActionUpdate(event: ClipboardEvent, details: HTMLDetailsElement, history: HistoricoAcaoComponent): void {
+    if (history.colarImagem(event)) this.openActionUpdate(details, history);
   }
+
   async uploadCover(event: Event, plan: PlanDetail): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -987,7 +1050,7 @@ export class PlanejamentoAnualComponent implements OnInit {
     this.error = '';
     this.saving = true;
     try {
-      const blob=await this.prepareImage(file);
+      const blob = await prepararImagemPlanejamento(file);
       this.http.put(this.base + '/plans/' + plan.planejamento_id + '/cover', blob).subscribe({
         next: () => { this.saving = false; this.refreshDetail(); },
         error: e => { this.saving = false; this.handleError(e); }
@@ -1065,6 +1128,14 @@ export class PlanejamentoAnualComponent implements OnInit {
       next: () => { this.kpiDraft = { nome: '', unidade: '', valor_meta: 0, periodicidade: 'mensal', direcao: 'maior_melhor', origem_progresso: 'medicao' }; this.kpiOpenFor = null; this.saving = false; this.refreshDetail(); },
       error: e => { this.saving = false; this.handleError(e); },
     });
+  }
+
+  distributeTarget(): void {
+    if (!Number.isFinite(this.targetDraft.valor_anual)) return;
+    const centavos = Math.round(this.targetDraft.valor_anual * 100);
+    const porTrimestre = Math.trunc(centavos / 4);
+    this.targetDraft.trimestres = [porTrimestre, porTrimestre, porTrimestre, centavos - 3 * porTrimestre]
+      .map(valor => valor / 100);
   }
 
   createTarget(): void {
@@ -1193,6 +1264,45 @@ export class PlanejamentoAnualComponent implements OnInit {
   saveGoal(g:Goal,nome:string,descricao:string):void {
     this.http.put(this.base+'/plans/'+this.detail!.planejamento_id+'/goals/'+g.objetivo_id,{nome,descricao}).subscribe({next:()=>this.refreshDetail(),error:e=>this.handleError(e)});
   }
+  targetKey(_: number, target: Target): number { return target.meta_id; }
+  goalKey(_: number, goal: Goal): number { return goal.objetivo_id; }
+
+  deleteFactor(item: Assessment): void {
+    if (this.detail && item.swot_id != null) {
+      this.deleteRecord('/plans/' + this.detail.planejamento_id + '/swot/' + item.swot_id,
+        'Excluir este fator da SWOT?');
+    }
+  }
+
+  deleteTarget(target: Target): void {
+    if (this.detail) this.deleteRecord('/plans/' + this.detail.planejamento_id + '/targets/' + target.meta_id,
+      'Excluir esta meta e os seus lançamentos?');
+  }
+
+  deleteGoal(goal: Goal): void {
+    if (this.detail) this.deleteRecord('/plans/' + this.detail.planejamento_id + '/goals/' + goal.objetivo_id,
+      'Excluir este objetivo, seus indicadores e suas ações?');
+  }
+
+  deleteKpi(goal: Goal, kpi: Kpi): void {
+    this.deleteRecord('/goals/' + goal.objetivo_id + '/kpis/' + kpi.kpi_id,
+      'Excluir este KPI e suas medições?');
+  }
+
+  private deleteRecord(path: string, message: string): void {
+    const planId = this.detail?.planejamento_id;
+    if (!this.editableDetail || this.saving || !window.confirm(message)) return;
+    this.saving = true;
+    this.error = '';
+    this.http.delete(this.base + path).pipe(finalize(() => {
+      this.saving = false;
+      this.cdr.markForCheck();
+    })).subscribe({
+      next: () => { if (this.detail?.planejamento_id === planId) this.refreshDetail(); },
+      error: e => { if (this.detail?.planejamento_id === planId) this.handleError(e); },
+    });
+  }
+
   saveFactor(item:Assessment,quadrante:string,descricao:string,categoria:string,impacto:string):void {
     this.http.put(this.base+'/plans/'+this.detail!.planejamento_id+'/swot/'+item.swot_id,{quadrante,descricao,categoria,impacto:impacto?Number(impacto):null}).subscribe({next:()=>this.refreshDetail(),error:e=>this.handleError(e)});
   }
@@ -1220,7 +1330,12 @@ export class PlanejamentoAnualComponent implements OnInit {
 
   refreshDetail(): void { if (this.detail) this.open(this.detail); this.loadPlans(); }
   scopeLabel(s: Scope): string { return s.tipo === 'grupo' ? 'Grupo' : s.tipo === 'empresa' ? 'Empresa' : s.tipo === 'corporativo' ? 'Corporativo' : 'Filial'; }
-  statusLabel(s: string): string { return ({ rascunho: 'Em elaboração', revisao: 'Em revisão', aprovado: 'Aprovado', encerrado: 'Encerrado', planejado: 'Planejado', ativo: 'Em andamento', em_risco: 'Em risco', concluido: 'Concluído' } as Record<string, string>)[s] ?? s; }
+  statusLabel(s: string): string {
+    const column = this.columns.find(item => item.key === s);
+    if (column) return column.label;
+    return ({ rascunho: 'Em elaboração', revisao: 'Em revisão', aprovado: 'Aprovado', encerrado: 'Encerrado',
+      planejado: 'Planejado', ativo: 'Em andamento', em_risco: 'Em risco' } as Record<string, string>)[s] ?? s;
+  }
   handleError(error: HttpErrorResponse): void {
     this.error = this.requestError(error, 'concluir a operação');
     this.cdr.markForCheck();

@@ -213,6 +213,7 @@ export class LineChartComponent {
   readonly rotuloSeletor = input<string>('Séries');
   /** true = a lista do seletor mostra "id | nome" (ex.: "3.3.1.01 | Aluguel"), como no filtro de pessoas. */
   readonly idNaOpcao = input<boolean>(false);
+  readonly eixoPercentual = input(false);
 
   private static readonly LIMITE_MAX = 12;
 
@@ -298,6 +299,7 @@ export class LineChartComponent {
 
   // ─── Escala cobre [min, max] das séries VISÍVEIS (remover uma série reescala o gráfico) ───
   private readonly faixa = computed(() => {
+    if (this.eixoPercentual()) return { min: 0, max: 100 };
     const todos = this.visiveis().flatMap(s => s.pontos.map(p => p.valor));
     const min = Math.min(...todos, 0);
     let max = Math.max(...todos, 0);
@@ -313,14 +315,14 @@ export class LineChartComponent {
   );
 
   protected readonly gridLines = computed(() => {
-    const steps = [0, 0.33, 0.66, 1];
+    const steps = this.eixoPercentual() ? [0, .25, .5, .75, 1] : [0, 0.33, 0.66, 1];
     const min = this.minVal();
     const max = this.maxVal();
     return steps.map(s => {
       const valor = min + (max - min) * s;
       return {
         y: this.geometry.toY(valor, min, max),
-        label: Math.round(valor) === 0 ? '0' : Math.round(valor / 1000) + 'K',
+        label: this.eixoPercentual() ? Math.round(valor) + '%' : Math.round(valor) === 0 ? '0' : Math.round(valor / 1000) + 'K',
       };
     });
   });

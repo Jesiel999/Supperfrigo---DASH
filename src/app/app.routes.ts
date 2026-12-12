@@ -38,6 +38,15 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'planejamento-gerencial',
+    canActivate: [authGuard],
+    loadComponent: () => import('./layout/shell/shell').then(m => m.ShellComponent),
+    children: [
+      { path: '', canActivate: [permissaoGuard('planejamento_anual')],
+        loadComponent: () => import('./pages/planejamento/gerencial').then(m => m.PlanejamentoGerencialComponent) },
+    ],
+  },
+  {
     path: 'financeiro',
     canActivate: [authGuard],
     loadComponent: () => import('./layout/shell/shell').then(m => m.ShellComponent),
