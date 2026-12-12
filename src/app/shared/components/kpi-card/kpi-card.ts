@@ -19,8 +19,10 @@ export type KpiVariant = 'danger' | 'warning' | 'info' | 'success';
 
       <div class="kpi-value"
       [style.color]="valueColor() || null">
-        @if (isCurrency()) {
-          {{ value() | currency:'BRL':'symbol':'1.0-0' }}
+        @if (value() === null) {
+          <span aria-label="Não informado">—</span>
+        } @else if (isCurrency()) {
+          {{ value() | currency:'BRL':'symbol':currencyDigits() }}
         } @else {
           {{ value() | number:'1.0-0' }}
         }
@@ -94,11 +96,12 @@ export type KpiVariant = 'danger' | 'warning' | 'info' | 'success';
 })
 export class KpiCardComponent {
   readonly label      = input.required<string>();
-  readonly value      = input.required<number>();
+  readonly value      = input.required<number | null>();
   readonly icon       = input.required<string>();
   readonly variant    = input.required<KpiVariant>();
   readonly delta      = input<number>(0);
   readonly isCurrency = input<boolean>(true);
+  readonly currencyDigits = input('1.0-0');
   readonly valueColor = input<string | null>(null);
 
   readonly showDelta = input<boolean>(true);

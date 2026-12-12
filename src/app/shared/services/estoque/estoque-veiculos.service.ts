@@ -1,22 +1,52 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { EMPTY, Subscription, expand, filter, forkJoin, reduce, takeUntil } from 'rxjs';
 
 import { EmpresaFilterService } from '../empresa-filter.service';
 import { ApiService } from '../api.service';
 import { AuthService } from '../../../auth/services/auth.service';
-import { EstoqueVeiculoApiItem, EstoqueVeiculoFiltros, EstoqueVeiculosResumo } from '../../models/estoque/estoque.models';
+import { EstoqueVeiculoApiItem, EstoqueVeiculoFiltros, EstoqueVeiculosOpcoes, EstoqueVeiculosResumo } from '../../models/estoque/estoque.models';
+
+export function formatarMarcaModelo(marca: string | null | undefined, modelo: string | null | undefined): string {
+  return [marca, modelo].filter(Boolean).join(' / ') || 'Não informado';
+}
+
+const formatoDataHora = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo',
+});
+const formatoDataLocal = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short', timeStyle: 'short', timeZone: 'UTC',
+});
 
 @Injectable({ providedIn: 'root' })
 export class EstoqueVeiculosService {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly tenantAtual$ = toObservable(this.auth.tenantAtual);
   readonly empresaFilter = inject(EmpresaFilterService);
 
   readonly busca = signal('');
   readonly situacao = signal('');
   readonly disponibilidade = signal('');
   readonly saldo = signal<EstoqueVeiculoFiltros['saldo']>(undefined);
-  readonly modelo = signal('');
+  private readonly paresSelecionados = signal(new Map<string, string>());
+  private readonly catalogo = signal<EstoqueVeiculosOpcoes | null>(null);
+  readonly erroCatalogo = signal(false);
+  readonly situacoes = computed(() => this.catalogo()?.situacoes ?? []);
+  readonly disponibilidades = computed(() => this.catalogo()?.disponibilidades ?? []);
+  readonly opcoesMarcaModelo = computed(() => {
+    const opcoes = new Map<string, string>();
+    for (const { marca, modelo } of this.catalogo()?.marca_modelos ?? []) {
+      opcoes.set(JSON.stringify([marca ?? '', modelo ?? '']), formatarMarcaModelo(marca, modelo));
+    }
+    for (const [chave, nome] of this.paresSelecionados()) {
+      if (!opcoes.has(chave)) opcoes.set(chave, nome);
+    }
+    return [...opcoes].map(([chave, nome], id) => ({ chave, nome, id }));
+  });
+  readonly marcaModelosSelecionados = computed(() => new Set(
+    this.opcoesMarcaModelo().filter(opcao => this.paresSelecionados().has(opcao.chave)).map(opcao => opcao.id),
+  ));
   readonly ano = signal<number | null>(null);
   readonly reservado = signal('');
   readonly consignado = signal('');
@@ -31,50 +61,110 @@ export class EstoqueVeiculosService {
   private readonly _total = signal(0);
   private readonly _resumo = signal<EstoqueVeiculosResumo | null>(null);
   private requisicao?: Subscription;
+  private requisicaoCatalogo?: Subscription;
+  private aplicados: EstoqueVeiculoFiltros = {};
+  private tenantId: number | undefined;
 
   readonly dados = this._dados.asReadonly();
   readonly total = this._total.asReadonly();
   readonly resumo = this._resumo.asReadonly();
   readonly paginas = computed(() => Math.max(1, Math.ceil(this._total() / this.limite)));
-  readonly ultimaAtualizacao = computed(() => this._resumo()?.totais.ultima_atualizacao ?? null);
+  readonly ultimaAtualizacaoFormatada = computed(() => this.formatarDataHora(
+    this._resumo()?.atualizacoes?.ultima ?? this._resumo()?.totais.ultima_atualizacao,
+  ));
+  readonly proximaAtualizacaoFormatada = computed(() => this.formatarDataHora(this._resumo()?.atualizacoes?.proxima));
 
   constructor() {
     effect(() => {
       const logado = this.auth.logado();
       this.empresaFilter.selecionadas();
       this.empresaFilter.todasSelecionadas();
-      if (!logado) return;
+      const tenantId = this.auth.tenantAtual()?.id;
+      if (!logado) {
+        this.requisicao?.unsubscribe();
+        this.requisicaoCatalogo?.unsubscribe();
+        this.catalogo.set(null);
+        this.aplicados = {};
+        this.tenantId = undefined;
+        this.paresSelecionados.set(new Map());
+        return;
+      }
       untracked(() => {
+        if (this.tenantId !== tenantId) {
+          this.tenantId = tenantId;
+          this.aplicados = {};
+          this.paresSelecionados.set(new Map());
+          this.situacao.set('');
+          this.disponibilidade.set('');
+        }
         this.pagina.set(1);
+        const empresas = this.filtrosEmpresa();
+        this.aplicados = { ...this.aplicados, ...empresas };
+        this.carregarCatalogo(empresas);
         this.carregar();
       });
     });
   }
 
-  private filtros(): EstoqueVeiculoFiltros {
+  private filtrosEmpresa() {
     const todas = this.empresaFilter.todasSelecionadas();
     const selecionadas = [...this.empresaFilter.selecionadas()].sort((a, b) => a - b);
+    return { id_empresa: todas ? undefined : selecionadas, sem_empresas: !todas && selecionadas.length === 0 };
+  }
+
+  private carregarCatalogo(empresas: ReturnType<EstoqueVeiculosService['filtrosEmpresa']>): void {
+    this.requisicaoCatalogo?.unsubscribe();
+    this.catalogo.set(null);
+    this.erroCatalogo.set(false);
+    this.requisicaoCatalogo = this.api.getEstoqueVeiculosOpcoes(empresas).subscribe({
+      next: catalogo => this.catalogo.set(catalogo),
+      error: () => this.erroCatalogo.set(true),
+    });
+  }
+
+  alternarMarcaModelo(id: number): void {
+    const opcao = this.opcoesMarcaModelo()[id];
+    if (!opcao) return;
+    const selecao = new Map(this.paresSelecionados());
+    if (selecao.has(opcao.chave)) selecao.delete(opcao.chave);
+    else selecao.set(opcao.chave, opcao.nome);
+    this.paresSelecionados.set(selecao);
+  }
+
+  alternarTodasMarcasModelos(): void {
+    const opcoes = this.opcoesMarcaModelo();
+    const todas = opcoes.length === this.paresSelecionados().size;
+    this.paresSelecionados.set(new Map(todas ? [] : opcoes.map(({ chave, nome }) => [chave, nome])));
+  }
+
+  formatarDataHora(valor: string | null | undefined): string {
+    if (!valor) return '—';
+    const iso = valor.replace(' ', 'T');
+    const temFuso = /(?:Z|[+-]\d{2}:\d{2})$/i.test(iso);
+    const data = new Date(temFuso ? iso : iso + 'Z');
+    return Number.isNaN(data.getTime()) ? '—' : (temFuso ? formatoDataHora : formatoDataLocal).format(data);
+  }
+
+  private filtros(): EstoqueVeiculoFiltros {
     const ano = this.ano();
     const reservado = this.reservado();
     const consignado = this.consignado();
     return {
-      ...(todas ? {} : { id_empresa: selecionadas }),
-      sem_empresas: !todas && selecionadas.length === 0,
+      ...this.filtrosEmpresa(),
       saldo: this.saldo(),
       busca: this.busca().trim() || undefined,
       situacao: this.situacao() || undefined,
       disponibilidade: this.disponibilidade() || undefined,
-      modelo: this.modelo().trim() || undefined,
+      marca_modelos: this.opcoesMarcaModelo().length === this.paresSelecionados().size
+        ? [] : [...this.paresSelecionados().keys()],
       ano: ano ?? undefined,
       reservado: reservado === '' ? undefined : reservado === 'true',
       consignado: consignado === '' ? undefined : consignado === 'true',
-      pagina: this.pagina(),
-      limite: this.limite,
     };
   }
 
-  carregar(): void {
-    const filtros = this.filtros();
+  private carregar(): void {
+    const filtros = { ...this.aplicados, pagina: this.pagina(), limite: this.limite };
     this.requisicao?.unsubscribe();
     this._dados.set([]);
     this._total.set(0);
@@ -115,8 +205,26 @@ export class EstoqueVeiculosService {
   }
 
   aplicarFiltros(): void {
+    this.aplicados = this.filtros();
     this.pagina.set(1);
     this.carregar();
+  }
+
+  dadosParaExportar() {
+    const filtros = this.aplicados;
+    const tenantId = this.auth.tenantAtual()?.id;
+    const limite = 200;
+    const pagina = (numero: number) => this.api.getEstoqueVeiculos({ ...filtros, limite, pagina: numero });
+    return forkJoin({
+      dados: pagina(1).pipe(
+        expand(resposta => resposta.pagina < resposta.paginas ? pagina(resposta.pagina + 1) : EMPTY, 1),
+        reduce((linhas, resposta) => {
+          linhas.push(...resposta.data);
+          return linhas;
+        }, [] as EstoqueVeiculoApiItem[]),
+      ),
+      resumo: this.api.getEstoqueVeiculosResumo(filtros),
+    }).pipe(takeUntil(this.tenantAtual$.pipe(filter(tenant => tenant?.id !== tenantId))));
   }
 
   paginaAnterior(): void {

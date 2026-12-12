@@ -13,7 +13,8 @@ export interface FiltroOpcao {
   imports: [],
   template: `
     <div class="filter-wrap">
-      <button class="filter-btn" (click)="toggleDropdown($event)">
+      <button type="button" class="filter-btn" [attr.aria-label]="label()" [attr.aria-expanded]="aberto()"
+        (click)="toggleDropdown($event)">
         {{ icon() }}
         <span class="hide-mobile">{{ label() }}</span>
         @if (selecionados().size > 0) {
@@ -26,7 +27,7 @@ export interface FiltroOpcao {
         <div class="dropdown" (click)="$event.stopPropagation()">
           <div class="dd-header">
             <span class="dd-title">{{ label() }}</span>
-            <button class="btn-text" (click)="toggleTodas()">
+            <button type="button" class="btn-text" [disabled]="opcoes().length === 0" (click)="toggleTodas()">
               {{ todasSelecionadas() ? 'Desmarcar todas' : 'Marcar todas' }}
             </button>
           </div>
@@ -168,7 +169,7 @@ export class MultiSelectFilterComponent {
   });
 
   readonly todasSelecionadas = () =>
-    this.selecionados().size === 0 || this.selecionados().size === this.opcoes().length;
+    this.selecionados().size > 0 && this.selecionados().size === this.opcoes().length;
 
   toggleDropdown(e: Event): void {
     e.stopPropagation();

@@ -1,6 +1,9 @@
 import { Component, input } from '@angular/core';
 import { MaioresDevedores } from '../../models/financeiro/financeiro.models';
 
+type LinhaBarra = MaioresDevedores & { chave?: string; valorMonetarioSecundario?: number | null };
+const formatoMonetario = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
 @Component({
   selector: 'app-top-devedores-bar',
   standalone: true,
@@ -8,9 +11,9 @@ import { MaioresDevedores } from '../../models/financeiro/financeiro.models';
   template: `
     <div class="bar-list">
 
-      @for (item of data(); track item.nome; let i = $index) {
+      @for (item of data(); track item.chave ?? item.nome; let i = $index) {
 
-        <div class="bar-row">
+        <div class="bar-row" [class.com-valor-secundario]="item.valorMonetarioSecundario !== undefined">
 
           <div class="bar-label">
             <span class="rank">#{{ i + 1 }}</span>
@@ -39,6 +42,12 @@ import { MaioresDevedores } from '../../models/financeiro/financeiro.models';
               [style.color]="getValueColor(i)">
               {{ formatarValor(item.valor) }}
             </span>
+
+            @if (item.valorMonetarioSecundario !== undefined) {
+              <span class="valor-secundario" title="Custo total">
+                {{ item.valorMonetarioSecundario === null ? 'Não informado' : formatarMoeda(item.valorMonetarioSecundario) }}
+              </span>
+            }
 
             @if (showDays()) {
               <span class="qtd">
@@ -92,13 +101,16 @@ import { MaioresDevedores } from '../../models/financeiro/financeiro.models';
       grid-template-columns:
         minmax(0, 30%)
         minmax(40px, 1fr)
-        minmax(0, 20%);
+        var(--coluna-valores, minmax(0, 20%));
       align-items: center;
       gap: 10px;
       width: 100%;
       min-width: 0;
       box-sizing: border-box;
     }
+
+    .com-valor-secundario { --coluna-valores: minmax(9rem, auto); }
+    .valor-secundario { color: var(--muted); font-size: 11px; white-space: nowrap; }
 
     .bar-label {
       display: flex;
@@ -186,7 +198,7 @@ import { MaioresDevedores } from '../../models/financeiro/financeiro.models';
         grid-template-columns:
           minmax(0, 32%)
           minmax(40px, 1fr)
-          minmax(0, 25%);
+          var(--coluna-valores, minmax(0, 25%));
         gap: 8px;
       }
 
@@ -259,7 +271,7 @@ import { MaioresDevedores } from '../../models/financeiro/financeiro.models';
 export class TopDevedoresBarComponent {
 
   readonly data =
-    input.required<MaioresDevedores[]>();
+    input.required<LinhaBarra[]>();
 
   readonly valueColors =
     input<string[]>([]);
@@ -269,6 +281,9 @@ export class TopDevedoresBarComponent {
 
   readonly showPercentage =
     input<boolean>(true);
+
+  readonly valueFormat =
+    input<'currency' | 'quantity'>('currency');
 
   readonly barColors =
     input<string[]>([]);
@@ -286,6 +301,9 @@ export class TopDevedoresBarComponent {
   }
 
   protected formatarValor(v: number): string {
+    if (this.valueFormat() === 'quantity') {
+      return v.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+    }
 
     if (v >= 1_000_000) {
       return `R$ ${(v / 1_000_000).toFixed(1)}M`;
@@ -295,5 +313,9 @@ export class TopDevedoresBarComponent {
       style: 'currency',
       currency: 'BRL'
     });
+  }
+
+  protected formatarMoeda(valor: number): string {
+    return formatoMonetario.format(valor);
   }
 }

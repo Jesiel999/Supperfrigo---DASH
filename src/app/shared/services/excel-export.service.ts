@@ -36,13 +36,24 @@ export class ExcelExportService {
   exportar<T extends object>(
     dados: T[],
     nomeArquivo: string,
-    nomeAba = 'Dados'
+    nomeAba = 'Dados',
+    abasAdicionais: ReadonlyArray<{ nome: string; dados: object[] }> = [],
   ): void {
 
     if (!dados?.length) return;
 
-    const worksheet = XLSX.utils.json_to_sheet(dados);
     const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, this.criarAba(dados), nomeAba);
+    for (const aba of abasAdicionais) {
+      if (aba.dados.length) XLSX.utils.book_append_sheet(workbook, this.criarAba(aba.dados), aba.nome);
+    }
+
+    const dataAtual = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(workbook, `${nomeArquivo}_${dataAtual}.xlsx`);
+  }
+
+  private criarAba(dados: object[]): XLSX.WorkSheet {
+    const worksheet = XLSX.utils.json_to_sheet(dados);
 
     const colunas = Object.keys(dados[0]);
 
@@ -81,11 +92,9 @@ export class ExcelExportService {
 
     // Ajusta a largura das colunas
     worksheet['!cols'] = colunas.map(coluna => ({
-      wch: Math.max(
+      wch: dados.reduce(
+        (maior, item) => Math.max(maior, String((item as Record<string, unknown>)[coluna] ?? '').length + 2),
         coluna.length + 2,
-        ...dados.map(item =>
-          String((item as Record<string, unknown>)[coluna] ?? '').length + 2
-        )
       )
     }));
 
@@ -105,14 +114,7 @@ export class ExcelExportService {
       state: 'frozen'
     };
 
-    XLSX.utils.book_append_sheet(workbook, worksheet, nomeAba);
-
-    const dataAtual = new Date().toISOString().slice(0, 10);
-
-    XLSX.writeFile(
-      workbook,
-      `${nomeArquivo}_${dataAtual}.xlsx`
-    );
+    return worksheet;
   }
 
   private normalizar(texto: string): string {
