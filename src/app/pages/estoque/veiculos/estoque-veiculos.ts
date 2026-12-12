@@ -69,8 +69,15 @@ import { EstoqueVeiculosService } from '../../../shared/services/estoque/estoque
       }
 
       <section class="charts">
-        <div class="card"><h2>Veículos por situação</h2><app-top-devedores-bar [data]="porSituacao()" [showDays]="false" [showPercentage]="true" /></div>
-        <div class="card"><h2>Veículos por disponibilidade</h2><app-top-devedores-bar [data]="porDisponibilidade()" [showDays]="false" [showPercentage]="true" [valueColors]="['#1F8A8C']" [barColors]="['#1F8A8C']" /></div>
+        <div class="card">
+          <h2>Veículos por situação</h2>
+          <app-top-devedores-bar [data]="porSituacao()" valueFormat="quantity" [showDays]="false" [showPercentage]="true" />
+        </div>
+        <div class="card">
+          <h2>Veículos por disponibilidade</h2>
+          <app-top-devedores-bar [data]="porDisponibilidade()" valueFormat="quantity" [showDays]="false" [showPercentage]="true"
+            [valueColors]="['#1F8A8C']" [barColors]="['#1F8A8C']" />
+        </div>
       </section>
 
       <section class="card">
