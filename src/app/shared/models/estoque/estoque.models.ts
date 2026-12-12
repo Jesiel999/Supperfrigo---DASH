@@ -104,6 +104,10 @@ export interface EstoqueVeiculoApiItem {
   placa: string | null;
   chassi: string | null;
   modelo: string | null;
+  marca?: string | null;
+  modelo_catalogo?: string | null;
+  serie_nf_compra?: string | null;
+  valor_compra?: number | null;
   ano_fabricacao: number | null;
   ano_modelo: number | null;
   quilometragem: number | null;
@@ -133,6 +137,9 @@ export interface EstoqueVeiculoFiltros {
   situacao?: string;
   disponibilidade?: string;
   modelo?: string;
+  marcas?: string[];
+  modelos?: string[];
+  marca_modelos?: string[];
   ano?: number;
   reservado?: boolean;
   consignado?: boolean;
@@ -146,6 +153,17 @@ export interface EstoqueVeiculosPagina {
   limite: number;
   paginas: number;
   data: EstoqueVeiculoApiItem[];
+}
+
+export interface EstoqueVeiculosOpcoes {
+  marca_modelos: MarcaModeloEstoque[];
+  situacoes: string[];
+  disponibilidades: string[];
+}
+
+export interface MarcaModeloEstoque {
+  marca: string | null;
+  modelo: string | null;
 }
 
 export interface EstoqueVeiculosResumo {
@@ -164,6 +182,8 @@ export interface EstoqueVeiculosResumo {
   };
   por_situacao: Array<{ nome: string; quantidade: number }>;
   por_disponibilidade: Array<{ nome: string; quantidade: number }>;
+  por_marca_modelo?: Array<MarcaModeloEstoque & { quantidade: number; custo_total: number | null }>;
   por_empresa: Array<{ codigo: number; nome: string; quantidade: number; custo: number }>;
   por_permanencia: Array<{ nome: string; quantidade: number }>;
+  atualizacoes?: { ultima: string | null; proxima: string | null };
 }

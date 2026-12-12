@@ -27,6 +27,7 @@ import {
   EstoqueResumoResponse,
   EstoqueVeiculoFiltros,
   EstoqueVeiculosPagina,
+  EstoqueVeiculosOpcoes,
   EstoqueVeiculosResumo,
 } from '../models/estoque/estoque.models';
 import {
@@ -288,6 +289,9 @@ export class ApiService {
     if (filtros.situacao) params = params.set('situacao', filtros.situacao);
     if (filtros.disponibilidade) params = params.set('disponibilidade', filtros.disponibilidade);
     if (filtros.modelo?.trim()) params = params.set('modelo', filtros.modelo.trim());
+    for (const marca of filtros.marcas ?? []) params = params.append('marcas', marca);
+    for (const modelo of filtros.modelos ?? []) params = params.append('modelos', modelo);
+    for (const par of filtros.marca_modelos ?? []) params = params.append('marca_modelos', par);
     if (filtros.ano != null) params = params.set('ano', String(filtros.ano));
     if (filtros.reservado != null) params = params.set('reservado', String(filtros.reservado));
     if (filtros.consignado != null) params = params.set('consignado', String(filtros.consignado));
@@ -308,6 +312,12 @@ export class ApiService {
       `${this.base}/estoque_veiculos/resumo`,
       { params: this.estoqueVeiculosParams(filtros) }
     );
+  }
+
+  getEstoqueVeiculosOpcoes(filtros: Pick<EstoqueVeiculoFiltros, 'id_empresa' | 'sem_empresas'>) {
+    return this.http.get<EstoqueVeiculosOpcoes>(`${this.base}/estoque_veiculos/filtros`, {
+      params: this.estoqueVeiculosParams(filtros),
+    });
   }
 
   getReceber(dataInicio?: string, dataFim?: string) {
