@@ -1,0 +1,95 @@
+<section class="page">
+  <header class="page-header">
+    <h1 class="page-title">Chamados <span>Sults</span></h1>
+    <div class="header-right">
+      @for (filtro of filtros; track filtro.chave) {
+        <app-multi-select-filter
+          [label]="filtro.nome" [icon]="filtro.icone" [mostrarId]="false"
+          [opcoes]="opcoes(filtro.chave)" [selecionados]="selecionados()[filtro.chave]"
+          (toggleId)="alternar(filtro.chave, $event)" (toggleTodasEvt)="alternarTodas(filtro.chave)"
+        />
+      }
+      <form class="periodo-picker" (submit)="$event.preventDefault(); aplicarPeriodo()">
+        <label class="sr-only" for="abertura-inicial">Abertura inicial</label>
+        <input #dataInicio id="abertura-inicial" type="date" class="input-date" [value]="inicio"
+          (change)="inicio = dataInicio.value">
+        <span class="sep" aria-hidden="true">→</span>
+        <label class="sr-only" for="abertura-final">Abertura final</label>
+        <input #dataFim id="abertura-final" type="date" class="input-date" [value]="fim"
+          (change)="fim = dataFim.value">
+        <button type="submit" class="btn-filtrar" [disabled]="carregando()">Filtrar</button>
+        <button type="button" class="btn-ghost" [disabled]="carregando()" (click)="limpar()">Limpar</button>
+        <button type="button" class="help-btn" title="Ajuda do Dashboard" aria-label="Ajuda do Dashboard"
+          (click)="dialogoAjuda.showModal()"><span aria-hidden="true">?</span></button>
+      </form>
+    </div>
+  </header>
+
+  <dialog #dialogoAjuda class="help-modal" aria-labelledby="titulo-ajuda"
+    (click)="$event.target === dialogoAjuda && dialogoAjuda.close()">
+    <div class="help-conteudo">
+      <header class="help-header">
+        <div>
+          <div class="help-badge">📊 Dashboard Chamados Sults</div>
+          <h2 id="titulo-ajuda">Como interpretar este Dashboard</h2>
+          <p>Entenda os indicadores e o período de análise dos chamados.</p>
+        </div>
+        <button type="button" class="close-btn" aria-label="Fechar ajuda" autofocus
+          (click)="dialogoAjuda.close()">✕</button>
+      </header>
+      <div class="help-body">
+        @for (item of ajuda; track item.titulo) {
+          <article class="help-card">
+            <div class="help-icon" aria-hidden="true">{{ item.icone }}</div>
+            <div><h3>{{ item.titulo }}</h3><p>{{ item.descricao }}</p></div>
+          </article>
+        }
+      </div>
+      <footer class="help-footer">
+        <div class="footer-info">
+          <strong>Dica</strong>
+          <span>Os filtros dos cabeçalhos refinam a tabela. Os filtros do painel também atualizam os indicadores.</span>
+        </div>
+        <button type="button" class="btn-entendi" (click)="dialogoAjuda.close()">Entendi</button>
+      </footer>
+    </div>
+  </dialog>
+
+  @if (erro()) { <p class="mensagem erro" role="alert">{{ erro() }}</p> }
+  @if (carregando()) { <p class="mensagem" role="status">Carregando chamados…</p> }
+
+  @if (painel(); as dados) {
+    <div class="kpi-grid" [attr.aria-busy]="carregando()">
+      <app-kpi-card label="Média de primeira resposta" icon="⏱️" variant="info"
+        [value]="dados.indicadores.media_primeira_resposta_segundos"
+        [textoValor]="duracao(dados.indicadores.media_primeira_resposta_segundos)" [showDelta]="false" />
+      <app-kpi-card label="Atendidos dentro do prazo" icon="✅" variant="success"
+        [value]="dados.indicadores.percentual_dentro_prazo"
+        [textoValor]="percentual(dados.indicadores.percentual_dentro_prazo)" [showDelta]="false" />
+      <app-kpi-card label="Chamados atrasados" icon="⚠️" variant="danger"
+        [value]="dados.indicadores.atrasados" [isCurrency]="false" [showDelta]="false" />
+    </div>
+
+    <section class="card" aria-labelledby="titulo-listagem" [attr.aria-busy]="carregando()">
+      <header class="card-header">
+        <h2 id="titulo-listagem" class="card-title">Lista de chamados</h2>
+        <span>{{ dados.total }} {{ dados.total === 1 ? 'chamado' : 'chamados' }}</span>
+      </header>
+      <app-data-table [dados]="dados.itens" [colunas]="colunas" [paginacaoInterna]="false"
+        [totalFiltrado]="dados.total" [totalDisponivel]="dados.total_disponivel"
+        [buscaControlada]="true" [textoBusca]="buscaEmEdicao()" (filtrosColunasAlterados)="filtrarColunas($event)"
+        (buscaAlterada)="buscar($event)" nomeArquivo="chamados" rotulo="chamados" />
+      @if (dados.total > 0) {
+        <footer class="paginacao" aria-label="Paginação dos chamados">
+          <span>{{ (pagina() - 1) * tamanho + 1 }}–{{ fimDaPagina(dados.total) }} de {{ dados.total }}</span>
+          <div class="paginacao-acoes">
+            <button type="button" class="btn-ghost" (click)="carregar(pagina() - 1)"
+              [disabled]="pagina() === 1 || carregando()">Anterior</button>
+            <button type="button" class="btn-ghost" (click)="carregar(pagina() + 1)"
+              [disabled]="pagina() * tamanho >= dados.total || carregando()">Próxima</button>
+          </div>
+        </footer>
+      }
+    </section>
+  }
+</section>

@@ -1,6 +1,7 @@
-import { Component, input, signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import {
   ColDef,
+  FilterChangedEvent,
   GridApi,
   GridReadyEvent,
   ModuleRegistry,
@@ -31,12 +32,14 @@ export interface TotalConfig<T = any> {
           class="input-busca"
           type="text"
           placeholder="Buscar em todos os campos…"
+          aria-label="Buscar na tabela"
+          [value]="buscaControlada() ? textoBusca() : quickFilter"
           (input)="onBusca($any($event.target).value)"
         />
       </div>
 
       @if (mostrarContagem()) {
-        <span class="count">{{ qtdFiltrada() }} de {{ dados().length }} {{ rotulo() }}</span>
+        <span class="count">{{ totalFiltrado() ?? qtdFiltrada() }} de {{ totalDisponivel() ?? dados().length }} {{ rotulo() }}</span>
       }
     </div>
 
@@ -47,7 +50,7 @@ export interface TotalConfig<T = any> {
       [rowData]="dados()"
       [columnDefs]="colunas()"
       [defaultColDef]="defaultCol"
-      [quickFilterText]="quickFilter"
+      [quickFilterText]="buscaControlada() ? '' : quickFilter"
       [localeText]="localeText"
       [pagination]="paginacaoInterna()"
       [paginationPageSize]="tamanhoPagina()"
@@ -56,6 +59,7 @@ export interface TotalConfig<T = any> {
       [headerHeight]="40"
       (gridReady)="onGridReady($event)"
       (modelUpdated)="recalcular()"
+      (filterChanged)="onFiltroColunas($event)"
     />
 
     @if (totais().length) {
@@ -141,7 +145,13 @@ export class DataTableComponent<T = any> {
   readonly tamanhoPagina  = input(50);
   readonly paginacaoInterna = input(true);
   readonly mostrarContagem = input(true);
+  readonly totalFiltrado = input<number>();
+  readonly totalDisponivel = input<number>();
+  readonly filtrosColunasAlterados = output<Record<string, unknown>>();
   readonly ajustarColunas = input(false);
+  readonly buscaControlada = input(false);
+  readonly textoBusca = input('');
+  readonly buscaAlterada = output<string>();
 
   readonly qtdFiltrada = signal(0);
   readonly somas = signal<Record<string, number>>({});
@@ -208,7 +218,16 @@ export class DataTableComponent<T = any> {
   }
 
   onBusca(valor: string): void {
-    this.quickFilter = valor;
+    if (this.buscaControlada()) this.buscaAlterada.emit(valor);
+    else this.quickFilter = valor;
+  }
+
+  onFiltroColunas(evento: FilterChangedEvent<T>): void {
+    this.filtrosColunasAlterados.emit(evento.api.getFilterModel());
+  }
+
+  limparFiltrosColunas(): void {
+    this.gridApi?.setFilterModel(null);
   }
 
   // Soma só as linhas que passaram pelos filtros (busca geral + filtros de coluna)
