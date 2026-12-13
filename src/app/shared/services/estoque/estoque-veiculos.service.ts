@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { EMPTY, Subscription, expand, filter, forkJoin, reduce, takeUntil } from 'rxjs';
+import { EMPTY, Subscription, catchError, expand, filter, forkJoin, of, reduce, takeUntil } from 'rxjs';
 
 import { EmpresaFilterService } from '../empresa-filter.service';
 import { ApiService } from '../api.service';
@@ -223,7 +223,7 @@ export class EstoqueVeiculosService {
           return linhas;
         }, [] as EstoqueVeiculoApiItem[]),
       ),
-      resumo: this.api.getEstoqueVeiculosResumo(filtros),
+      resumo: this.api.getEstoqueVeiculosResumo(filtros).pipe(catchError(() => of(null))),
     }).pipe(takeUntil(this.tenantAtual$.pipe(filter(tenant => tenant?.id !== tenantId))));
   }
 
