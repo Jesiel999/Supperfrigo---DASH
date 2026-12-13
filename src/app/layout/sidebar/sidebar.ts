@@ -84,7 +84,7 @@ import { MenuStateService } from '../../shared/services/menu-state.service';
     .logo { padding:18px 16px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; flex-shrink:0;}
     .logo-link { text-decoration: none;}
     .logo-text  { font-family:'Syne',sans-serif;font-weight:800;font-size:16px;letter-spacing:-.5px;flex:1; }
-    .logo-text em { color:#f43f5e;font-style:normal; }
+    .logo-text em { color:var(--accent);font-style:normal; }
 
     .nav-scroll { flex: 1; overflow-y: auto; }
 
@@ -93,7 +93,7 @@ import { MenuStateService } from '../../shared/services/menu-state.service';
     .sistema-block + .sistema-block { border-top: 1px solid var(--border); margin-top: 8px; }
     .sistema-label {
       font-size: 9.5px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase;
-      color: #f43f5e; padding: 0 16px; margin-bottom: 4px;
+      color: var(--accent); padding: 0 16px; margin-bottom: 4px;
     }
 
     /* ── Nível 2: Aplicação (acordeão) ───────────────────────── */
@@ -107,11 +107,11 @@ import { MenuStateService } from '../../shared/services/menu-state.service';
       color: var(--text); transition: background .15s;
     }
     .aplicacao-btn:hover { background: rgba(255,255,255,.05); }
-    .aplicacao-btn.expandida { background: rgba(244,63,94,.08); color: #f43f5e; }
+    .aplicacao-btn.expandida { background: var(--accent-soft); color: var(--accent); }
 
     .ap-chevron { font-size: 10px; color: var(--muted); transition: transform .2s; }
     .ap-chevron.rot { transform: rotate(180deg); }
-    .aplicacao-btn.expandida .ap-chevron { color: #f43f5e; }
+    .aplicacao-btn.expandida .ap-chevron { color: var(--accent); }
 
     /* ── Nível 3: Módulo ──────────────────────────────────────── */
     .modulos-list { padding: 2px 0 6px 8px; }
@@ -122,8 +122,8 @@ import { MenuStateService } from '../../shared/services/menu-state.service';
       transition:all .18s;position:relative;margin-bottom:1px;
     }
     .nav-item:hover { background:rgba(255,255,255,.05);color:var(--text); }
-    .nav-item.active { background:rgba(244,63,94,.12);color:#f43f5e;font-weight:500; }
-    .nav-item.active::before { content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:60%;background:#f43f5e;border-radius:0 4px 4px 0; }
+    .nav-item.active { background:var(--accent-soft);color:var(--accent);font-weight:500; }
+    .nav-item.active::before { content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:60%;background:var(--accent);border-radius:0 4px 4px 0; }
     .nav-icon { font-size:12px;width:15px;text-align:center;flex-shrink:0; }
 
     .sidebar-bottom { margin-top:auto;padding:12px 10px;border-top:1px solid var(--border);flex-shrink:0; }
@@ -131,8 +131,8 @@ import { MenuStateService } from '../../shared/services/menu-state.service';
     .avatar { width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#2563eb);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:white;flex-shrink:0; }
     .user-name { font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
     .user-perfil_id { font-size:11px;color:var(--muted); }
-    .btn-sair { width:100%;background:rgba(244,63,94,.08);border:1px solid rgba(244,63,94,.2);border-radius:8px;color:#f43f5e;font-size:12px;font-weight:500;font-family:'Outfit',sans-serif;padding:7px;cursor:pointer;transition:background .18s; }
-    .btn-sair:hover { background:rgba(244,63,94,.2); }
+    .btn-sair { width:100%;background:var(--accent-soft);border:1px solid color-mix(in srgb, var(--accent) 25%, transparent);border-radius:8px;color:var(--accent);font-size:12px;font-weight:500;font-family:'Outfit',sans-serif;padding:7px;cursor:pointer;transition:background .18s; }
+    .btn-sair:hover { background:color-mix(in srgb, var(--accent) 25%, transparent); }
   `],
 })
 export class SidebarComponent {

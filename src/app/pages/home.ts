@@ -202,7 +202,7 @@ import { ItemHome } from '../shared/models/admin/home.models';
     .numeros strong{font-size:22px;font-weight:700;color:var(--text-strong)}
     .numeros span{font-size:11px;color:var(--muted)}
     .numeros .alerta strong{color:var(--warn)}
-    .btn-principal{align-self:flex-start;text-decoration: none;background:var(--accent);color:#fff;border:none;border-radius:10px;font-size:12px;font-weight:600;font-family:'Outfit',sans-serif;padding:8px 16px;cursor:pointer;transition:background .15s}
+    .btn-principal{align-self:flex-start;text-decoration: none;background:var(--accent);color:var(--accent-contrast);border:none;border-radius:10px;font-size:12px;font-weight:600;font-family:'Outfit',sans-serif;padding:8px 16px;cursor:pointer;transition:background .15s}
     .btn-principal:hover{background:var(--accent-hover)}
 
     .avisos,.integracoes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}

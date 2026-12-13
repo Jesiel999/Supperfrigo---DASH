@@ -54,7 +54,7 @@ export type KpiVariant = 'danger' | 'warning' | 'info' | 'success';
       filter: blur(40px);
       opacity: .18;
     }
-    .kpi-card.danger::before  { background: var(--accent); }
+    .kpi-card.danger::before  { background: var(--neg); }
     .kpi-card.warning::before { background: var(--accent2); }
     .kpi-card.info::before    { background: var(--accent3); }
     .kpi-card.success::before { background: var(--green); }

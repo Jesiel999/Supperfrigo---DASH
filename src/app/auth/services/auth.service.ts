@@ -1,4 +1,5 @@
-import { Injectable, signal, computed, inject } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { DestroyRef, Injectable, signal, computed, inject } from '@angular/core';
 import { HttpClient, HttpContext, HttpContextToken, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { tap, catchError, map, switchMap, throwError } from 'rxjs';
@@ -16,6 +17,7 @@ const USER_KEY   = 'ff_usuario';
 const TENANT_KEY = 'ff_tenant_id';
 const EMPRESA    = 'ff_empresas_selecionadas';
 const EMPRESA_GLOBAL = 'ff_empresas_selecionadas_global';
+const ATRASO_MAXIMO_TIMER = 2_147_483_647;
 
 export const VALIDAR_NOVO_TOKEN = new HttpContextToken(() => false);
 
@@ -23,6 +25,9 @@ export const VALIDAR_NOVO_TOKEN = new HttpContextToken(() => false);
 export class AuthService {
   private readonly http   = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly documento = inject(DOCUMENT);
+  private readonly janela = this.documento.defaultView;
+  private timerExpiracao?: number;
 
   private readonly _token   = signal<string | null>(localStorage.getItem(TOKEN_KEY));
   private readonly _usuario = signal<Usuario | null>(this._parsarUsuarioStorage());
@@ -43,6 +48,14 @@ export class AuthService {
 
   constructor() {
     if (this._token() && !this.logado()) this.limparSessao();
+    this.verificarExpiracao();
+    this.janela?.addEventListener('focus', this.verificarExpiracao);
+    this.documento.addEventListener('visibilitychange', this.aoMudarVisibilidade);
+    inject(DestroyRef).onDestroy(() => {
+      this.cancelarTimerExpiracao();
+      this.janela?.removeEventListener('focus', this.verificarExpiracao);
+      this.documento.removeEventListener('visibilitychange', this.aoMudarVisibilidade);
+    });
   }
 
   // ── Tenant atual ──────────────────────────────────────────────
@@ -127,19 +140,53 @@ export class AuthService {
 
   // ── Logout ────────────────────────────────────────────────────
   logout() {
-    this.limparSessao();
+    this.encerrarSessao();
+  }
+
+  expirarSessao(token: string): void {
+    if (this._token() !== token) return;
+    const tokenArmazenado = localStorage.getItem(TOKEN_KEY);
+    this.encerrarSessao(!tokenArmazenado || tokenArmazenado === token);
+  }
+
+  private encerrarSessao(limparStorage = true): void {
+    this.limparSessao(limparStorage);
     void this.router.navigateByUrl('/', { replaceUrl: true });
   }
 
-  private limparSessao(): void {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-    localStorage.removeItem(TENANT_KEY);
-    localStorage.removeItem(EMPRESA);
-    localStorage.removeItem(EMPRESA_GLOBAL);
+  private limparSessao(limparStorage = true): void {
+    this.cancelarTimerExpiracao();
+    if (limparStorage) {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      localStorage.removeItem(TENANT_KEY);
+      localStorage.removeItem(EMPRESA);
+      localStorage.removeItem(EMPRESA_GLOBAL);
+    }
     this._token.set(null);
     this._usuario.set(null);
   }
+
+  private cancelarTimerExpiracao(): void {
+    this.janela?.clearTimeout(this.timerExpiracao);
+    this.timerExpiracao = undefined;
+  }
+
+  private readonly aoMudarVisibilidade = (): void => {
+    if (this.documento.visibilityState === 'visible') this.verificarExpiracao();
+  };
+
+  private readonly verificarExpiracao = (): void => {
+    this.cancelarTimerExpiracao();
+    const token = this._token();
+    if (!token) return;
+    const restante = this.expiraEm() - Date.now();
+    if (restante <= 0) {
+      this.expirarSessao(token);
+      return;
+    }
+    this.timerExpiracao = this.janela?.setTimeout(this.verificarExpiracao, Math.min(restante, ATRASO_MAXIMO_TIMER));
+  };
 
   getToken(): string | null {
     return this._usuario()?.id && this.expiraEm() > Date.now() ? this._token() : null;
@@ -166,6 +213,7 @@ export class AuthService {
 
     this._token.set(res.access_token);
     this._usuario.set(usuario);
+    this.verificarExpiracao();
   }
 
   // ── Normaliza resposta — garante campos obrigatórios ─────────

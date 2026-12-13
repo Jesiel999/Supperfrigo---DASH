@@ -447,7 +447,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
       cursor: pointer;
       transition: background-color .15s ease, border-color .15s ease, transform .15s ease;
     }
-    .primary { background: var(--plan-accent); color: #fff; }
+    .primary { background: var(--plan-accent); color: var(--accent-contrast); }
     .primary:hover:not(:disabled) { background: var(--plan-accent-hover); transform: translateY(-1px); }
     .primary:disabled, .secondary:disabled { opacity: .55; cursor: not-allowed; }
     .secondary, .cover-upload { border-color: var(--plan-line); background: var(--plan-surface); color: var(--plan-text); }
@@ -568,7 +568,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
     .detail-cover { display: block; width: 100%; max-height: 220px; margin: 0 0 18px; border: 1px solid var(--plan-line); border-radius: 12px; object-fit: cover; }
     .plan-tabs { position: sticky; z-index: 2; top: 0; display: flex; gap: 5px; overflow-x: auto; margin: 0 0 16px; padding: 6px; border: 1px solid var(--plan-line); border-radius: 11px; background: var(--plan-surface); scrollbar-width: thin; }
     .plan-tabs button { flex: 0 0 auto; min-height: 38px; padding: 8px 14px; border: 0; border-radius: 8px; background: transparent; color: var(--plan-muted); font-weight: 600; cursor: pointer; }
-    .plan-tabs button[aria-current=page] { background: var(--plan-accent); color: #fff; }
+    .plan-tabs button[aria-current=page] { background: var(--plan-accent); color: var(--accent-contrast); }
     .panel { margin-bottom: 16px; }
     .panel > h2, .panel > h3 { margin-bottom: 8px; }
     .detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 290px); align-items: start; gap: 16px; }

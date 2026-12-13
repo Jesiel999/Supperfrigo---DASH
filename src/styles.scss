@@ -3,19 +3,72 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --bg:      #0b0f1a;
-  --surface: #111827;
-  --card:    #141c2e;
-  --border:  rgba(255,255,255,0.06);
-  --accent:  #f43f5e;
-  --accent2: #fb923c;
-  --accent3: #38bdf8;
-  --green:   #34d399;
+  color-scheme: dark;
+  --color-scheme: dark;
+  --bg: #090e17;
+  --surface: #101b2c;
+  --card: #152238;
+  --modal-bg: var(--surface);
+  --modal-card: var(--card);
+  --text: #f1e5ce;
+  --text-primary: var(--text);
+  --text-strong: #fff4df;
+  --text-secondary: #bdb6a6;
+  --muted: var(--text-secondary);
+  --border: rgba(224,205,170,.16);
+  --border-strong: rgba(224,205,170,.29);
+  --tint-1: rgba(224,205,170,.04);
+  --tint-2: rgba(224,205,170,.07);
+  --tint-3: rgba(224,205,170,.12);
+  --backdrop: rgba(3,7,14,.72);
+  --shadow-color: rgba(0,0,0,.46);
+  --accent: #e3ba73;
+  --accent-hover: #f3cf8c;
+  --accent-soft: rgba(227,186,115,.14);
+  --accent-contrast: #151b24;
+  --info: #86bdf6;
+  --pos: #5dd7a9;
+  --neg: #ff8ca0;
+  --warn: #f4c569;
+  --accent2: var(--warn);
+  --accent3: var(--info);
+  --green: var(--pos);
+  --chart-grid: rgba(224,205,170,.12);
+  --chart-zero: rgba(224,205,170,.27);
+  --chart-axis: #bdb6a6;
+  --chart-dot-ring: var(--bg);
   --purple:  #a78bfa;
-  --text:    #e2e8f0;
-  --muted:   #64748b;
   --sidebar-w: 240px;
   --topbar-h:  52px;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-scheme: light;
+  --bg: #efe2ca;
+  --surface: #f8efde;
+  --card: #fffaef;
+  --text: #1e3046;
+  --text-strong: #11263d;
+  --text-secondary: #555b63;
+  --border: rgba(87,67,40,.19);
+  --border-strong: rgba(87,67,40,.32);
+  --tint-1: rgba(87,67,40,.04);
+  --tint-2: rgba(87,67,40,.08);
+  --tint-3: rgba(87,67,40,.13);
+  --backdrop: rgba(17,38,61,.47);
+  --shadow-color: rgba(87,67,40,.19);
+  --accent: #795010;
+  --accent-hover: #593904;
+  --accent-soft: rgba(158,106,26,.14);
+  --accent-contrast: #fff9eb;
+  --info: #245992;
+  --pos: #136847;
+  --neg: #ab253e;
+  --warn: #82560c;
+  --chart-grid: rgba(30,48,70,.13);
+  --chart-zero: rgba(30,48,70,.28);
+  --chart-axis: #555b63;
 }
 
 html, body {
@@ -60,7 +113,7 @@ html, body {
 :root button.help-btn:hover {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
-  color: white;
+  color: var(--accent-contrast);
 }
 
 :root button.help-btn:focus-visible {

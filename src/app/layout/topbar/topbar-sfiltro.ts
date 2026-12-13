@@ -44,7 +44,7 @@ import { AplicacaoMenu } from '../../shared/models/admin/usuario.models';
     .tab.active::after {
       content: ''; position: absolute; bottom: -14px; left: 50%;
       transform: translateX(-50%); width: 60%; height: 2px;
-      background: #f43f5e; border-radius: 2px 2px 0 0;
+      background: var(--accent); border-radius: 2px 2px 0 0;
     }
 
     @keyframes fadeDown {
@@ -58,10 +58,10 @@ import { AplicacaoMenu } from '../../shared/models/admin/usuario.models';
     }
     .dd-title { font-size: 12px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 6px; }
     .dd-badge-restrito {
-      font-size: 9px; background: rgba(251,146,60,.15); color: #fb923c;
+      font-size: 9px; background: var(--accent-soft); color: var(--warn);
       border: 1px solid rgba(251,146,60,.3); padding: 1px 6px; border-radius: 10px;
     }
-    .btn-text { background: none; border: none; color: #f43f5e; font-size: 11px; cursor: pointer; font-family: 'Outfit', sans-serif; padding: 0; }
+    .btn-text { background: none; border: none; color: var(--accent); font-size: 11px; cursor: pointer; font-family: 'Outfit', sans-serif; padding: 0; }
     .btn-text:hover { text-decoration: underline; }
 
     .dd-list { max-height: 240px; overflow-y: auto; padding: 6px 0; }
@@ -74,7 +74,7 @@ import { AplicacaoMenu } from '../../shared/models/admin/usuario.models';
     }
     .dd-item:hover { background: rgba(255,255,255,.04); }
 
-    .chk { width: 15px; height: 15px; accent-color: #f43f5e; cursor: pointer; flex-shrink: 0; }
+    .chk { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
     .emp-nome { font-size: 12.5px; color: var(--text); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .emp-codigo { font-size: 10px; color: var(--muted); font-family: 'JetBrains Mono', monospace; flex-shrink: 0; }
 

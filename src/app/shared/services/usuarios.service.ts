@@ -6,7 +6,8 @@ import {
   UsuariosResponseAdmin,
   CreateUsuarioRequest,
   UpdateUsuarioRequest,
-  UsuarioEmpresasResponse
+  UsuarioEmpresasResponse,
+  EscopoPlanejamentoUsuario
 } from '../models/admin/usuario.models';
 
 @Injectable({ providedIn: 'root' })
@@ -32,6 +33,11 @@ export class UsuariosService {
 
   getEmpresasUsuario(usuarioId: number) {
     return this.http.get<UsuarioEmpresasResponse>(`${this.base}/${usuarioId}/empresas`);
+  }
+
+  getEscoposPlanejamento(usuarioId: number) {
+    const params = usuarioId ? { usuario_id: usuarioId } : undefined;
+    return this.http.get<EscopoPlanejamentoUsuario[]>(`${this.base}/planejamento/escopos`, { params });
   }
 
   atualizarEmpresasUsuario(usuarioId: number, codigos: number[]) {

@@ -10,7 +10,10 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
   const auth  = inject(AuthService);
   const sessionToken = auth.token();
   const token = auth.getToken();
-  if (sessionToken && !token) auth.logout();
+  if (sessionToken && !token) {
+    auth.expirarSessao(sessionToken);
+    return throwError(() => new HttpErrorResponse({ status: 401, statusText: 'Sessão expirada', url: req.url }));
+  }
 
   const authReq = token
     ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
@@ -18,8 +21,8 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(authReq).pipe(
     catchError((err: HttpErrorResponse) => {
-      if (err.status === 401 && sessionToken && auth.token() === sessionToken) {
-        auth.logout();
+      if (err.status === 401 && token) {
+        auth.expirarSessao(token);
       }
       return throwError(() => err);
     })

@@ -512,7 +512,7 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
     .footer-info{display:flex;flex-direction:column;gap:5px}
     .footer-info strong{color:var(--text-strong)}
     .footer-info span{color:var(--muted);font-size:13px}
-    .btn-entendi{background:var(--accent);color:white;border:none;padding:10px 24px;border-radius:10px;font-weight:600;cursor:pointer;transition:.2s}
+    .btn-entendi{background:var(--accent);color:var(--accent-contrast);border:none;padding:10px 24px;border-radius:10px;font-weight:600;cursor:pointer;transition:.2s}
     .btn-entendi:hover{background:var(--accent-hover)}
     @keyframes modalIn{from{opacity:0;transform:translateY(20px) scale(.95)}to{opacity:1;transform:none}}
     @keyframes fadeIn{from{opacity:0}to{opacity:1}}
@@ -533,7 +533,7 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
     .btn-filtrar:hover:not(:disabled){background:rgba(244,63,94,.25)}
     button:disabled{opacity:.5;cursor:not-allowed}
     .icon-btn{width:34px;height:34px;border-radius:50%;border:1px solid var(--border);background:var(--tint-1);color:var(--muted);cursor:pointer;transition:.2s;font-weight:700;font-size:15px}
-    .icon-btn:hover:not(:disabled){background:var(--accent);color:white;border-color:var(--accent)}
+    .icon-btn:hover:not(:disabled){background:var(--accent);color:var(--accent-contrast);border-color:var(--accent)}
     .kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
     .charts-row{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
     .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px;margin-bottom:20px;min-width:0}

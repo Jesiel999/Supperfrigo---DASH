@@ -2,7 +2,7 @@ import { Component, signal, computed, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import {
-  UsuarioAdmin, CreateUsuarioRequest, UpdateUsuarioRequest, Empresas
+  UsuarioAdmin, CreateUsuarioRequest, UpdateUsuarioRequest, Empresas, VinculoPlanejamento
 } from '../../../shared/models/admin/usuario.models';
 import { UsuariosService } from '../../../shared/services/usuarios.service';
 import { PermissoesService } from '../../../shared/services/permissoes.service';
@@ -211,6 +211,38 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
                   </div>
                 }
               </div>
+              <fieldset class="field full planejamento-acesso">
+                <legend class="lbl">Acesso ao Planejamento</legend>
+                <p class="muted">Selecione as áreas que o usuário pode consultar. Para liberar alterações, marque Editar ao lado da área.</p>
+                <p class="muted">O perfil precisa permitir visualizar o Planejamento Anual. Vínculos de grupo e empresa incluem seus escopos subordinados. Administradores, Diretores e Gestão Geral têm acesso a todo o Planejamento.</p>
+                @if (erroEscopos()) {
+                  <p role="alert" class="alert-err">{{ erroEscopos() }}</p>
+                  <button type="button" class="btn-cancel" (click)="carregarEscopos()">Tentar novamente</button>
+                } @else if (escoposPlanejamento() === null) {
+                  <p class="muted" role="status">Carregando áreas do Planejamento…</p>
+                } @else {
+                  <div class="lista-escopos">
+                    @for (escopo of escoposPlanejamento(); track escopo.id) {
+                      <div class="escopo-opcao">
+                        <label>
+                          <input #area type="checkbox" class="chk" [checked]="vinculosPlanejamento().has(escopo.id)"
+                                 (change)="configurarEscopo(escopo.id, area.checked, false)">
+                          <span>{{ escopo.caminho }}</span>
+                        </label>
+                        <label>
+                          <input #edicaoArea type="checkbox" class="chk" [checked]="vinculosPlanejamento().get(escopo.id) === true"
+                                 [disabled]="!vinculosPlanejamento().has(escopo.id)"
+                                 [attr.aria-label]="'Editar ' + escopo.caminho"
+                                 (change)="configurarEscopo(escopo.id, true, edicaoArea.checked)">
+                          Editar
+                        </label>
+                      </div>
+                    } @empty {
+                      <p class="muted">Nenhuma área ativa do Planejamento foi encontrada.</p>
+                    }
+                  </div>
+                }
+              </fieldset>
             </div>
 
             @if (erroForm()) {
@@ -269,9 +301,9 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
     .page{display:flex;flex-direction:column;gap:20px}
     .page-header{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px}
     .page-title{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;letter-spacing:-.5px}
-    .page-title span{background:linear-gradient(90deg,#a78bfa,#38bdf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .page-title span{background:linear-gradient(90deg,var(--accent),var(--info));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
     .page-sub{color:var(--muted);font-size:13px;margin-top:4px}
-    .btn-primary{background:linear-gradient(135deg,#a78bfa,#38bdf8);border:none;border-radius:8px;color:white;font-size:12.5px;font-weight:600;font-family:'Outfit',sans-serif;padding:9px 18px;cursor:pointer;transition:opacity .2s}
+    .btn-primary{background:var(--accent);border:none;border-radius:8px;color:var(--accent-contrast);font-size:12.5px;font-weight:600;font-family:'Outfit',sans-serif;padding:9px 18px;cursor:pointer;transition:opacity .2s}
     .btn-primary:hover{opacity:.88}
 
     .stats-row{display:flex;gap:14px;flex-wrap:wrap}
@@ -280,7 +312,7 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
     .stat-label{font-size:12px;color:var(--muted);margin-top:4px}
 
     .loading-message{background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.3);color:#38bdf8;padding:12px 16px;border-radius:8px;font-size:13px}
-    .alert-erro{background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.3);color:#f43f5e;padding:12px 16px;border-radius:8px;font-size:13px}
+    .alert-erro{background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.3);color:var(--neg);padding:12px 16px;border-radius:8px;font-size:13px}
 
     .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px}
     .card-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px}
@@ -326,6 +358,13 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
     .modal-close{background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:0}
     .modal-body{padding:20px 24px;display:flex;flex-direction:column;gap:0}
     .modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px}
+    .planejamento-acesso{border:1px solid var(--border);border-radius:10px;padding:12px;min-width:0}
+    .planejamento-acesso p{font-size:12.5px;line-height:1.45;margin-bottom:6px}
+    .planejamento-acesso legend{padding:0 6px}
+    .lista-escopos{max-height:228px;overflow:auto;margin-top:6px}
+    .escopo-opcao{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--border);padding:8px 4px;font-size:13px}
+    .escopo-opcao label{display:flex;align-items:center;gap:6px}
+    .escopo-opcao label:last-child{flex-shrink:0}
 
     .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
     @media(max-width:520px){.form-grid{grid-template-columns:1fr}}
@@ -338,16 +377,16 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
 
     .perfil-opts{display:flex;gap:8px;flex-wrap:wrap}
     .perfil-opt{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:8px;border:1px solid var(--border);cursor:pointer;font-size:12.5px;transition:all .18s;color:var(--muted)}
-    .perfil-opt:hover{border-color:rgba(167,139,250,.4);color:var(--text)}
-    .perfil-opt.selected{background:rgba(167,139,250,.1);border-color:rgba(167,139,250,.4);color:#a78bfa}
+    .perfil-opt:hover{border-color:var(--accent);color:var(--text)}
+    .perfil-opt.selected{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
     .perfil-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
     .check{margin-left:auto;font-size:11px;color:#a78bfa;font-weight:700}
 
-    .alert-err{margin-top:14px;background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.25);color:#f43f5e;font-size:12.5px;padding:10px 14px;border-radius:8px}
+    .alert-err{margin-top:14px;background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.25);color:var(--neg);font-size:12.5px;padding:10px 14px;border-radius:8px}
     .alert-ok{margin-top:14px;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.25);color:#34d399;font-size:12.5px;padding:10px 14px;border-radius:8px}
 
     .btn-cancel{background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:13px;font-family:'Outfit',sans-serif;padding:8px 18px;cursor:pointer}
-    .btn-save{background:linear-gradient(135deg,#a78bfa,#38bdf8);border:none;border-radius:8px;color:white;font-size:13px;font-weight:600;font-family:'Outfit',sans-serif;padding:8px 20px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:opacity .2s}
+    .btn-save{background:var(--accent);border:none;border-radius:8px;color:var(--accent-contrast);font-size:13px;font-weight:600;font-family:'Outfit',sans-serif;padding:8px 20px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:opacity .2s}
     .btn-save:disabled{opacity:.5;cursor:not-allowed}
     .spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:white;border-radius:50%;animation:spin .7s linear infinite;display:inline-block}
     @keyframes spin{to{transform:rotate(360deg)}}
@@ -355,7 +394,7 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
     .toast{position:fixed;bottom:24px;right:24px;padding:12px 20px;border-radius:10px;font-size:13px;font-weight:500;z-index:9999;animation:slideIn .3s ease;box-shadow:0 8px 24px rgba(0,0,0,.4)}
     @keyframes slideIn{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
     .toast-success{background:#14532d;border:1px solid #34d399;color:#34d399}
-    .toast-error{background:#450a0a;border:1px solid #f43f5e;color:#f43f5e}
+    .toast-error{background:#450a0a;border:1px solid #f43f5e;color:var(--neg)}
 
     /* Reaproveitado do topbar para a lista de empresas */
     .dd-list{max-height:240px;overflow-y:auto;padding:6px 0}
@@ -363,7 +402,7 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
     .dd-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
     .dd-item{display:flex;align-items:center;gap:10px;padding:8px 14px;cursor:pointer;transition:background .12s}
     .dd-item:hover{background:rgba(255,255,255,.04)}
-    .chk{width:15px;height:15px;accent-color:#f43f5e;cursor:pointer;flex-shrink:0}
+    .chk{width:15px;height:15px;accent-color:var(--accent);cursor:pointer;flex-shrink:0}
     .emp-nome{font-size:12.5px;color:var(--text);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .emp-codigo{font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;flex-shrink:0}
   `],
@@ -381,6 +420,10 @@ export class AdminUsuariosComponent implements OnInit {
   readonly empresasDisponiveis = signal<Empresas[]>([]);
   readonly todasEmpresas = signal(true);
   readonly empresasSelecionadas = signal<Set<number>>(new Set());
+  readonly escoposPlanejamento = signal<{ id: number; caminho: string }[] | null>(null);
+  readonly vinculosPlanejamento = signal(new Map<number, boolean>());
+  readonly erroEscopos = signal('');
+  private vinculosAlterados = false;
 
   readonly carregando = signal(false);
   readonly erroGeral = signal('');
@@ -468,6 +511,7 @@ export class AdminUsuariosComponent implements OnInit {
     this.todasEmpresas.set(true);
     this.empresasSelecionadas.set(new Set());
     this.modalAberto.set(true);
+    this.carregarEscopos();
   }
 
   editarUsuario(u: UsuarioAdmin) {
@@ -486,6 +530,7 @@ export class AdminUsuariosComponent implements OnInit {
     this.erroForm.set('');
     this.sucessoForm.set('');
     this.modalAberto.set(true);
+    this.carregarEscopos();
 
     this.todasEmpresas.set(true);
     this.empresasSelecionadas.set(new Set());
@@ -503,6 +548,52 @@ export class AdminUsuariosComponent implements OnInit {
     if (copia.has(codigo)) copia.delete(codigo);
     else                   copia.add(codigo);
     this.empresasSelecionadas.set(copia);
+  }
+
+  carregarEscopos() {
+    const form = this.form;
+    this.escoposPlanejamento.set(null);
+    this.erroEscopos.set('');
+    this.vinculosPlanejamento.set(new Map());
+    this.vinculosAlterados = false;
+    this.usuariosService.getEscoposPlanejamento(form.id).subscribe({
+      next: escopos => {
+        if (!this.modalAberto() || this.form !== form) return;
+        const porId = new Map(escopos.map(escopo => [escopo.escopo_id, escopo]));
+        const opcoes = escopos.map(escopo => {
+          const nomes = [escopo.nome];
+          const visitados = new Set([escopo.escopo_id]);
+          let pai = escopo.pai_escopo_id;
+          while (pai !== null && !visitados.has(pai)) {
+            const ancestral = porId.get(pai);
+            if (!ancestral) break;
+            visitados.add(pai);
+            nomes.unshift(ancestral.nome);
+            pai = ancestral.pai_escopo_id;
+          }
+          return { id: escopo.escopo_id, caminho: nomes.join(' / ') };
+        });
+        this.escoposPlanejamento.set(opcoes.sort((a, b) => a.caminho.localeCompare(b.caminho, 'pt-BR')));
+        this.vinculosPlanejamento.set(new Map(escopos
+          .filter(escopo => escopo.pode_editar !== null)
+          .map(escopo => [escopo.escopo_id, Boolean(escopo.pode_editar)])));
+      },
+      error: err => {
+        if (this.modalAberto() && this.form === form) {
+          this.erroEscopos.set(err.error?.detail || 'Não foi possível carregar as áreas do Planejamento.');
+        }
+      }
+    });
+  }
+
+  configurarEscopo(id: number, selecionado: boolean, podeEditar: boolean) {
+    this.vinculosPlanejamento.update(atuais => {
+      const vinculos = new Map(atuais);
+      if (selecionado) vinculos.set(id, podeEditar);
+      else vinculos.delete(id);
+      return vinculos;
+    });
+    this.vinculosAlterados = true;
   }
 
   fecharModal() { this.modalAberto.set(false); }
@@ -527,6 +618,9 @@ export class AdminUsuariosComponent implements OnInit {
 
     this.salvando.set(true);
     this.erroForm.set('');
+    const escopos: VinculoPlanejamento[] | undefined = this.vinculosAlterados
+      ? Array.from(this.vinculosPlanejamento(), ([escopo_id, pode_editar]) => ({ escopo_id, pode_editar }))
+      : undefined;
 
     if (this.editando()) {
       const updateData: UpdateUsuarioRequest = {
@@ -534,7 +628,8 @@ export class AdminUsuariosComponent implements OnInit {
         email: this.form.email,
         telefone: this.form.telefone,
         perfil_id: this.form.perfil_id,
-        ativo: this.form.ativo
+        ativo: this.form.ativo,
+        escopos_planejamento: escopos
       };
 
       this.usuariosService.atualizarUsuario(this.form.id, updateData).subscribe({
@@ -558,7 +653,8 @@ export class AdminUsuariosComponent implements OnInit {
         email: this.form.email,
         telefone: this.form.telefone,
         password: this.form.password,
-        perfil_id: this.form.perfil_id
+        perfil_id: this.form.perfil_id,
+        escopos_planejamento: escopos
       };
 
       this.usuariosService.criarUsuario(createData).subscribe({

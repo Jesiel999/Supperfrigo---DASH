@@ -198,7 +198,7 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
     .help-header p, .help-card p { color:var(--muted); line-height:1.6; }
     .help-badge { display:inline-flex; background:var(--accent-soft); color:var(--accent); padding:5px 12px; border-radius:50px; font-size:12px; margin-bottom:14px; }
     .close-btn { width:40px; height:40px; border-radius:50%; border:none; background:var(--tint-2); color:var(--text-strong); flex-shrink:0; }
-    .close-btn:hover { background:var(--accent); color:white; }
+    .close-btn:hover { background:var(--accent); color:var(--accent-contrast); }
     .help-body { flex:1; overflow:auto; padding:26px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 300px),1fr)); gap:18px; }
     .help-card { display:flex; gap:18px; background:var(--modal-card); border:1px solid var(--tint-1); border-radius:16px; padding:20px; }
     .help-icon { width:52px; height:52px; border-radius:14px; display:grid; place-items:center; background:var(--accent-soft); font-size:24px; flex-shrink:0; }
@@ -207,7 +207,7 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
     .help-footer { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:20px 28px; border-top:1px solid var(--tint-2); }
     .footer-info { display:flex; flex-direction:column; gap:5px; }
     .footer-info span { color:var(--muted); font-size:13px; }
-    .btn-entendi { background:var(--accent); color:white; border:0; padding:10px 24px; border-radius:10px; font-weight:600; }
+    .btn-entendi { background:var(--accent); color:var(--accent-contrast); border:0; padding:10px 24px; border-radius:10px; font-weight:600; }
     .btn-entendi:hover { background:var(--accent-hover); }
     .kpis { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; }
     .resumo-error,.summary-loading { grid-column:1 / -1; margin:0; }

@@ -97,8 +97,8 @@ import { AuthService } from '../services/auth.service';
     .glow {
       position: absolute; border-radius: 50%; filter: blur(100px); opacity: .18; pointer-events: none;
     }
-    .glow-1 { width: 500px; height: 500px; background: #f43f5e; top: -150px; left: -100px; }
-    .glow-2 { width: 400px; height: 400px; background: #7c3aed; bottom: -100px; right: -80px; }
+    .glow-1 { width: 500px; height: 500px; background: var(--accent); top: -150px; left: -100px; }
+    .glow-2 { width: 400px; height: 400px; background: var(--info); bottom: -100px; right: -80px; }
 
     .login-card {
       background: var(--surface);
@@ -107,7 +107,7 @@ import { AuthService } from '../services/auth.service';
       padding: 44px 40px;
       width: 100%; max-width: 420px;
       position: relative; z-index: 1;
-      box-shadow: 0 24px 80px rgba(0,0,0,.5);
+      box-shadow: 0 24px 80px var(--shadow-color);
     }
 
     .logo {
@@ -125,7 +125,7 @@ import { AuthService } from '../services/auth.service';
     .logo-text {
       font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px;
     }
-    .logo-text em { color: #f43f5e; font-style: normal; }
+    .logo-text em { color: var(--accent); font-style: normal; }
 
     .title    { font-family: 'Syne',sans-serif; font-size: 22px; font-weight: 800; margin-bottom: 6px; }
     .subtitle { color: var(--muted); font-size: 13.5px; margin-bottom: 32px; }
@@ -142,8 +142,8 @@ import { AuthService } from '../services/auth.service';
       transition: border-color .2s, box-shadow .2s;
     }
     .input-wrap.focused {
-      border-color: rgba(244,63,94,.5);
-      box-shadow: 0 0 0 3px rgba(244,63,94,.12);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
     }
     .input-icon { font-size: 14px; margin-right: 10px; flex-shrink: 0; }
 
@@ -160,13 +160,13 @@ import { AuthService } from '../services/auth.service';
     }
 
     .alert-error {
-      background: rgba(244,63,94,.12); border: 1px solid rgba(244,63,94,.3);
-      color: #f43f5e; font-size: 13px; padding: 10px 14px; border-radius: 8px;
+      background: color-mix(in srgb, var(--neg) 12%, transparent); border: 1px solid color-mix(in srgb, var(--neg) 30%, transparent);
+      color: var(--neg); font-size: 13px; padding: 10px 14px; border-radius: 8px;
     }
 
     .btn-login {
-      background: #f43f5e;
-      border: none; border-radius: 10px; color: white;
+      background: var(--accent);
+      border: none; border-radius: 10px; color: var(--accent-contrast);
       font-size: 14px; font-weight: 600; font-family: 'Outfit',sans-serif;
       padding: 13px; cursor: pointer; display: flex; align-items: center;
       justify-content: center; gap: 8px; margin-top: 4px;

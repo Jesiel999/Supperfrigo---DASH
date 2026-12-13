@@ -121,6 +121,19 @@ export interface UsuarioEmpresasResponse {
   sem_restricao: boolean;
 }
 
+export interface VinculoPlanejamento {
+  escopo_id: number;
+  pode_editar: boolean;
+}
+
+export interface EscopoPlanejamentoUsuario {
+  escopo_id: number;
+  pai_escopo_id: number | null;
+  tipo: 'grupo' | 'empresa' | 'filial' | 'corporativo';
+  nome: string;
+  pode_editar: boolean | 0 | 1 | null;
+}
+
 export type RecursoSistema =
   | 'inadimplencia'           | 'dre'                     |   'pmp'             |   'pmr'                   |   'colaboradores'
   | 'aging'                   | 'cobrancas'               |   'receber'         |   'frota'                 |   'cadastroEmpresa'
@@ -185,6 +198,7 @@ export interface CreateUsuarioRequest {
   telefone: string;
   password: string;
   perfil_id: number;
+  escopos_planejamento?: VinculoPlanejamento[];
 }
 
 export interface UpdateUsuarioRequest {
@@ -193,6 +207,7 @@ export interface UpdateUsuarioRequest {
   telefone: string;
   perfil_id: number;
   ativo: boolean;
+  escopos_planejamento?: VinculoPlanejamento[];
 }
 
 export interface UsuariosResponse {

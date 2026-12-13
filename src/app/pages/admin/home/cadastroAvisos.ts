@@ -94,7 +94,7 @@ const NOVO = (): AvisoAdmin => ({ titulo: '', tag: null, publicar_de: null, publ
     .linha{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
     .check{flex-direction:row;align-items:center;gap:8px;color:var(--text)}
     .acoes{display:flex;gap:10px}
-    .btn{background:var(--accent);color:#fff;border:none;border-radius:10px;font-size:12px;font-weight:600;font-family:'Outfit',sans-serif;padding:8px 16px;cursor:pointer}
+    .btn{background:var(--accent);color:var(--accent-contrast);border:none;border-radius:10px;font-size:12px;font-weight:600;font-family:'Outfit',sans-serif;padding:8px 16px;cursor:pointer}
     .btn:hover:not(:disabled){background:var(--accent-hover)}
     .btn:disabled{opacity:.5;cursor:not-allowed}
     .btn-ghost{background:var(--tint-2);color:var(--text);border:1px solid var(--border);border-radius:10px;font-size:12px;font-family:'Outfit',sans-serif;padding:8px 16px;cursor:pointer}

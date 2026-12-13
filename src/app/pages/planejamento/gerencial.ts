@@ -98,7 +98,7 @@ interface Relatorio { serie: Ponto[]; grupos: Grupo[]; responsaveis: string[]; }
     .filters, .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 12px; margin: 20px 0; }
     label { display: grid; gap: 6px; font-size: 13px; }
     input, select, button { width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); padding: 10px; font: inherit; }
-    button { align-self: end; background: var(--accent); color: white; cursor: pointer; }
+    button { align-self: end; background: var(--accent); color: var(--accent-contrast); cursor: pointer; }
     button:disabled { opacity: .5; }
     article, .panel { border: 1px solid var(--border); border-radius: 14px; padding: 18px; background: var(--card); margin-bottom: 14px; }
     article { display: grid; gap: 8px; }

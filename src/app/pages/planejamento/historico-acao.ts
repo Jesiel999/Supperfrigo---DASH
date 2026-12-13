@@ -81,7 +81,7 @@ interface RegistroAcao {
     .arquivo{display:inline-flex;align-items:center;position:relative;overflow:hidden}
     .arquivo input{position:absolute;opacity:0;inset:0;width:100%;cursor:pointer}
     .arquivo:focus-within{outline:2px solid var(--accent)}
-    .registrar{background:var(--accent);color:white}
+    .registrar{background:var(--accent);color:var(--accent-contrast)}
     button:disabled{cursor:default;opacity:.55}
     .previa{margin-bottom:9px}.previa img{max-height:150px}
     .miniatura{display:block;max-width:100%;border:0;background:transparent;padding:0;cursor:zoom-in}

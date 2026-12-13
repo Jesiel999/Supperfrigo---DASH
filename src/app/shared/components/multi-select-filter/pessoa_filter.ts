@@ -91,7 +91,7 @@ export interface SelecaoEmLote {
     .filter-btn:hover { background: var(--tint-3); }
 
     .badge {
-      background: var(--accent); color: white; font-size: 9px; font-weight: 700;
+      background: var(--accent); color: var(--accent-contrast); font-size: 9px; font-weight: 700;
       padding: 1px 5px; border-radius: 20px; min-width: 16px; text-align: center;
     }
 
