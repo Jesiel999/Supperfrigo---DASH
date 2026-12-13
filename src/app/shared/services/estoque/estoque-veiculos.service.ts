@@ -72,10 +72,8 @@ export class EstoqueVeiculosService {
   readonly total = this._total.asReadonly();
   readonly resumo = this._resumo.asReadonly();
   readonly paginas = computed(() => Math.max(1, Math.ceil(this._total() / this.limite())));
-  readonly ultimaAtualizacaoFormatada = computed(() => this.formatarDataHora(
-    this._resumo()?.atualizacoes?.ultima ?? this._resumo()?.totais.ultima_atualizacao,
-  ));
-  readonly proximaAtualizacaoFormatada = computed(() => this.formatarProximaAtualizacao(this._resumo()));
+  readonly ultimaAtualizacaoFormatada = computed(() => this.formatarAtualizacao(this._resumo(), 'ultima'));
+  readonly proximaAtualizacaoFormatada = computed(() => this.formatarAtualizacao(this._resumo(), 'proxima'));
 
   constructor() {
     effect(() => {
@@ -169,9 +167,9 @@ export class EstoqueVeiculosService {
     return Number.isNaN(data.getTime()) ? '—' : (temFuso ? formatoDataHora : formatoDataLocal).format(data);
   }
 
-  formatarProximaAtualizacao(resumo: EstoqueVeiculosResumo | null): string {
+  formatarAtualizacao(resumo: EstoqueVeiculosResumo | null, campo: 'ultima' | 'proxima'): string {
     const atualizacoes = resumo?.atualizacoes;
-    return this.formatarDataHora(atualizacoes?.data_compra ? atualizacoes.proxima : null);
+    return this.formatarDataHora(atualizacoes?.pipeline_execucao_id ? atualizacoes[campo] : null);
   }
 
   private filtros(): EstoqueVeiculoFiltros {

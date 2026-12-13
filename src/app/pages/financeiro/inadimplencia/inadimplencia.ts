@@ -346,7 +346,7 @@ import { InadimplenciaColumnProvider } from '../../../shared/components/tables/i
 
   .help-badge{
       display:inline-flex;
-      background:rgba(244,63,94,.15);
+      background:var(--accent-soft);
       color:#f43f5e;
       padding:5px 12px;
       border-radius:50px;
@@ -414,7 +414,7 @@ import { InadimplenciaColumnProvider } from '../../../shared/components/tables/i
       display:flex;
       align-items:center;
       justify-content:center;
-      background:rgba(244,63,94,.12);
+      background:var(--accent-soft);
       font-size:24px;
       flex-shrink:0;
   }
@@ -529,18 +529,6 @@ import { InadimplenciaColumnProvider } from '../../../shared/components/tables/i
     }
     .btn-filtrar:hover { background: rgba(244,63,94,.25); }
 
-    .help-btn{
-      width:34px;
-      height:34px;
-      border-radius:50%;
-      border:1px solid var(--border);
-      background:rgba(255,255,255,.05);
-      color:var(--muted);
-      cursor:pointer;
-      transition:.2s;
-      font-weight:700;
-      font-size:15px;
-  }
 
   .chart-controls { display: flex; gap: 8px; }
   .select-mini {
@@ -550,11 +538,6 @@ import { InadimplenciaColumnProvider } from '../../../shared/components/tables/i
     cursor: pointer;
   }
 
-  .help-btn:hover{
-      background:#f43f5e;
-      color:white;
-      border-color:#f43f5e;
-  }
 
     /* ── Live badge ── */
     .live-badge {

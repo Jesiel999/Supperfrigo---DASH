@@ -255,7 +255,7 @@ import { ListPmr } from '../../../shared/models/financeiro/financeiro.models';
 
   .help-badge{
       display:inline-flex;
-      background:rgba(244,63,94,.15);
+      background:var(--accent-soft);
       color:#f43f5e;
       padding:5px 12px;
       border-radius:50px;
@@ -323,7 +323,7 @@ import { ListPmr } from '../../../shared/models/financeiro/financeiro.models';
       display:flex;
       align-items:center;
       justify-content:center;
-      background:rgba(244,63,94,.12);
+      background:var(--accent-soft);
       font-size:24px;
       flex-shrink:0;
   }
@@ -485,32 +485,7 @@ import { ListPmr } from '../../../shared/models/financeiro/financeiro.models';
       background: rgba(244, 63, 94, 0.25);
     }
 
-    .help-btn{
-        width:34px;
-        height:34px;
 
-        border-radius:50%;
-
-        border:1px solid var(--border);
-
-        background:rgba(255,255,255,.05);
-
-        color:var(--muted);
-
-        cursor:pointer;
-
-        transition:.2s;
-
-        font-weight:700;
-
-        font-size:15px;
-    }
-
-    .help-btn:hover{
-        background:#f43f5e;
-        color:white;
-        border-color:#f43f5e;
-    }
 
     .select-mini {
       background: rgba(255,255,255,.06); border: 1px solid var(--border);

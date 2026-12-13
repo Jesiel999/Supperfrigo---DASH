@@ -107,8 +107,10 @@ export interface EstoqueVeiculoApiItem {
   marca?: string | null;
   modelo_catalogo?: string | null;
   serie_nf_compra?: string | null;
-  data_compra?: string | null;
-  data_nf_compra?: string | null;
+  pipeline_offset_id?: number | null;
+  pipeline_execucao_id?: number | null;
+  ultima_atualizacao?: string | null;
+  proxima_atualizacao?: string | null;
   valor_compra?: number | null;
   ano_fabricacao: number | null;
   ano_modelo: number | null;
@@ -187,5 +189,5 @@ export interface EstoqueVeiculosResumo {
   por_marca_modelo?: Array<MarcaModeloEstoque & { quantidade: number; custo_total: number | null }>;
   por_empresa: Array<{ codigo: number; nome: string; quantidade: number; custo: number }>;
   por_permanencia: Array<{ nome: string; quantidade: number }>;
-  atualizacoes?: { ultima: string | null; proxima: string | null; data_compra?: string | null };
+  atualizacoes?: { ultima: string | null; proxima: string | null; pipeline_offset_id?: number | null; pipeline_execucao_id?: number | null };
 }

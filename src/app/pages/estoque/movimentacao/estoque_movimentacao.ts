@@ -303,7 +303,7 @@ import { EstoqueColumnProvider } from '../../../shared/components/tables/sances/
 
   .help-badge{
       display:inline-flex;
-      background:rgba(242,169,59,.15);
+      background:var(--accent-soft);
       color:#F2A93B;
       padding:5px 12px;
       border-radius:50px;
@@ -371,7 +371,7 @@ import { EstoqueColumnProvider } from '../../../shared/components/tables/sances/
       display:flex;
       align-items:center;
       justify-content:center;
-      background:rgba(242,169,59,.12);
+      background:var(--accent-soft);
       font-size:24px;
       flex-shrink:0;
   }
@@ -504,18 +504,6 @@ import { EstoqueColumnProvider } from '../../../shared/components/tables/sances/
     }
     .btn-filtrar:hover { background: rgba(242,169,59,.25); }
 
-    .help-btn{
-      width:34px;
-      height:34px;
-      border-radius:50%;
-      border:1px solid var(--border);
-      background:rgba(255,255,255,.05);
-      color:var(--muted);
-      cursor:pointer;
-      transition:.2s;
-      font-weight:700;
-      font-size:15px;
-  }
 
   .chart-controls { display: flex; gap: 8px; }
   .select-mini {
@@ -525,11 +513,6 @@ import { EstoqueColumnProvider } from '../../../shared/components/tables/sances/
     cursor: pointer;
   }
 
-  .help-btn:hover{
-      background:#F2A93B;
-      color:#141922;
-      border-color:#F2A93B;
-  }
 
     /* ── Grids ── */
     .kpi-grid {

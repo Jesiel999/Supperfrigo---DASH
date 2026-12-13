@@ -497,7 +497,7 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
     .help-backdrop{position:fixed;inset:0;background:var(--backdrop);backdrop-filter:blur(8px);display:flex;justify-content:center;align-items:center;z-index:9999;animation:fadeIn .2s ease}
     .help-modal{width:850px;max-width:95vw;max-height:85vh;overflow:hidden;background:var(--modal-bg);border:1px solid var(--tint-3);border-radius:22px;display:flex;flex-direction:column;box-shadow:0 20px 60px var(--backdrop);animation:modalIn .25s ease}
     .help-header{padding:28px 30px;border-bottom:1px solid var(--tint-2);display:flex;justify-content:space-between;align-items:flex-start}
-    .help-badge{display:inline-flex;background:rgba(244,63,94,.15);color:var(--accent);padding:5px 12px;border-radius:50px;font-size:12px;margin-bottom:14px}
+    .help-badge{display:inline-flex;background:var(--accent-soft);color:var(--accent);padding:5px 12px;border-radius:50px;font-size:12px;margin-bottom:14px}
     .help-header h2{font-size:28px;font-family:'Syne';margin-bottom:8px}
     .help-header p{color:var(--muted);line-height:1.6;max-width:600px}
     .close-btn{width:40px;height:40px;border-radius:50%;border:none;background:var(--tint-2);color:var(--text-strong);cursor:pointer;transition:.2s}
@@ -505,7 +505,7 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
     .help-body{flex:1;overflow:auto;padding:26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px}
     .help-card{display:flex;gap:18px;background:var(--modal-card);border:1px solid var(--tint-1);border-radius:16px;padding:20px;transition:.25s}
     .help-card:hover{transform:translateY(-4px);border-color:var(--accent);box-shadow:0 10px 25px rgba(244,63,94,.12)}
-    .help-icon{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:rgba(244,63,94,.12);font-size:24px;flex-shrink:0}
+    .help-icon{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);font-size:24px;flex-shrink:0}
     .help-card h4{margin:0 0 8px;font-size:15px;color:var(--text-strong)}
     .help-card p{margin:0;color:var(--muted);line-height:1.6;font-size:13px}
     .help-footer{padding:20px 28px;border-top:1px solid var(--tint-2);display:flex;justify-content:space-between;align-items:center}
@@ -532,8 +532,8 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
     .btn-filtrar{background:rgba(244,63,94,.14);border:1px solid rgba(244,63,94,.3);color:var(--accent);font-size:12px;font-family:'Outfit',sans-serif;font-weight:500;padding:5px 14px;border-radius:8px;cursor:pointer;transition:background .2s}
     .btn-filtrar:hover:not(:disabled){background:rgba(244,63,94,.25)}
     button:disabled{opacity:.5;cursor:not-allowed}
-    .icon-btn,.help-btn{width:34px;height:34px;border-radius:50%;border:1px solid var(--border);background:var(--tint-1);color:var(--muted);cursor:pointer;transition:.2s;font-weight:700;font-size:15px}
-    .icon-btn:hover:not(:disabled),.help-btn:hover{background:var(--accent);color:white;border-color:var(--accent)}
+    .icon-btn{width:34px;height:34px;border-radius:50%;border:1px solid var(--border);background:var(--tint-1);color:var(--muted);cursor:pointer;transition:.2s;font-weight:700;font-size:15px}
+    .icon-btn:hover:not(:disabled){background:var(--accent);color:white;border-color:var(--accent)}
     .kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
     .charts-row{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
     .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px;margin-bottom:20px;min-width:0}

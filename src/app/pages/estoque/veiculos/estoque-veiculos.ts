@@ -175,8 +175,8 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
     </div>
   `,
   styles: [`
-    :host { display:block; color:var(--text); }
-    .page { display:grid; gap:18px; }
+    :host { display:block; min-width:0; color:var(--text); }
+    .page { display:grid; grid-template-columns:minmax(0,1fr); gap:18px; width:100%; max-width:1440px; margin-inline:auto; }
     .page-header,.table-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; }
     h1,h2,p { margin:0; }
     h2 { font-size:16px; margin-bottom:12px; }
@@ -188,10 +188,8 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
     .btn-filtrar { background:rgba(244,63,94,.14); border:1px solid rgba(244,63,94,.3); color:#f43f5e;
       font:500 12px 'Outfit', sans-serif; min-height:auto; padding:5px 14px; }
     .btn-filtrar:hover { background:rgba(244,63,94,.25); }
-    .help-btn { width:34px; height:34px; min-height:0; padding:0; border-radius:50%; color:var(--muted);
-      background:rgba(255,255,255,.05); font-size:15px; font-weight:700; }
-    .help-btn:hover { background:#f43f5e; border-color:#f43f5e; color:white; }
-    .help-modal { width:850px; max-width:95vw; max-height:85vh; box-sizing:border-box; padding:0; overflow:hidden;
+    .help-modal { position:fixed; inset:0; margin:auto; width:850px; height:fit-content;
+      max-width:95vw; max-height:85dvh; box-sizing:border-box; padding:0; overflow:hidden;
       border:1px solid var(--tint-3); border-radius:22px; background:var(--modal-bg); color:var(--text);
       box-shadow:0 20px 60px var(--backdrop); }
     .help-modal[open] { display:flex; flex-direction:column; }
@@ -219,18 +217,22 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
     .table-head { align-items:center; margin-bottom:12px; }
     .card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; flex-wrap:wrap; gap:12px; }
     .card-title { font-family:'Syne',sans-serif; font-weight:700; font-size:15px; letter-spacing:-.3px; margin:0; }
-    .card-sub { font-size:11.5px; color:var(--muted); margin:2px 0 0; }
+    .card-sub { font-size:12px; line-height:1.45; color:var(--muted); margin:4px 0 0; }
     .btn-export-mini { min-height:auto; background:rgba(244,63,94,.12); border:1px solid rgba(244,63,94,.3);
       color:var(--accent); font:500 11px 'Outfit',sans-serif; padding:5px 12px; border-radius:6px; }
     .btn-export-mini:hover:not(:disabled) { background:rgba(244,63,94,.22); }
-    .table-wrapper { overflow:auto; max-height:380px; margin-top:14px; }
-    .resumo-marca-modelo { width:100%; min-width:380px; border-collapse:separate; border-spacing:0; font-size:13px; }
-    .resumo-marca-modelo th, .resumo-marca-modelo td { padding:9px 12px; border-bottom:1px solid var(--border); text-align:left; }
-    .resumo-marca-modelo thead th, .resumo-marca-modelo tfoot th, .resumo-marca-modelo tfoot td { background:var(--table-header-bg); font-weight:700; }
-    .resumo-marca-modelo thead th { position:sticky; top:0; }
-    .resumo-marca-modelo tfoot th, .resumo-marca-modelo tfoot td { position:sticky; bottom:0; }
-    .resumo-marca-modelo tbody th { font-weight:500; }
+    .table-wrapper { max-width:100%; max-height:380px; overflow:auto; margin-top:16px; border:1px solid var(--border); border-radius:10px; }
+    .resumo-marca-modelo { width:100%; min-width:420px; border-collapse:separate; border-spacing:0; font-size:13px; line-height:1.4; }
+    .resumo-marca-modelo th, .resumo-marca-modelo td { padding:10px 14px; text-align:left; vertical-align:middle; }
+    .resumo-marca-modelo thead th { position:sticky; top:0; z-index:1; background:var(--modal-card); color:var(--text-strong);
+      border-bottom:1px solid var(--border-strong); font-weight:600; }
+    .resumo-marca-modelo tbody :is(th,td) { border-bottom:1px solid var(--border); }
+    .resumo-marca-modelo tbody th { width:100%; overflow-wrap:anywhere; font-weight:500; }
+    .resumo-marca-modelo tfoot :is(th,td) { background:var(--modal-card); color:var(--text-strong);
+      border-top:1px solid var(--border-strong); font-weight:700; }
     .resumo-marca-modelo .num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .resumo-marca-modelo thead .num { min-width:7rem; white-space:normal; }
+    .resumo-marca-modelo thead .num:last-child { min-width:10rem; }
     .pagination { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:12px; margin-top:12px; }
     .empty,.error { padding:12px 0; color:var(--muted); }.error { color:#f87171; }
     @media(max-width:900px) { .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .charts { grid-template-columns:1fr; } }
@@ -381,8 +383,8 @@ export class EstoqueVeiculosComponent {
           Reservados: resumo.totais.reservados,
           'Custo total de compra': resumo.totais.veiculos > resumo.totais.sem_custo ? resumo.totais.custo_total : null,
           'Valor da margem bruta potencial': resumo.totais.margem_bruta_potencial,
-          'Última atualização': this.svc.formatarDataHora(resumo.atualizacoes?.ultima ?? resumo.totais.ultima_atualizacao),
-          'Próxima atualização prevista': this.svc.formatarProximaAtualizacao(resumo),
+          'Última atualização': this.svc.formatarAtualizacao(resumo, 'ultima'),
+          'Próxima atualização prevista': this.svc.formatarAtualizacao(resumo, 'proxima'),
         }] },
         { nome: 'Por situação', dados: resumo.por_situacao.map(item => ({ Situação: item.nome, Quantidade: item.quantidade })) },
         { nome: 'Por disponibilidade', dados: resumo.por_disponibilidade.map(item => ({
