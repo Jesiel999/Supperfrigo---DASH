@@ -55,9 +55,9 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
           <select [value]="svc.consignado()" (change)="svc.consignado.set($any($event.target).value)">
             <option value="">Consignação: todos</option><option value="true">Consignados</option><option value="false">Próprios</option>
           </select>
-          <button type="button" class="btn-filtrar" (click)="svc.aplicarFiltros()">Filtrar</button>
+          <button type="button" class="btn-filtrar" [disabled]="svc.carregando()" (click)="svc.aplicarFiltros()">Filtrar</button>
           <button type="button" class="help-btn" aria-label="Ajuda do dashboard" title="Ajuda do dashboard"
-            (click)="ajudaDialog.showModal()">?</button>
+            (click)="ajudaDialog.showModal()"><span>?</span></button>
         </div>
       </header>
       @if (svc.erroCatalogo()) {
@@ -65,14 +65,25 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
       }
 
       <dialog #ajudaDialog class="help-modal" aria-labelledby="estoque-ajuda-titulo">
-        <header class="help-header"><h2 id="estoque-ajuda-titulo">Como interpretar o estoque de veículos</h2>
-          <button type="button" aria-label="Fechar ajuda" (click)="ajudaDialog.close()">✕</button></header>
-        <dl class="help-body">
+        <header class="help-header">
+          <div><span class="help-badge">🚗 Estoque de veículos</span>
+            <h2 id="estoque-ajuda-titulo">Como interpretar o estoque de veículos</h2>
+            <p>Entenda os indicadores, os agrupamentos e a listagem.</p>
+          </div>
+          <button type="button" class="close-btn" aria-label="Fechar ajuda" (click)="ajudaDialog.close()">✕</button>
+        </header>
+        <div class="help-body">
           @for (item of ajuda; track item.titulo) {
-            <div><dt>{{ item.titulo }}</dt><dd>{{ item.descricao }}</dd></div>
+            <div class="help-card">
+              <span class="help-icon" aria-hidden="true">{{ item.icone }}</span>
+              <div><h3>{{ item.titulo }}</h3><p>{{ item.descricao }}</p></div>
+            </div>
           }
-        </dl>
-        <footer><button type="button" class="btn-filtrar" (click)="ajudaDialog.close()">Entendi</button></footer>
+        </div>
+        <footer class="help-footer">
+          <div class="footer-info"><strong>Dica</strong><span>Os dados respeitam as empresas e os filtros aplicados.</span></div>
+          <button type="button" class="btn-entendi" (click)="ajudaDialog.close()">Entendi</button>
+        </footer>
       </dialog>
 
       <section class="kpis">
@@ -133,8 +144,8 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
           </div>
         } @else if (svc.carregandoResumo()) {
           <p class="empty" role="status">Carregando veículos por marca/modelo…</p>
-        } @else if (svc.resumo() && !svc.resumo()?.por_marca_modelo) {
-          <p class="error" role="alert">A API não retornou o resumo por marca/modelo.</p>
+        } @else if (svc.erroResumo() || svc.erro()) {
+          <p class="error" role="alert">Não foi possível carregar o agrupamento por marca/modelo.</p>
         } @else {
           <p class="empty">Sem dados por marca/modelo para os filtros selecionados.</p>
         }
@@ -147,14 +158,19 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
             {{ exportando() ? 'Exportando…' : '📊 Excel' }}
           </button></div>
         @if (erroExportacao()) { <p class="error" role="alert">{{ erroExportacao() }}</p> }
-        @if (avisoExportacao()) { <p class="page-sub" role="status">{{ avisoExportacao() }}</p> }
         @if (svc.erro()) { <p class="error" role="alert">{{ svc.erro() }}</p> }
         @if (svc.carregando()) { <p role="status">Carregando posição de estoque…</p> }
         @if (!svc.carregando() && !svc.erro() && svc.total() === 0) { <p class="empty">Nenhum veículo encontrado para os filtros selecionados.</p> }
-        <app-data-table [dados]="svc.dados()" [colunas]="colunas" [totais]="totaisPagina" rotulo="veículos" [altura]="520" />
-        <div class="pagination"><button type="button" (click)="svc.paginaAnterior()" [disabled]="svc.pagina() <= 1 || svc.carregando()">Anterior</button>
+        <app-data-table [dados]="svc.dados()" [colunas]="colunas" [totais]="totaisPagina" rotulo="veículos" [altura]="520"
+          [paginacaoInterna]="false" [mostrarContagem]="false" />
+        <nav class="pagination" aria-label="Paginação dos veículos">
+          <label>Exibir <select [value]="svc.limite()" [disabled]="svc.carregando()" (change)="svc.alterarLimite(+$any($event.target).value)">
+            <option [value]="50">50</option><option [value]="100">100</option><option [value]="200">200</option>
+          </select></label>
+          <button type="button" (click)="svc.paginaAnterior()" [disabled]="svc.pagina() <= 1 || svc.carregando()">Anterior</button>
           <span>Página {{ svc.pagina() }} de {{ svc.paginas() }}</span>
-          <button type="button" (click)="svc.proximaPagina()" [disabled]="svc.pagina() >= svc.paginas() || svc.carregando()">Próxima</button></div>
+          <button type="button" (click)="svc.proximaPagina()" [disabled]="svc.pagina() >= svc.paginas() || svc.carregando()">Próxima</button>
+        </nav>
       </section>
     </div>
   `,
@@ -175,16 +191,27 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
     .help-btn { width:34px; height:34px; min-height:0; padding:0; border-radius:50%; color:var(--muted);
       background:rgba(255,255,255,.05); font-size:15px; font-weight:700; }
     .help-btn:hover { background:#f43f5e; border-color:#f43f5e; color:white; }
-    .help-modal { width:min(720px, 90vw); max-height:85vh; box-sizing:border-box; padding:20px;
-      border:1px solid var(--border); border-radius:16px; background:var(--modal-bg, var(--surface)); color:var(--text); }
-    .help-modal::backdrop { background:var(--backdrop, rgba(0,0,0,.55)); }
-    .help-header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-    .help-header h2 { margin:0; }
-    .help-body { display:grid; gap:10px; }
-    .help-body div { background:var(--tint-2); padding:10px 12px; border-radius:8px; }
-    .help-body dt { font-weight:600; }
-    .help-body dd { margin:4px 0 0; color:var(--muted); }
-    .help-modal footer { display:flex; justify-content:flex-end; }
+    .help-modal { width:850px; max-width:95vw; max-height:85vh; box-sizing:border-box; padding:0; overflow:hidden;
+      border:1px solid var(--tint-3); border-radius:22px; background:var(--modal-bg); color:var(--text);
+      box-shadow:0 20px 60px var(--backdrop); }
+    .help-modal[open] { display:flex; flex-direction:column; }
+    .help-modal::backdrop { background:var(--backdrop); backdrop-filter:blur(8px); }
+    .help-header { padding:28px 30px; border-bottom:1px solid var(--tint-2); display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+    .help-header h2 { font:700 28px 'Syne',sans-serif; margin:0 0 8px; }
+    .help-header p, .help-card p { color:var(--muted); line-height:1.6; }
+    .help-badge { display:inline-flex; background:var(--accent-soft); color:var(--accent); padding:5px 12px; border-radius:50px; font-size:12px; margin-bottom:14px; }
+    .close-btn { width:40px; height:40px; border-radius:50%; border:none; background:var(--tint-2); color:var(--text-strong); flex-shrink:0; }
+    .close-btn:hover { background:var(--accent); color:white; }
+    .help-body { flex:1; overflow:auto; padding:26px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 300px),1fr)); gap:18px; }
+    .help-card { display:flex; gap:18px; background:var(--modal-card); border:1px solid var(--tint-1); border-radius:16px; padding:20px; }
+    .help-icon { width:52px; height:52px; border-radius:14px; display:grid; place-items:center; background:var(--accent-soft); font-size:24px; flex-shrink:0; }
+    .help-card h3 { margin:0 0 8px; font-size:15px; color:var(--text-strong); }
+    .help-card p { font-size:13px; }
+    .help-footer { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:20px 28px; border-top:1px solid var(--tint-2); }
+    .footer-info { display:flex; flex-direction:column; gap:5px; }
+    .footer-info span { color:var(--muted); font-size:13px; }
+    .btn-entendi { background:var(--accent); color:white; border:0; padding:10px 24px; border-radius:10px; font-weight:600; }
+    .btn-entendi:hover { background:var(--accent-hover); }
     .kpis { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; }
     .resumo-error,.summary-loading { grid-column:1 / -1; margin:0; }
     .charts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
@@ -204,7 +231,7 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
     .resumo-marca-modelo tfoot th, .resumo-marca-modelo tfoot td { position:sticky; bottom:0; }
     .resumo-marca-modelo tbody th { font-weight:500; }
     .resumo-marca-modelo .num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
-    .pagination { display:flex; justify-content:flex-end; align-items:center; gap:12px; margin-top:12px; }
+    .pagination { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:12px; margin-top:12px; }
     .empty,.error { padding:12px 0; color:var(--muted); }.error { color:#f87171; }
     @media(max-width:900px) { .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .charts { grid-template-columns:1fr; } }
     @media(max-width:560px) { .kpis { grid-template-columns:1fr; } .page-title { font-size:22px; } input,select { flex:1 1 100%; } }
@@ -216,23 +243,21 @@ export class EstoqueVeiculosComponent {
 
   protected readonly exportando = signal(false);
   protected readonly erroExportacao = signal<string | null>(null);
-  protected readonly avisoExportacao = signal<string | null>(null);
-  protected readonly ajuda: HelpItem[] = [
-    { titulo: 'Quantidade total', descricao: 'Número de veículos de todas as páginas do estoque filtrado.' },
-    { titulo: 'Veículos com saldo', descricao: 'Quantidade de veículos ativos no estoque dentro dos filtros aplicados.' },
-    { titulo: 'Reservados', descricao: 'Quantidade de veículos marcados como reservados no resultado filtrado.' },
-    { titulo: 'Custo total de compra', descricao: 'Soma do valor de compra dos veículos filtrados. Quando esse valor está ausente, é usado o custo total registrado, que pode incluir despesas.' },
-    { titulo: 'Margem bruta potencial', descricao: 'Soma das margens calculadas na origem com o preço efetivo e o custo que inclui despesas registradas.' },
-    { titulo: 'Veículos por situação', descricao: 'Quantidade e participação dos veículos em cada situação do estoque.' },
-    { titulo: 'Veículos por disponibilidade', descricao: 'Quantidade e participação dos veículos em cada classificação de disponibilidade.' },
-    { titulo: 'Veículos por marca/modelo', descricao: 'O gráfico e a tabela mostram a quantidade e o custo dos veículos de cada combinação. O botão Excel exporta esse resumo em um arquivo próprio.' },
-    { titulo: 'Atualizações', descricao: 'A última atualização mostra a última carga concluída ou a última alteração dos dados, se ainda não houver histórico. A próxima é o horário previsto pelo agendamento.' },
-    { titulo: 'Tabela e exportação', descricao: 'O rodapé da tabela soma a página exibida. O Excel inclui todas as páginas filtradas, os indicadores e os agrupamentos.' },
+  protected readonly ajuda: Array<HelpItem & { icone: string }> = [
+    { icone: '🚗', titulo: 'Quantidade total', descricao: 'Número de veículos de todas as páginas do estoque filtrado.' },
+    { icone: '📦', titulo: 'Veículos com saldo', descricao: 'Quantidade de veículos ativos no estoque dentro dos filtros aplicados.' },
+    { icone: '🔒', titulo: 'Reservados', descricao: 'Quantidade de veículos marcados como reservados no resultado filtrado.' },
+    { icone: '💰', titulo: 'Custo total de compra', descricao: 'Soma do valor de compra dos veículos filtrados. Quando esse valor está ausente, é usado o custo total registrado, que pode incluir despesas.' },
+    { icone: '📈', titulo: 'Margem bruta potencial', descricao: 'Soma das margens calculadas na origem com o preço efetivo e o custo que inclui despesas registradas.' },
+    { icone: '📊', titulo: 'Veículos por situação', descricao: 'Quantidade e participação dos veículos em cada situação do estoque.' },
+    { icone: '✅', titulo: 'Veículos por disponibilidade', descricao: 'Quantidade e participação dos veículos em cada classificação de disponibilidade.' },
+    { icone: '🚚', titulo: 'Veículos por marca/modelo', descricao: 'O gráfico e a tabela mostram a quantidade e o custo dos veículos de cada combinação. O botão Excel exporta esse resumo em um arquivo próprio.' },
+    { icone: '🕒', titulo: 'Atualizações', descricao: 'A última atualização mostra a última carga concluída ou a última alteração dos dados, se ainda não houver histórico. A próxima é o horário previsto pelo agendamento.' },
+    { icone: '📄', titulo: 'Tabela e exportação', descricao: 'O rodapé soma o custo dos veículos exibidos. O Excel inclui todas as páginas filtradas, os indicadores e os agrupamentos.' },
   ];
 
   protected readonly totaisPagina: TotalConfig<EstoqueVeiculoApiItem>[] = [
-    { campo: 'quantidade', label: 'Quantidade na página', tipo: 'numero', valor: () => 1 },
-    { campo: 'valor_compra', label: 'Custo na página', tipo: 'moeda', valor: v => this.custoVeiculo(v) ?? 0 },
+    { campo: 'valor_compra', label: 'Custo', tipo: 'moeda', valor: v => this.custoVeiculo(v) ?? 0 },
   ];
 
   protected readonly custoCompra = computed(() => {
@@ -330,7 +355,6 @@ export class EstoqueVeiculosComponent {
     if (this.exportando()) return;
     this.exportando.set(true);
     this.erroExportacao.set(null);
-    this.avisoExportacao.set(null);
     try {
       const { dados, resumo } = await firstValueFrom(this.svc.dadosParaExportar());
       if (!dados.length) {
@@ -358,7 +382,7 @@ export class EstoqueVeiculosComponent {
           'Custo total de compra': resumo.totais.veiculos > resumo.totais.sem_custo ? resumo.totais.custo_total : null,
           'Valor da margem bruta potencial': resumo.totais.margem_bruta_potencial,
           'Última atualização': this.svc.formatarDataHora(resumo.atualizacoes?.ultima ?? resumo.totais.ultima_atualizacao),
-          'Próxima atualização prevista': this.svc.formatarDataHora(resumo.atualizacoes?.proxima),
+          'Próxima atualização prevista': this.svc.formatarProximaAtualizacao(resumo),
         }] },
         { nome: 'Por situação', dados: resumo.por_situacao.map(item => ({ Situação: item.nome, Quantidade: item.quantidade })) },
         { nome: 'Por disponibilidade', dados: resumo.por_disponibilidade.map(item => ({
@@ -367,9 +391,6 @@ export class EstoqueVeiculosComponent {
         { nome: 'Por marca e modelo', dados: this.linhasMarcaModelo(this.agruparMarcaModelo(resumo.por_marca_modelo)) },
       ] : [];
       this.excel.exportar(linhas, 'estoque_disponivel_veiculos', 'Veículos', abas);
-      if (!resumo?.por_marca_modelo) {
-        this.avisoExportacao.set('Listagem exportada. A API não disponibilizou o resumo por marca/modelo.');
-      }
     } catch (erro) {
       console.error('Erro ao exportar estoque de veículos:', erro);
       this.erroExportacao.set('Não foi possível exportar o estoque. Tente novamente.');

@@ -1,11 +1,12 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { EMPTY, Subscription, catchError, expand, filter, forkJoin, of, reduce, takeUntil } from 'rxjs';
+import { EMPTY, Subscription, catchError, expand, filter, forkJoin, map, of, reduce, switchMap, takeUntil, throwError } from 'rxjs';
 
 import { EmpresaFilterService } from '../empresa-filter.service';
 import { ApiService } from '../api.service';
 import { AuthService } from '../../../auth/services/auth.service';
 import { EstoqueVeiculoApiItem, EstoqueVeiculoFiltros, EstoqueVeiculosOpcoes, EstoqueVeiculosResumo } from '../../models/estoque/estoque.models';
+import { catalogoLegado, chaveMarcaModelo, parMarcaModelo, resumirVeiculosLegado } from './resumo-veiculos-legado';
 
 export function formatarMarcaModelo(marca: string | null | undefined, modelo: string | null | undefined): string {
   return [marca, modelo].filter(Boolean).join(' / ') || 'Não informado';
@@ -37,7 +38,7 @@ export class EstoqueVeiculosService {
   readonly opcoesMarcaModelo = computed(() => {
     const opcoes = new Map<string, string>();
     for (const { marca, modelo } of this.catalogo()?.marca_modelos ?? []) {
-      opcoes.set(JSON.stringify([marca ?? '', modelo ?? '']), formatarMarcaModelo(marca, modelo));
+      opcoes.set(chaveMarcaModelo(marca, modelo), formatarMarcaModelo(marca, modelo));
     }
     for (const [chave, nome] of this.paresSelecionados()) {
       if (!opcoes.has(chave)) opcoes.set(chave, nome);
@@ -51,7 +52,7 @@ export class EstoqueVeiculosService {
   readonly reservado = signal('');
   readonly consignado = signal('');
   readonly pagina = signal(1);
-  readonly limite = 50;
+  readonly limite = signal(50);
   readonly carregando = signal(false);
   readonly carregandoResumo = signal(false);
   readonly erro = signal<string | null>(null);
@@ -64,15 +65,17 @@ export class EstoqueVeiculosService {
   private requisicaoCatalogo?: Subscription;
   private aplicados: EstoqueVeiculoFiltros = {};
   private tenantId: number | undefined;
+  private estoqueLegado: EstoqueVeiculoApiItem[] | null = null;
+  private legadoFiltrado: EstoqueVeiculoApiItem[] = [];
 
   readonly dados = this._dados.asReadonly();
   readonly total = this._total.asReadonly();
   readonly resumo = this._resumo.asReadonly();
-  readonly paginas = computed(() => Math.max(1, Math.ceil(this._total() / this.limite)));
+  readonly paginas = computed(() => Math.max(1, Math.ceil(this._total() / this.limite())));
   readonly ultimaAtualizacaoFormatada = computed(() => this.formatarDataHora(
     this._resumo()?.atualizacoes?.ultima ?? this._resumo()?.totais.ultima_atualizacao,
   ));
-  readonly proximaAtualizacaoFormatada = computed(() => this.formatarDataHora(this._resumo()?.atualizacoes?.proxima));
+  readonly proximaAtualizacaoFormatada = computed(() => this.formatarProximaAtualizacao(this._resumo()));
 
   constructor() {
     effect(() => {
@@ -84,6 +87,8 @@ export class EstoqueVeiculosService {
         this.requisicao?.unsubscribe();
         this.requisicaoCatalogo?.unsubscribe();
         this.catalogo.set(null);
+        this.estoqueLegado = null;
+        this.legadoFiltrado = [];
         this.aplicados = {};
         this.tenantId = undefined;
         this.paresSelecionados.set(new Map());
@@ -101,7 +106,6 @@ export class EstoqueVeiculosService {
         const empresas = this.filtrosEmpresa();
         this.aplicados = { ...this.aplicados, ...empresas };
         this.carregarCatalogo(empresas);
-        this.carregar();
       });
     });
   }
@@ -114,11 +118,31 @@ export class EstoqueVeiculosService {
 
   private carregarCatalogo(empresas: ReturnType<EstoqueVeiculosService['filtrosEmpresa']>): void {
     this.requisicaoCatalogo?.unsubscribe();
+    this.requisicao?.unsubscribe();
+    this.estoqueLegado = null;
+    this.legadoFiltrado = [];
     this.catalogo.set(null);
     this.erroCatalogo.set(false);
-    this.requisicaoCatalogo = this.api.getEstoqueVeiculosOpcoes(empresas).subscribe({
-      next: catalogo => this.catalogo.set(catalogo),
-      error: () => this.erroCatalogo.set(true),
+    this._dados.set([]);
+    this._total.set(0);
+    this._resumo.set(null);
+    this.carregando.set(true);
+    this.carregandoResumo.set(true);
+    this.requisicaoCatalogo = this.api.getEstoqueVeiculosOpcoes(empresas).pipe(
+      catchError(erro => erro.status === 404 ? of(null) : throwError(() => erro)),
+      switchMap(catalogo => Array.isArray(catalogo?.marca_modelos)
+        ? of({ catalogo, linhas: null })
+        : this.listarTodas(empresas).pipe(map(linhas => ({ catalogo: catalogoLegado(linhas), linhas })))),
+    ).subscribe({
+      next: ({ catalogo, linhas }) => {
+        this.catalogo.set(catalogo);
+        this.estoqueLegado = linhas;
+        this.carregar();
+      },
+      error: () => {
+        this.erroCatalogo.set(true);
+        this.carregar();
+      },
     });
   }
 
@@ -145,6 +169,11 @@ export class EstoqueVeiculosService {
     return Number.isNaN(data.getTime()) ? '—' : (temFuso ? formatoDataHora : formatoDataLocal).format(data);
   }
 
+  formatarProximaAtualizacao(resumo: EstoqueVeiculosResumo | null): string {
+    const atualizacoes = resumo?.atualizacoes;
+    return this.formatarDataHora(atualizacoes?.data_compra ? atualizacoes.proxima : null);
+  }
+
   private filtros(): EstoqueVeiculoFiltros {
     const ano = this.ano();
     const reservado = this.reservado();
@@ -164,7 +193,7 @@ export class EstoqueVeiculosService {
   }
 
   private carregar(): void {
-    const filtros = { ...this.aplicados, pagina: this.pagina(), limite: this.limite };
+    const filtros = { ...this.aplicados, pagina: this.pagina(), limite: this.limite() };
     this.requisicao?.unsubscribe();
     this._dados.set([]);
     this._total.set(0);
@@ -173,6 +202,11 @@ export class EstoqueVeiculosService {
     this.carregandoResumo.set(true);
     this.erro.set(null);
     this.erroResumo.set(null);
+
+    if (this.estoqueLegado !== null) {
+      this.carregarLegado(this.estoqueLegado);
+      return;
+    }
 
     const requisicaoPagina = this.api.getEstoqueVeiculos(filtros).subscribe({
       next: pagina => {
@@ -187,7 +221,11 @@ export class EstoqueVeiculosService {
       },
     });
 
-    const requisicaoResumo = this.api.getEstoqueVeiculosResumo(filtros).subscribe({
+    const requisicaoResumo = this.api.getEstoqueVeiculosResumo(filtros).pipe(
+      switchMap(resumo => Array.isArray(resumo.por_marca_modelo) ? of(resumo) : this.listarTodas(filtros).pipe(
+        map(linhas => ({ ...resumo, por_marca_modelo: resumirVeiculosLegado(linhas).por_marca_modelo })),
+      )),
+    ).subscribe({
       next: resumo => {
         this._resumo.set(resumo);
         this.carregandoResumo.set(false);
@@ -204,38 +242,94 @@ export class EstoqueVeiculosService {
     this.requisicao.add(requisicaoResumo);
   }
 
+  private listarTodas(filtros: EstoqueVeiculoFiltros) {
+    const pagina = (numero: number) => this.api.getEstoqueVeiculos({ ...filtros, limite: 200, pagina: numero });
+    return pagina(1).pipe(
+      expand(resposta => resposta.pagina < resposta.paginas ? pagina(resposta.pagina + 1) : EMPTY, 1),
+      reduce((linhas, resposta) => {
+        linhas.push(...resposta.data);
+        return linhas;
+      }, [] as EstoqueVeiculoApiItem[]),
+    );
+  }
+
+  private carregarLegado(catalogo: EstoqueVeiculoApiItem[]): void {
+    const { marca_modelos, ...filtros } = this.aplicados;
+    const temFiltroServidor = Object.entries(filtros).some(([campo, valor]) =>
+      campo !== 'id_empresa' && campo !== 'sem_empresas' && valor != null);
+    const registros = temFiltroServidor ? this.listarTodas(filtros) : of(catalogo);
+    const selecionados = new Set(marca_modelos);
+    this.requisicao = registros.subscribe({
+      next: linhas => {
+        this.legadoFiltrado = selecionados.size ? linhas.filter(v => {
+          const { marca, modelo } = parMarcaModelo(v);
+          return selecionados.has(chaveMarcaModelo(marca, modelo));
+        }) : linhas;
+        this._total.set(this.legadoFiltrado.length);
+        this._resumo.set(resumirVeiculosLegado(this.legadoFiltrado));
+        this.mostrarPaginaLegado();
+        this.carregando.set(false);
+        this.carregandoResumo.set(false);
+      },
+      error: () => {
+        this.legadoFiltrado = [];
+        this.erro.set('Não foi possível carregar o estoque de veículos. Tente novamente.');
+        this.carregando.set(false);
+        this.carregandoResumo.set(false);
+      },
+    });
+  }
+
+  private mostrarPaginaLegado(): void {
+    const inicio = (this.pagina() - 1) * this.limite();
+    this._dados.set(this.legadoFiltrado.slice(inicio, inicio + this.limite()));
+  }
+
   aplicarFiltros(): void {
+    if (this.carregando()) return;
     this.aplicados = this.filtros();
     this.pagina.set(1);
     this.carregar();
   }
 
   dadosParaExportar() {
+    if (this.estoqueLegado !== null) return of({ dados: this.legadoFiltrado, resumo: this._resumo() });
     const filtros = this.aplicados;
     const tenantId = this.auth.tenantAtual()?.id;
-    const limite = 200;
-    const pagina = (numero: number) => this.api.getEstoqueVeiculos({ ...filtros, limite, pagina: numero });
     return forkJoin({
-      dados: pagina(1).pipe(
-        expand(resposta => resposta.pagina < resposta.paginas ? pagina(resposta.pagina + 1) : EMPTY, 1),
-        reduce((linhas, resposta) => {
-          linhas.push(...resposta.data);
-          return linhas;
-        }, [] as EstoqueVeiculoApiItem[]),
-      ),
+      dados: this.listarTodas(filtros),
       resumo: this.api.getEstoqueVeiculosResumo(filtros).pipe(catchError(() => of(null))),
-    }).pipe(takeUntil(this.tenantAtual$.pipe(filter(tenant => tenant?.id !== tenantId))));
+    }).pipe(
+      map(({ dados, resumo }) => ({
+        dados,
+        resumo: !resumo ? resumirVeiculosLegado(dados) : {
+          ...resumo,
+          por_marca_modelo: resumo.por_marca_modelo ?? resumirVeiculosLegado(dados).por_marca_modelo,
+        },
+      })),
+      takeUntil(this.tenantAtual$.pipe(filter(tenant => tenant?.id !== tenantId))),
+    );
+  }
+
+  alterarLimite(limite: number): void {
+    if (this.carregando() || ![50, 100, 200].includes(limite)) return;
+    this.limite.set(limite);
+    this.pagina.set(1);
+    if (this.estoqueLegado !== null) this.mostrarPaginaLegado();
+    else this.carregar();
   }
 
   paginaAnterior(): void {
     if (this.pagina() <= 1) return;
     this.pagina.update(valor => valor - 1);
-    this.carregar();
+    if (this.estoqueLegado !== null) this.mostrarPaginaLegado();
+    else this.carregar();
   }
 
   proximaPagina(): void {
     if (this.pagina() >= this.paginas()) return;
     this.pagina.update(valor => valor + 1);
-    this.carregar();
+    if (this.estoqueLegado !== null) this.mostrarPaginaLegado();
+    else this.carregar();
   }
 }

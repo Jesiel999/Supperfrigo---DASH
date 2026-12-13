@@ -35,9 +35,9 @@ export interface TotalConfig<T = any> {
         />
       </div>
 
-      <span class="count">
-        {{ qtdFiltrada() }} de {{ dados().length }} {{ rotulo() }}
-      </span>
+      @if (mostrarContagem()) {
+        <span class="count">{{ qtdFiltrada() }} de {{ dados().length }} {{ rotulo() }}</span>
+      }
     </div>
 
     <ag-grid-angular
@@ -49,7 +49,7 @@ export interface TotalConfig<T = any> {
       [defaultColDef]="defaultCol"
       [quickFilterText]="quickFilter"
       [localeText]="localeText"
-      [pagination]="true"
+      [pagination]="paginacaoInterna()"
       [paginationPageSize]="tamanhoPagina()"
       [animateRows]="true"
       [rowHeight]="44"
@@ -139,6 +139,8 @@ export class DataTableComponent<T = any> {
   readonly rotulo         = input('registros');
   readonly altura         = input(480);
   readonly tamanhoPagina  = input(50);
+  readonly paginacaoInterna = input(true);
+  readonly mostrarContagem = input(true);
   readonly ajustarColunas = input(false);
 
   readonly qtdFiltrada = signal(0);
