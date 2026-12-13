@@ -7,6 +7,11 @@ export interface FiltroOpcao {
   nome: string;
 }
 
+export interface SelecaoEmLote {
+  ids: number[];
+  marcar: boolean;
+}
+
 @Component({
   selector: 'app-multi-select-filter',
   standalone: true,
@@ -27,7 +32,7 @@ export interface FiltroOpcao {
         <div class="dropdown" (click)="$event.stopPropagation()">
           <div class="dd-header">
             <span class="dd-title">{{ label() }}</span>
-            <button type="button" class="btn-text" [disabled]="opcoes().length === 0" (click)="toggleTodas()">
+            <button type="button" class="btn-text" [disabled]="opcoesDaSelecaoEmLote().length === 0" (click)="toggleTodas()">
               {{ todasSelecionadas() ? 'Desmarcar todas' : 'Marcar todas' }}
             </button>
           </div>
@@ -150,26 +155,33 @@ export class MultiSelectFilterComponent {
   readonly mostrarId   = input<boolean>(true);
   /** Texto do rodapé quando nada está selecionado. */
   readonly rotuloVazio = input<string>('Todas visíveis');
+  readonly marcarSomenteResultados = input(false);
 
   readonly toggleId    = output<number>();
   readonly toggleTodasEvt = output<void>();
+  readonly selecaoEmLote = output<SelecaoEmLote>();
 
   readonly aberto = signal(false);
   readonly busca  = signal<string>('');   // 🆕 busca local do dropdown
 
   // 🆕 mesmo padrão do clientesFiltrados: filtra por nome ou id
   readonly opcoesFiltradas = computed((): FiltroOpcao[] => {
-    const termo = this.busca().toLowerCase().trim();
+    const normalizar = (valor: string) => valor.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const termo = normalizar(this.busca().trim());
     if (!termo) return this.opcoes();
 
     return this.opcoes().filter(op =>
-      op.nome.toLowerCase().includes(termo) ||
+      normalizar(op.nome).includes(termo) ||
       (this.mostrarId() && String(op.id).includes(termo))
     );
   });
 
-  readonly todasSelecionadas = () =>
-    this.selecionados().size > 0 && this.selecionados().size === this.opcoes().length;
+  readonly opcoesDaSelecaoEmLote = computed(() => this.marcarSomenteResultados() ? this.opcoesFiltradas() : this.opcoes());
+  readonly todasSelecionadas = computed(() => {
+    const opcoes = this.opcoesDaSelecaoEmLote();
+    const selecionados = this.selecionados();
+    return opcoes.length > 0 && opcoes.every(opcao => selecionados.has(opcao.id));
+  });
 
   toggleDropdown(e: Event): void {
     e.stopPropagation();
@@ -185,6 +197,12 @@ export class MultiSelectFilterComponent {
   }
 
   toggleTodas(): void {
+    const opcoes = this.opcoesDaSelecaoEmLote();
+    if (!opcoes.length) return;
+    if (this.marcarSomenteResultados()) {
+      this.selecaoEmLote.emit({ ids: opcoes.map(opcao => opcao.id), marcar: !this.todasSelecionadas() });
+      return;
+    }
     this.toggleTodasEvt.emit();
   }
 

@@ -27,8 +27,9 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
           <input type="search" placeholder="Código, placa, chassi, marca ou modelo" [value]="svc.busca()"
             (input)="svc.busca.set($any($event.target).value)" (keydown.enter)="svc.aplicarFiltros()" />
           <app-multi-select-filter label="Marca/Modelo" icon="🚗" [mostrarId]="false"
+            [marcarSomenteResultados]="true"
             [opcoes]="svc.opcoesMarcaModelo()" [selecionados]="svc.marcaModelosSelecionados()"
-            (toggleId)="svc.alternarMarcaModelo($event)" (toggleTodasEvt)="svc.alternarTodasMarcasModelos()" />
+            (toggleId)="svc.alternarMarcaModelo($event)" (selecaoEmLote)="svc.selecionarMarcasModelos($event)" />
           <select aria-label="Saldo de estoque" [value]="svc.saldo() ?? ''"
             (change)="svc.saldo.set($any($event.target).value || undefined)">
             <option value="">Saldo de estoque: todos</option>
@@ -126,8 +127,6 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
             [disabled]="!gruposMarcaModelo().length || svc.carregandoResumo()" (click)="exportarMarcaModelo()">📊 Excel</button>
         </div>
         @if (gruposMarcaModelo().length) {
-          <app-top-devedores-bar [data]="porMarcaModelo()" valueFormat="quantity" [showDays]="false"
-            [showPercentage]="false" [barColors]="['#1F8A8C']" />
           <div class="table-wrapper">
             <table class="resumo-marca-modelo" aria-labelledby="estoque-por-marca-modelo">
               <thead><tr><th scope="col">Marca/Modelo</th><th scope="col" class="num">Quantidade</th>

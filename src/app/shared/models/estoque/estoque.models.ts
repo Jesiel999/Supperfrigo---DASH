@@ -22,11 +22,18 @@ export interface EstoqueFiltros {
   busca?: string;
   categoria?: string;
   grupo?: string;
+  categorias?: string[];
+  grupos?: string[];
   status?: 'COM_SALDO' | 'SEM_SALDO' | 'NEGATIVO' | 'INATIVO';
   pagina?: number;
   limite?: number;
   ordenar?: 'codigo_produto' | 'descricao' | 'qtd_estoque' | 'valor_custo' | 'empresa_nome';
   direcao?: 'asc' | 'desc';
+}
+
+export interface EstoqueOpcoes {
+  categorias: string[];
+  grupos: string[];
 }
 
 export interface EstoquePaginaResponse {

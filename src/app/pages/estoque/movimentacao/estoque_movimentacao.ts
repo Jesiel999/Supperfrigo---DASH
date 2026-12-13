@@ -6,6 +6,7 @@ import { DonutChartComponent }        from '../../../shared/components/donut-cha
 import { DonutChartEmpComponent }     from '../../../shared/components/donut-chart-emp/donut-chart';
 import { TopDevedoresBarComponent }   from '../../../shared/components/line-bar/line-bar';
 import { DataTableComponent }         from '../../../shared/components/data-table/data-table';
+import { MultiSelectFilterComponent } from '../../../shared/components/multi-select-filter/pessoa_filter';
 import { ExcelExportService } from '../../../shared/services/excel-export.service';
 import { HelpItem } from '../../../shared/models/config.models';
 import { EstoqueColumnProvider } from '../../../shared/components/tables/sances/estoque/column-providers';
@@ -21,6 +22,7 @@ import { EstoqueColumnProvider } from '../../../shared/components/tables/sances/
     DonutChartEmpComponent,
     TopDevedoresBarComponent,
     DataTableComponent,
+    MultiSelectFilterComponent,
 ],
   template: `
     <div class="page">
@@ -40,9 +42,16 @@ import { EstoqueColumnProvider } from '../../../shared/components/tables/sances/
             <input class="stock-filter" type="search" placeholder="Produto, código ou referência"
               [value]="svc.busca()" (input)="svc.setBusca($any($event.target).value)"
               (keydown.enter)="svc.aplicarFiltros()" />
-            <input class="stock-filter" type="search" placeholder="Categoria"
-              [value]="svc.categoria()" (input)="svc.setCategoria($any($event.target).value)"
-              (keydown.enter)="svc.aplicarFiltros()" />
+            <app-multi-select-filter label="Categoria" icon="🏷️" rotuloVazio="Sem filtro"
+              [mostrarId]="false" [marcarSomenteResultados]="true"
+              [opcoes]="svc.categorias()" [selecionados]="svc.categoriasSelecionadas()"
+              (toggleId)="svc.alternarClassificacao('categorias', $event)"
+              (selecaoEmLote)="svc.selecionarClassificacoes('categorias', $event)" />
+            <app-multi-select-filter label="Grupo" icon="📦" rotuloVazio="Sem filtro"
+              [mostrarId]="false" [marcarSomenteResultados]="true"
+              [opcoes]="svc.grupos()" [selecionados]="svc.gruposSelecionados()"
+              (toggleId)="svc.alternarClassificacao('grupos', $event)"
+              (selecaoEmLote)="svc.selecionarClassificacoes('grupos', $event)" />
             <select class="stock-filter" [value]="svc.status() ?? ''"
               (change)="svc.setStatus($any($event.target).value)">
               <option value="">Todos os status</option>
@@ -245,6 +254,9 @@ import { EstoqueColumnProvider } from '../../../shared/components/tables/sances/
 
         @if (svc.erro()) {
           <p class="stock-error" role="alert">{{ svc.erro() }}</p>
+        }
+        @if (svc.erroCatalogo()) {
+          <p class="stock-error" role="alert">Não foi possível carregar as categorias e os grupos.</p>
         }
         @if (svc.carregando()) {
           <p class="stock-loading" role="status">Atualizando estoque…</p>
@@ -622,7 +634,7 @@ export class EstoqueComponent {
     {
       titulo: 'Filtros',
       descricao:
-        'Empresa, busca, categoria e status são enviados à API. Indicadores, gráficos e tabela usam os mesmos filtros; a busca interna da tabela atua apenas nas linhas carregadas.'
+        'Empresa, busca, categorias, grupos e status filtram os indicadores, os gráficos e a tabela. Em Categoria e Grupo, busque um termo e use Marcar todas para selecionar os resultados da busca.'
     }
   ];
 

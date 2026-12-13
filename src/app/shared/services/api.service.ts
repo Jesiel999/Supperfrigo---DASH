@@ -23,6 +23,7 @@ import {
 import {
   EstoqueApiItem,
   EstoqueFiltros,
+  EstoqueOpcoes,
   EstoquePaginaResponse,
   EstoqueResumoResponse,
   EstoqueVeiculoFiltros,
@@ -256,6 +257,8 @@ export class ApiService {
     if (filtros.busca?.trim()) params = params.set('busca', filtros.busca.trim());
     if (filtros.categoria?.trim()) params = params.set('categoria', filtros.categoria.trim());
     if (filtros.grupo?.trim()) params = params.set('grupo', filtros.grupo.trim());
+    for (const categoria of filtros.categorias ?? []) params = params.append('categorias', categoria);
+    for (const grupo of filtros.grupos ?? []) params = params.append('grupos', grupo);
     if (filtros.status) params = params.set('status', filtros.status);
     if (filtros.pagina != null) params = params.set('pagina', String(filtros.pagina));
     if (filtros.limite != null) params = params.set('limite', String(filtros.limite));
@@ -276,6 +279,10 @@ export class ApiService {
       `${this.base}/estoque/resumo`,
       { params: this.estoqueParams(filtros) }
     );
+  }
+
+  getEstoqueOpcoes(filtros: Pick<EstoqueFiltros, 'id_empresa' | 'sem_empresas'>) {
+    return this.http.get<EstoqueOpcoes>(`${this.base}/estoque/filtros`, { params: this.estoqueParams(filtros) });
   }
 
   private estoqueVeiculosParams(filtros: EstoqueVeiculoFiltros = {}): HttpParams {

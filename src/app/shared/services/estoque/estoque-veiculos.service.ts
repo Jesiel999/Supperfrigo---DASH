@@ -5,6 +5,7 @@ import { EMPTY, Subscription, catchError, expand, filter, forkJoin, map, of, red
 import { EmpresaFilterService } from '../empresa-filter.service';
 import { ApiService } from '../api.service';
 import { AuthService } from '../../../auth/services/auth.service';
+import type { SelecaoEmLote } from '../../components/multi-select-filter/pessoa_filter';
 import { EstoqueVeiculoApiItem, EstoqueVeiculoFiltros, EstoqueVeiculosOpcoes, EstoqueVeiculosResumo } from '../../models/estoque/estoque.models';
 import { catalogoLegado, chaveMarcaModelo, parMarcaModelo, resumirVeiculosLegado } from './resumo-veiculos-legado';
 
@@ -153,10 +154,16 @@ export class EstoqueVeiculosService {
     this.paresSelecionados.set(selecao);
   }
 
-  alternarTodasMarcasModelos(): void {
+  selecionarMarcasModelos({ ids, marcar }: SelecaoEmLote): void {
     const opcoes = this.opcoesMarcaModelo();
-    const todas = opcoes.length === this.paresSelecionados().size;
-    this.paresSelecionados.set(new Map(todas ? [] : opcoes.map(({ chave, nome }) => [chave, nome])));
+    const selecao = new Map(this.paresSelecionados());
+    for (const id of ids) {
+      const opcao = opcoes[id];
+      if (!opcao) continue;
+      if (marcar) selecao.set(opcao.chave, opcao.nome);
+      else selecao.delete(opcao.chave);
+    }
+    this.paresSelecionados.set(selecao);
   }
 
   formatarDataHora(valor: string | null | undefined): string {
