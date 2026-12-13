@@ -152,7 +152,7 @@ export type RecursoSistema =
   | 'aging'                   | 'cobrancas'               |   'receber'         |   'frota'                 |   'cadastroEmpresa'
   | 'pagar'                   | 'fluxo_caixa'             |   'usuarios'        |   'equipamentos'          |   'cadastroSimples'
   | 'permissoes'              | 'relatorios'              |   'aging_report'    |   'chips'                 |   'fcp'
-  | 'credito'                 | 'estoque_movimentacao' | 'estoque_veiculos'    |   'chamados_geral'  |   'cadastroAuxiliares'    |   'cadastroAvisos'    |   'termo' | 'planejamento_anual';
+  | 'credito'                 | 'estoque_movimentacao' | 'estoque_veiculos'    |   'chamados_geral'  |   'cadastroAuxiliares'    |   'cadastroAvisos'    |   'termo' | 'planejamento_anual' | 'planejamento_gerencial';
 
 // ─── Nav
 export interface NavItem    { label: string; icon: string; route: string; badge?: number; permissao?: RecursoSistema; }
@@ -177,6 +177,8 @@ export interface Usuario {
   ativo: boolean;
   telefone?: string;
   permissoes: PermissoesMap;
+  modulos_bi?: string[];
+  empresas_bi?: EmpresaAutorizada[];
   empresas: EmpresaAutorizada[];
   tenants: TenantInfo[];
   ultimo_acesso?: string | null;
@@ -209,6 +211,7 @@ export interface CreateUsuarioRequest {
   nome: string;
   email: string;
   telefone: string;
+  acessos_tenant?: AlteracaoAcessoTenant[];
   password: string;
   perfil_id: number;
   escopos_planejamento?: VinculoPlanejamento[];

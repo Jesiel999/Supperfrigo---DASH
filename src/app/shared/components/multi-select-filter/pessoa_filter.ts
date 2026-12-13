@@ -2,13 +2,13 @@ import {
   Component, input, output, signal, computed, HostListener,
 } from '@angular/core';
 
-export interface FiltroOpcao {
-  id: number;
+export interface FiltroOpcao<Id extends number | string = number> {
+  id: Id;
   nome: string;
 }
 
-export interface SelecaoEmLote {
-  ids: number[];
+export interface SelecaoEmLote<Id extends number | string = number> {
+  ids: Id[];
   marcar: boolean;
 }
 
@@ -144,11 +144,11 @@ export interface SelecaoEmLote {
     .dd-footer { padding: 8px 14px; border-top: 1px solid var(--border); font-size: 11px; color: var(--muted); }
   `],
 })
-export class MultiSelectFilterComponent {
+export class MultiSelectFilterComponent<Id extends number | string = number> {
   readonly label       = input.required<string>();
   readonly icon        = input<string>('🔎');
-  readonly opcoes      = input.required<FiltroOpcao[]>();
-  readonly selecionados = input.required<Set<number>>();
+  readonly opcoes      = input.required<FiltroOpcao<Id>[]>();
+  readonly selecionados = input.required<Set<Id>>();
 
   // ── opcionais (padrões = comportamento atual; o Contas a Receber não muda) ──
   /** false = esconde o "id |" antes do nome (e não busca pelo id). */
@@ -157,15 +157,15 @@ export class MultiSelectFilterComponent {
   readonly rotuloVazio = input<string>('Todas visíveis');
   readonly marcarSomenteResultados = input(false);
 
-  readonly toggleId    = output<number>();
+  readonly toggleId    = output<Id>();
   readonly toggleTodasEvt = output<void>();
-  readonly selecaoEmLote = output<SelecaoEmLote>();
+  readonly selecaoEmLote = output<SelecaoEmLote<Id>>();
 
   readonly aberto = signal(false);
   readonly busca  = signal<string>('');   // 🆕 busca local do dropdown
 
   // 🆕 mesmo padrão do clientesFiltrados: filtra por nome ou id
-  readonly opcoesFiltradas = computed((): FiltroOpcao[] => {
+  readonly opcoesFiltradas = computed((): FiltroOpcao<Id>[] => {
     const normalizar = (valor: string) => valor.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
     const termo = normalizar(this.busca().trim());
     if (!termo) return this.opcoes();
@@ -192,7 +192,7 @@ export class MultiSelectFilterComponent {
     this.busca.set(v);
   }
 
-  onToggle(id: number): void {
+  onToggle(id: Id): void {
     this.toggleId.emit(id);
   }
 

@@ -67,7 +67,7 @@ export class AuthService {
 
   // ── Empresas autorizadas pelo JWT ─────────────────────────────
   readonly empresasAutorizadas = computed(() =>
-    this._usuario()?.empresas ?? []
+    this._usuario()?.empresas_bi ?? this._usuario()?.empresas ?? []
   );
   // ── Tenants acessíveis ────────────────────────────────────────
   readonly tenants = computed(() => this._usuario()?.tenants ?? []);
@@ -204,7 +204,7 @@ export class AuthService {
     if (this.isAdmin()) return true;
 
     const acoes = u.permissoes?.[recurso] ?? [];
-    return acoes.includes(acao);
+    return acoes.includes(acao) || (acao === 'visualizar' && (u.modulos_bi?.includes(recurso) ?? false));
   }
 
   // ── Persiste resposta do backend ──────────────────────────────
@@ -245,6 +245,8 @@ export class AuthService {
       tenants:  Array.isArray(u.tenants) ? u.tenants : [],
 
       permissoes: u.permissoes ?? {},
+      modulos_bi: Array.isArray(u.modulos_bi) ? u.modulos_bi : undefined,
+      empresas_bi: Array.isArray(u.empresas_bi) ? u.empresas_bi : undefined,
     };
   }
 

@@ -42,7 +42,7 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./layout/shell/shell').then(m => m.ShellComponent),
     children: [
-      { path: '', canActivate: [permissaoGuard('planejamento_anual')],
+      { path: '', canActivate: [permissaoGuard('planejamento_gerencial')],
         loadComponent: () => import('./pages/planejamento/gerencial').then(m => m.PlanejamentoGerencialComponent) },
     ],
   },

@@ -29,6 +29,8 @@ const PRIORIDADES = [
 type Prioridade = typeof PRIORIDADES[number]['chave'];
 
 interface Chamado {
+  tenant_id: number;
+  tenant_nome: string;
   codigo: number;
   titulo: string | null;
   situacao: number | null;
@@ -52,7 +54,7 @@ interface Painel {
   total: number;
   total_disponivel: number;
   itens: Chamado[];
-  opcoes: Record<Exclude<Filtro, 'etiqueta1'>, FiltroOpcao[]>;
+  opcoes: Record<Exclude<Filtro, 'etiqueta1'>, FiltroOpcao<string | number>[]>;
   indicadores: {
     media_primeira_resposta_segundos: number | null;
     percentual_dentro_prazo: number | null;
@@ -69,7 +71,7 @@ const SITUACOES: Record<number, string> = {
   5: 'Aguardando solicitante', 6: 'Aguardando responsável',
 };
 
-function filtrosVazios(): Record<Filtro, Set<number>> {
+function filtrosVazios(): Record<Filtro, Set<string | number>> {
   return {
     responsavel: new Set(), empresa_responsavel: new Set(), departamento: new Set(),
     solicitante: new Set(), empresa_solicitante: new Set(), etiqueta1: new Set(),
@@ -115,6 +117,7 @@ export class ChamadosGeralComponent implements OnInit {
 
   readonly colunas: ColDef<Chamado>[] = [
     colTexto<Chamado>('codigo', 'Código', { width: 126 }),
+    colTexto<Chamado>('tenant_nome', 'Tenant', { minWidth: 145 }),
     colTexto<Chamado>('titulo', 'Chamado', { minWidth: 250, flex: 1, tooltipField: 'titulo' }),
     this.colunaFormatada('aberto', 'Aberto em', 146, valor => this.data(valor)),
     colTexto<Chamado>('departamento', 'Departamento', { minWidth: 145 }),
@@ -161,11 +164,11 @@ export class ChamadosGeralComponent implements OnInit {
     this.carregar(1);
   }
 
-  opcoes(campo: Filtro): FiltroOpcao[] {
+  opcoes(campo: Filtro): FiltroOpcao<string | number>[] {
     return campo === 'etiqueta1' ? opcoesPrioridade : this.painel()?.opcoes[campo] ?? [];
   }
 
-  alternar(campo: Filtro, id: number) {
+  alternar(campo: Filtro, id: string | number) {
     const ids = new Set(this.selecionados()[campo]);
     if (ids.has(id)) ids.delete(id);
     else ids.add(id);
@@ -179,7 +182,7 @@ export class ChamadosGeralComponent implements OnInit {
     this.definirSelecao(campo, new Set(todas ? [] : opcoes.map(opcao => opcao.id)));
   }
 
-  private definirSelecao(campo: Filtro, ids: Set<number>) {
+  private definirSelecao(campo: Filtro, ids: Set<string | number>) {
     this.selecionados.update(filtros => ({ ...filtros, [campo]: ids }));
     this.carregar(1);
   }

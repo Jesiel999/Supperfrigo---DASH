@@ -18,7 +18,7 @@ import { MenuStateService } from '../../shared/services/menu-state.service';
 
       @if (auth.isMultiTenant()) {
         <div class="tenant-switch">
-          <label for="tenant-sidebar">Tenant ativo</label>
+          <label for="tenant-sidebar">Tenant para cadastros</label>
           <select id="tenant-sidebar" [disabled]="trocandoTenant()" (change)="trocarTenant($event)">
             @for (tenant of auth.tenants(); track tenant.id) {
               <option [value]="tenant.id" [selected]="tenant.id === auth.tenantAtual()?.id">{{ tenant.nome }}</option>

@@ -131,6 +131,53 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
     </div>
 
     <!-- ───── MODAL ───── -->
+    <ng-template #selecaoTenants let-novo="novo">
+    @if (carregandoTenants()) {
+      <p class="muted" role="status">Carregando tenants…</p>
+    } @else if (!acessosTenant().length && !erroTenants()) {
+      <p class="muted">Nenhum tenant disponível para administração.</p>
+    } @else if (novo && !tenantsEditaveis().length && !erroTenants()) {
+      <p class="muted">Nenhum tenant adicional disponível para administração.</p>
+    } @else if (!editandoPropriosAcessos() && tenantsComPerfis().length) {
+      <button class="btn-cancel tenant-selecionar" type="button" (click)="selecionarTodosTenants()"
+              [disabled]="salvandoTenants() || salvando()">Selecionar todos os disponíveis</button>
+    }
+    @for (acesso of acessosTenant(); track acesso.id) {
+      <div class="tenant-row">
+        @if (acesso.principal) {
+          <span>{{ acesso.nome }} <small class="muted">(tenant principal)</small></span>
+          <span>{{ novo ? 'Perfil selecionado acima' : nomePerfilTenant(acesso) }}</span>
+        } @else {
+          <label class="tenant-check">
+            <input type="checkbox" [checked]="tenantsSelecionados().has(acesso.id)"
+                   [disabled]="editandoPropriosAcessos() || salvandoTenants() || salvando() || !acesso.perfis.length"
+                   (change)="selecionarTenant(acesso.id, $any($event.target).checked)"/>
+            {{ acesso.nome }}
+          </label>
+          @if (tenantsSelecionados().has(acesso.id)) {
+            <select class="inp" [attr.aria-label]="'Perfil em ' + acesso.nome"
+                    [ngModel]="perfisTenant()[acesso.id] ?? null"
+                    (ngModelChange)="selecionarPerfilTenant(acesso.id, $event)"
+                    [disabled]="editandoPropriosAcessos() || salvandoTenants() || salvando()">
+              <option [ngValue]="null">Selecione um perfil</option>
+              @for (perfil of acesso.perfis; track perfil.id) {
+                <option [ngValue]="perfil.id">{{ perfil.nome }}</option>
+              }
+            </select>
+          }
+        }
+      </div>
+    }
+    @if (erroTenants()) {
+      <p role="alert" class="tenant-erro">{{ erroTenants() }}</p>
+      @if (!acessosTenant().length) {
+        <button class="btn-cancel tenant-selecionar" type="button" (click)="carregarAcessosTenant(usuarioDosTenants()?.id)">
+          Tentar novamente
+        </button>
+      }
+    }
+    </ng-template>
+
     @if (usuarioDosTenants(); as usuario) {
       <div class="modal-overlay" (click)="fecharAcessosTenant()">
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-acessos-tenants"
@@ -144,41 +191,7 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
             @if (editandoPropriosAcessos()) {
               <p class="muted">Outro administrador pode alterar os acessos desta conta.</p>
             }
-            @if (carregandoTenants()) {
-              <p class="muted" role="status">Carregando tenants…</p>
-            } @else if (!acessosTenant().length && !erroTenants()) {
-              <p class="muted">Nenhum tenant disponível para administração.</p>
-            } @else if (!editandoPropriosAcessos() && tenantsEditaveis().length) {
-              <button class="btn-cancel tenant-selecionar" type="button" (click)="selecionarTodosTenants()"
-                      [disabled]="salvandoTenants()">Selecionar todos os disponíveis</button>
-            }
-            @for (acesso of acessosTenant(); track acesso.id) {
-              <div class="tenant-row">
-                @if (acesso.principal) {
-                  <span>{{ acesso.nome }} <small class="muted">(tenant principal)</small></span>
-                  <span>{{ nomePerfilTenant(acesso) }}</span>
-                } @else {
-                  <label class="tenant-check">
-                    <input type="checkbox" [checked]="tenantsSelecionados().has(acesso.id)"
-                           [disabled]="editandoPropriosAcessos() || salvandoTenants() || !acesso.perfis.length"
-                           (change)="selecionarTenant(acesso.id, $any($event.target).checked)"/>
-                    {{ acesso.nome }}
-                  </label>
-                  @if (tenantsSelecionados().has(acesso.id)) {
-                    <select class="inp" [attr.aria-label]="'Perfil em ' + acesso.nome"
-                            [ngModel]="perfisTenant()[acesso.id] ?? null"
-                            (ngModelChange)="selecionarPerfilTenant(acesso.id, $event)"
-                            [disabled]="editandoPropriosAcessos() || salvandoTenants()">
-                      <option [ngValue]="null">Selecione um perfil</option>
-                      @for (perfil of acesso.perfis; track perfil.id) {
-                        <option [ngValue]="perfil.id">{{ perfil.nome }}</option>
-                      }
-                    </select>
-                  }
-                }
-              </div>
-            }
-            @if (erroTenants()) { <p role="alert" class="tenant-erro">{{ erroTenants() }}</p> }
+            <ng-container *ngTemplateOutlet="selecaoTenants; context: { novo: false }"></ng-container>
           </div>
           <div class="modal-footer">
             <button class="btn-cancel" type="button" (click)="fecharAcessosTenant()">Fechar</button>
@@ -242,6 +255,15 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
                   }
                 </div>
               </div>
+
+              @if (!editando()) {
+                <fieldset class="field full tenant-fieldset">
+                  <legend class="lbl">Acesso a tenants</legend>
+                  <div class="tenant-body">
+                    <ng-container *ngTemplateOutlet="selecaoTenants; context: { novo: true }"></ng-container>
+                  </div>
+                </fieldset>
+              }
 
               <!-- Empresas com acesso — CAMPO IRMÃO, não mais aninhado -->
               <div class="field full">
@@ -421,7 +443,8 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
     .modal-title{font-family:'Syne',sans-serif;font-size:17px;font-weight:700}
     .modal-close{background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:0}
     .modal-body{padding:20px 24px;display:flex;flex-direction:column;gap:0}
-    .tenant-body{gap:12px}
+    .tenant-body{display:flex;flex-direction:column;gap:12px}
+    .tenant-fieldset{min-width:0;margin:0;padding:10px 12px;border:1px solid var(--border);border-radius:8px}
     .tenant-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--border)}
     .tenant-check{display:flex;gap:8px;align-items:center}
     .tenant-selecionar{align-self:flex-start}
@@ -500,7 +523,11 @@ export class AdminUsuariosComponent implements OnInit {
   readonly usuarioDosTenants = signal<UsuarioAdmin | null>(null);
   readonly acessosTenant = signal<AcessoTenantUsuario[]>([]);
   readonly tenantsEditaveis = computed(() => this.acessosTenant().filter(acesso => !acesso.principal));
-  readonly editandoPropriosAcessos = computed(() => this.usuarioDosTenants()?.id === this.auth.usuario()?.id);
+  readonly tenantsComPerfis = computed(() => this.tenantsEditaveis().filter(acesso => acesso.perfis.length));
+  readonly editandoPropriosAcessos = computed(() => {
+    const usuario = this.usuarioDosTenants();
+    return usuario !== null && usuario.id === this.auth.usuario()?.id;
+  });
   readonly tenantsSelecionados = signal(new Set<number>());
   readonly perfisTenant = signal<Record<number, number | null>>({});
   readonly carregandoTenants = signal(false);
@@ -593,6 +620,7 @@ export class AdminUsuariosComponent implements OnInit {
     this.empresasSelecionadas.set(new Set());
     this.modalAberto.set(true);
     this.carregarEscopos();
+    this.carregarAcessosTenant();
   }
 
   editarUsuario(u: UsuarioAdmin) {
@@ -625,14 +653,21 @@ export class AdminUsuariosComponent implements OnInit {
   }
 
   abrirAcessosTenant(usuario: UsuarioAdmin) {
-    const pedido = ++this.pedidoTenants;
     this.usuarioDosTenants.set(usuario);
+    this.carregarAcessosTenant(usuario.id);
+  }
+
+  carregarAcessosTenant(usuarioId?: number) {
+    const pedido = ++this.pedidoTenants;
     this.acessosTenant.set([]);
     this.tenantsSelecionados.set(new Set());
     this.perfisTenant.set({});
     this.erroTenants.set('');
     this.carregandoTenants.set(true);
-    this.usuariosService.listarAcessosTenant(usuario.id).subscribe({
+    const consulta = usuarioId
+      ? this.usuariosService.listarAcessosTenant(usuarioId)
+      : this.usuariosService.listarTenantsParaCadastro();
+    consulta.subscribe({
       next: acessos => {
         if (pedido !== this.pedidoTenants) return;
         this.acessosTenant.set(acessos);
@@ -657,7 +692,7 @@ export class AdminUsuariosComponent implements OnInit {
   selecionarTodosTenants() {
     this.tenantsSelecionados.update(atuais => new Set([
       ...atuais,
-      ...this.tenantsEditaveis().filter(acesso => acesso.perfis.length).map(acesso => acesso.id),
+      ...this.tenantsComPerfis().map(acesso => acesso.id),
     ]));
   }
 
@@ -676,22 +711,30 @@ export class AdminUsuariosComponent implements OnInit {
     return acesso.perfis.find(perfil => perfil.id === acesso.perfil_id)?.nome ?? 'Sem perfil ativo';
   }
 
-  salvarAcessosTenant() {
-    const usuario = this.usuarioDosTenants();
-    if (!usuario || this.salvandoTenants() || this.editandoPropriosAcessos()) return;
-
+  private montarAlteracoesTenant(): AlteracaoAcessoTenant[] | string {
     const selecionados = this.tenantsSelecionados();
     const perfis = this.perfisTenant();
     const alteracoes: AlteracaoAcessoTenant[] = [];
     for (const acesso of this.tenantsEditaveis()) {
       const perfilId = selecionados.has(acesso.id) ? perfis[acesso.id] : null;
       if (selecionados.has(acesso.id) && !perfilId) {
-        this.erroTenants.set(`Selecione um perfil para ${acesso.nome}.`);
-        return;
+        return `Selecione um perfil para ${acesso.nome}.`;
       }
       if (perfilId !== acesso.perfil_id) {
         alteracoes.push({ tenant_id: acesso.id, perfil_id: perfilId });
       }
+    }
+    return alteracoes;
+  }
+
+  salvarAcessosTenant() {
+    const usuario = this.usuarioDosTenants();
+    if (!usuario || this.salvandoTenants() || this.editandoPropriosAcessos()) return;
+
+    const alteracoes = this.montarAlteracoesTenant();
+    if (typeof alteracoes === 'string') {
+      this.erroTenants.set(alteracoes);
+      return;
     }
     if (!alteracoes.length) {
       this.fecharAcessosTenant();
@@ -766,7 +809,11 @@ export class AdminUsuariosComponent implements OnInit {
     this.vinculosAlterados = true;
   }
 
-  fecharModal() { this.modalAberto.set(false); }
+  fecharModal() {
+    if (this.salvando()) return;
+    if (!this.editando()) this.pedidoTenants++;
+    this.modalAberto.set(false);
+  }
 
   salvar() {
     if (!this.form.nome || !this.form.username || !this.form.email) {
@@ -783,6 +830,12 @@ export class AdminUsuariosComponent implements OnInit {
     }
     if (!this.todasEmpresas() && this.empresasSelecionadas().size === 0) {
       this.erroForm.set('Selecione ao menos uma empresa, ou marque "Todas as empresas".');
+      return;
+    }
+
+    const acessosTenant = this.editando() ? undefined : this.montarAlteracoesTenant();
+    if (typeof acessosTenant === 'string') {
+      this.erroForm.set(acessosTenant);
       return;
     }
 
@@ -822,6 +875,7 @@ export class AdminUsuariosComponent implements OnInit {
         nome: this.form.nome,
         email: this.form.email,
         telefone: this.form.telefone,
+        acessos_tenant: acessosTenant,
         password: this.form.password,
         perfil_id: this.form.perfil_id,
         escopos_planejamento: escopos

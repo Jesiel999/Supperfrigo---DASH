@@ -33,6 +33,10 @@ export class UsuariosService {
     return this.http.get<UsuariosResponseAdmin>(this.base, { params });
   }
 
+  listarTenantsParaCadastro() {
+    return this.http.get<AcessoTenantUsuario[]>(`${this.base}/tenants`);
+  }
+
   listarAcessosTenant(usuarioId: number) {
     return this.http.get<AcessoTenantUsuario[]>(`${this.base}/${usuarioId}/tenants`);
   }

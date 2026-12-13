@@ -140,7 +140,7 @@ export class PlanejamentoGerencialComponent implements OnInit {
   readonly temAvanco = (ponto: Ponto) => ponto.progresso_pct !== null;
 
   ngOnInit(): void {
-    this.http.get<Escopo[]>(`${this.base}/scopes`).subscribe({
+    this.http.get<Escopo[]>(`${this.base}/scopes?consolidado=true`).subscribe({
       next: escopos => this.escopos.set(escopos),
       error: () => this.erro.set('Não foi possível carregar os filtros de escopo.'),
     });
