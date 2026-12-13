@@ -108,8 +108,12 @@ export class AuthService {
       .post<AuthResponse>(`${environment.apiUrl}/auth/trocar-tenant`, { tenant_id: tenantId })
       .pipe(
         switchMap(res => this.confirmarSessao(res)),
-        tap(res => this._persistir(res)),
-        catchError(err => throwError(() => new Error(err.error?.detail ?? 'Erro ao trocar tenant')))
+        tap(res => {
+          localStorage.removeItem(EMPRESA);
+          localStorage.removeItem(EMPRESA_GLOBAL);
+          this._persistir(res);
+        }),
+        catchError(err => throwError(() => new Error(err.error?.detail ?? err.message ?? 'Erro ao trocar tenant')))
       );
   }
 

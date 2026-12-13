@@ -16,6 +16,17 @@ import { MenuStateService } from '../../shared/services/menu-state.service';
         </a>
       </div>
 
+      @if (auth.isMultiTenant()) {
+        <div class="tenant-switch">
+          <label for="tenant-sidebar">Tenant ativo</label>
+          <select id="tenant-sidebar" [disabled]="trocandoTenant()" (change)="trocarTenant($event)">
+            @for (tenant of auth.tenants(); track tenant.id) {
+              <option [value]="tenant.id" [selected]="tenant.id === auth.tenantAtual()?.id">{{ tenant.nome }}</option>
+            }
+          </select>
+          @if (erroTenant()) { <p role="alert">{{ erroTenant() }}</p> }
+        </div>
+      }
       <nav class="nav-scroll">
         @for (sis of sistemasOrdenados(); track sis.slug) {
           <div class="sistema-block">
@@ -86,6 +97,10 @@ import { MenuStateService } from '../../shared/services/menu-state.service';
     .logo-text  { font-family:'Syne',sans-serif;font-weight:800;font-size:16px;letter-spacing:-.5px;flex:1; }
     .logo-text em { color:var(--accent);font-style:normal; }
 
+    .tenant-switch { display:grid;gap:5px;padding:12px 16px;font-size:12px;color:var(--muted); }
+    .tenant-switch select { width:100%;border:1px solid var(--border);border-radius:8px;padding:6px;background:var(--surface);color:var(--text); }
+    .tenant-switch p { color:#f87171; }
+
     .nav-scroll { flex: 1; overflow-y: auto; }
 
     /* ── Nível 1: Sistema ─────────────────────────────────────── */
@@ -146,6 +161,27 @@ export class SidebarComponent {
 
   // ── Controla qual aplicação está expandida — só uma por vez ────
   readonly aplicacaoAberta = signal<string | null>(null);
+
+  readonly trocandoTenant = signal(false);
+  readonly erroTenant = signal('');
+
+  trocarTenant(evento: Event) {
+    const select = evento.target as HTMLSelectElement;
+    const tenantId = Number(select.value);
+    const atual = this.auth.tenantAtual()?.id;
+    if (tenantId === atual || this.trocandoTenant()) return;
+
+    this.erroTenant.set('');
+    this.trocandoTenant.set(true);
+    this.auth.trocarTenant(tenantId).subscribe({
+      next: () => window.location.reload(),
+      error: erro => {
+        select.value = String(atual);
+        this.erroTenant.set(erro.message);
+        this.trocandoTenant.set(false);
+      },
+    });
+  }
 
   toggleAplicacao(slug: string) {
     this.aplicacaoAberta.update(atual => (atual === slug ? null : slug));

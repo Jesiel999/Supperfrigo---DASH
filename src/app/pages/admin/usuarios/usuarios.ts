@@ -1,8 +1,10 @@
+import { AuthService } from '../../../auth/services/auth.service';
 import { Component, signal, computed, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import {
-  UsuarioAdmin, CreateUsuarioRequest, UpdateUsuarioRequest, Empresas, VinculoPlanejamento
+  UsuarioAdmin, CreateUsuarioRequest, UpdateUsuarioRequest, Empresas, VinculoPlanejamento,
+  AcessoTenantUsuario, AlteracaoAcessoTenant
 } from '../../../shared/models/admin/usuario.models';
 import { UsuariosService } from '../../../shared/services/usuarios.service';
 import { PermissoesService } from '../../../shared/services/permissoes.service';
@@ -116,6 +118,7 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
                   <td>
                     <div class="act-row">
                       <button class="btn-icon" title="Editar" (click)="editarUsuario(u)">✏️</button>
+                      <button class="btn-icon" (click)="abrirAcessosTenant(u)">Acesso a tenants</button>
                       <button class="btn-icon" title="Resetar senha" (click)="resetSenha(u)">🔑</button>
                     </div>
                   </td>
@@ -128,6 +131,67 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
     </div>
 
     <!-- ───── MODAL ───── -->
+    @if (usuarioDosTenants(); as usuario) {
+      <div class="modal-overlay" (click)="fecharAcessosTenant()">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-acessos-tenants"
+             (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h2 class="modal-title" id="titulo-acessos-tenants">Acesso a tenants</h2>
+            <button class="modal-close" type="button" aria-label="Fechar" (click)="fecharAcessosTenant()">✕</button>
+          </div>
+          <div class="modal-body tenant-body">
+            <strong>{{ usuario.nome }}</strong>
+            @if (editandoPropriosAcessos()) {
+              <p class="muted">Outro administrador pode alterar os acessos desta conta.</p>
+            }
+            @if (carregandoTenants()) {
+              <p class="muted" role="status">Carregando tenants…</p>
+            } @else if (!acessosTenant().length && !erroTenants()) {
+              <p class="muted">Nenhum tenant disponível para administração.</p>
+            } @else if (!editandoPropriosAcessos() && tenantsEditaveis().length) {
+              <button class="btn-cancel tenant-selecionar" type="button" (click)="selecionarTodosTenants()"
+                      [disabled]="salvandoTenants()">Selecionar todos os disponíveis</button>
+            }
+            @for (acesso of acessosTenant(); track acesso.id) {
+              <div class="tenant-row">
+                @if (acesso.principal) {
+                  <span>{{ acesso.nome }} <small class="muted">(tenant principal)</small></span>
+                  <span>{{ nomePerfilTenant(acesso) }}</span>
+                } @else {
+                  <label class="tenant-check">
+                    <input type="checkbox" [checked]="tenantsSelecionados().has(acesso.id)"
+                           [disabled]="editandoPropriosAcessos() || salvandoTenants() || !acesso.perfis.length"
+                           (change)="selecionarTenant(acesso.id, $any($event.target).checked)"/>
+                    {{ acesso.nome }}
+                  </label>
+                  @if (tenantsSelecionados().has(acesso.id)) {
+                    <select class="inp" [attr.aria-label]="'Perfil em ' + acesso.nome"
+                            [ngModel]="perfisTenant()[acesso.id] ?? null"
+                            (ngModelChange)="selecionarPerfilTenant(acesso.id, $event)"
+                            [disabled]="editandoPropriosAcessos() || salvandoTenants()">
+                      <option [ngValue]="null">Selecione um perfil</option>
+                      @for (perfil of acesso.perfis; track perfil.id) {
+                        <option [ngValue]="perfil.id">{{ perfil.nome }}</option>
+                      }
+                    </select>
+                  }
+                }
+              </div>
+            }
+            @if (erroTenants()) { <p role="alert" class="tenant-erro">{{ erroTenants() }}</p> }
+          </div>
+          <div class="modal-footer">
+            <button class="btn-cancel" type="button" (click)="fecharAcessosTenant()">Fechar</button>
+            @if (!editandoPropriosAcessos() && tenantsEditaveis().length) {
+              <button class="btn-save" type="button" (click)="salvarAcessosTenant()" [disabled]="salvandoTenants()">
+                {{ salvandoTenants() ? 'Salvando…' : 'Salvar acessos' }}
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
     @if (modalAberto()) {
       <div class="modal-overlay" (click)="fecharModal()">
         <div class="modal" (click)="$event.stopPropagation()">
@@ -357,6 +421,11 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
     .modal-title{font-family:'Syne',sans-serif;font-size:17px;font-weight:700}
     .modal-close{background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:0}
     .modal-body{padding:20px 24px;display:flex;flex-direction:column;gap:0}
+    .tenant-body{gap:12px}
+    .tenant-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--border)}
+    .tenant-check{display:flex;gap:8px;align-items:center}
+    .tenant-selecionar{align-self:flex-start}
+    .tenant-erro{color:#f87171}
     .modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px}
     .planejamento-acesso{border:1px solid var(--border);border-radius:10px;padding:12px;min-width:0}
     .planejamento-acesso p{font-size:12.5px;line-height:1.45;margin-bottom:6px}
@@ -427,6 +496,18 @@ export class AdminUsuariosComponent implements OnInit {
 
   readonly carregando = signal(false);
   readonly erroGeral = signal('');
+  private readonly auth = inject(AuthService);
+  readonly usuarioDosTenants = signal<UsuarioAdmin | null>(null);
+  readonly acessosTenant = signal<AcessoTenantUsuario[]>([]);
+  readonly tenantsEditaveis = computed(() => this.acessosTenant().filter(acesso => !acesso.principal));
+  readonly editandoPropriosAcessos = computed(() => this.usuarioDosTenants()?.id === this.auth.usuario()?.id);
+  readonly tenantsSelecionados = signal(new Set<number>());
+  readonly perfisTenant = signal<Record<number, number | null>>({});
+  readonly carregandoTenants = signal(false);
+  readonly salvandoTenants = signal(false);
+  readonly erroTenants = signal('');
+  private pedidoTenants = 0;
+
   readonly modalAberto      = signal(false);
   readonly modalSenhaAberto = signal(false);
   readonly editando         = signal(false);
@@ -540,6 +621,95 @@ export class AdminUsuariosComponent implements OnInit {
         this.empresasSelecionadas.set(new Set(r.codigos));
       },
       error: (e) => console.error('Erro ao carregar empresas do usuário:', e),
+    });
+  }
+
+  abrirAcessosTenant(usuario: UsuarioAdmin) {
+    const pedido = ++this.pedidoTenants;
+    this.usuarioDosTenants.set(usuario);
+    this.acessosTenant.set([]);
+    this.tenantsSelecionados.set(new Set());
+    this.perfisTenant.set({});
+    this.erroTenants.set('');
+    this.carregandoTenants.set(true);
+    this.usuariosService.listarAcessosTenant(usuario.id).subscribe({
+      next: acessos => {
+        if (pedido !== this.pedidoTenants) return;
+        this.acessosTenant.set(acessos);
+        this.tenantsSelecionados.set(new Set(acessos.filter(acesso => acesso.perfil_id !== null).map(acesso => acesso.id)));
+        this.perfisTenant.set(Object.fromEntries(acessos.map(acesso => [acesso.id, acesso.perfil_id])));
+        this.carregandoTenants.set(false);
+      },
+      error: erro => {
+        if (pedido !== this.pedidoTenants) return;
+        this.erroTenants.set(erro.error?.detail || 'Não foi possível carregar os tenants.');
+        this.carregandoTenants.set(false);
+      },
+    });
+  }
+
+  fecharAcessosTenant() {
+    if (this.salvandoTenants()) return;
+    this.pedidoTenants++;
+    this.usuarioDosTenants.set(null);
+  }
+
+  selecionarTodosTenants() {
+    this.tenantsSelecionados.update(atuais => new Set([
+      ...atuais,
+      ...this.tenantsEditaveis().filter(acesso => acesso.perfis.length).map(acesso => acesso.id),
+    ]));
+  }
+
+  selecionarTenant(tenantId: number, selecionado: boolean) {
+    const tenants = new Set(this.tenantsSelecionados());
+    if (selecionado) tenants.add(tenantId);
+    else tenants.delete(tenantId);
+    this.tenantsSelecionados.set(tenants);
+  }
+
+  selecionarPerfilTenant(tenantId: number, perfilId: number | null) {
+    this.perfisTenant.update(perfis => ({ ...perfis, [tenantId]: perfilId }));
+  }
+
+  nomePerfilTenant(acesso: AcessoTenantUsuario) {
+    return acesso.perfis.find(perfil => perfil.id === acesso.perfil_id)?.nome ?? 'Sem perfil ativo';
+  }
+
+  salvarAcessosTenant() {
+    const usuario = this.usuarioDosTenants();
+    if (!usuario || this.salvandoTenants() || this.editandoPropriosAcessos()) return;
+
+    const selecionados = this.tenantsSelecionados();
+    const perfis = this.perfisTenant();
+    const alteracoes: AlteracaoAcessoTenant[] = [];
+    for (const acesso of this.tenantsEditaveis()) {
+      const perfilId = selecionados.has(acesso.id) ? perfis[acesso.id] : null;
+      if (selecionados.has(acesso.id) && !perfilId) {
+        this.erroTenants.set(`Selecione um perfil para ${acesso.nome}.`);
+        return;
+      }
+      if (perfilId !== acesso.perfil_id) {
+        alteracoes.push({ tenant_id: acesso.id, perfil_id: perfilId });
+      }
+    }
+    if (!alteracoes.length) {
+      this.fecharAcessosTenant();
+      return;
+    }
+
+    this.erroTenants.set('');
+    this.salvandoTenants.set(true);
+    this.usuariosService.salvarAcessosTenant(usuario.id, alteracoes).subscribe({
+      next: () => {
+        this.salvandoTenants.set(false);
+        this.fecharAcessosTenant();
+        this.showToast('Acessos aos tenants atualizados.', 'success');
+      },
+      error: erro => {
+        this.salvandoTenants.set(false);
+        this.erroTenants.set(erro.error?.detail || 'Não foi possível salvar os acessos.');
+      },
     });
   }
 

@@ -48,6 +48,19 @@ export interface EmpresaAutorizada {
   codigo: number;
   nome:   string;
 }
+export interface AcessoTenantUsuario {
+  id: number;
+  nome: string;
+  principal: boolean;
+  perfil_id: number | null;
+  perfis: { id: number; nome: string }[];
+}
+
+export interface AlteracaoAcessoTenant {
+  tenant_id: number;
+  perfil_id: number | null;
+}
+
 export interface TenantInfo {
   id:   number;
   nome: string;

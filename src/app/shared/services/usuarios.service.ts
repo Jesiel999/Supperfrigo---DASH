@@ -7,7 +7,9 @@ import {
   CreateUsuarioRequest,
   UpdateUsuarioRequest,
   UsuarioEmpresasResponse,
-  EscopoPlanejamentoUsuario
+  EscopoPlanejamentoUsuario,
+  AcessoTenantUsuario,
+  AlteracaoAcessoTenant
 } from '../models/admin/usuario.models';
 
 @Injectable({ providedIn: 'root' })
@@ -29,6 +31,14 @@ export class UsuariosService {
     }
 
     return this.http.get<UsuariosResponseAdmin>(this.base, { params });
+  }
+
+  listarAcessosTenant(usuarioId: number) {
+    return this.http.get<AcessoTenantUsuario[]>(`${this.base}/${usuarioId}/tenants`);
+  }
+
+  salvarAcessosTenant(usuarioId: number, acessos: AlteracaoAcessoTenant[]) {
+    return this.http.put<{ message: string }>(`${this.base}/${usuarioId}/tenants`, { acessos });
   }
 
   getEmpresasUsuario(usuarioId: number) {
