@@ -206,6 +206,8 @@ export interface UsuarioAdmin {
   ativo: boolean;
   criado_em?: string | null;
   ultimo_acesso?: string | null;
+  email_acesso_enviado?: boolean | null;
+  email_acesso_local?: boolean;
 }
  
 // UsuariosService / UsuariosResponse devem usar UsuarioAdmin[] em vez de Usuario[]:
@@ -221,7 +223,8 @@ export interface CreateUsuarioRequest {
   email: string;
   telefone: string;
   acessos_tenant?: AlteracaoAcessoTenant[];
-  password: string;
+  password?: string;
+  enviar_acesso?: boolean;
   perfil_id: number;
   escopos_planejamento?: VinculoPlanejamento[];
 }

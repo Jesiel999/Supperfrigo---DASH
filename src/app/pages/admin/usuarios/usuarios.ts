@@ -9,6 +9,7 @@ import {
 import { UsuariosService } from '../../../shared/services/usuarios.service';
 import { PermissoesService } from '../../../shared/services/permissoes.service';
 import { EmpresasService } from '../../../shared/services/empresas.service';
+import { mensagemErroApi } from '../../../shared/services/mensagem-erro-api';
 
 interface UsuarioForm {
   id: number;
@@ -120,6 +121,10 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
                       <button class="btn-icon" title="Editar" (click)="editarUsuario(u)">✏️</button>
                       <button class="btn-icon" (click)="abrirAcessosTenant(u)">Acesso a tenants</button>
                       <button class="btn-icon" title="Resetar senha" (click)="resetSenha(u)">🔑</button>
+                      @if (u.ativo) {
+                        <button type="button" class="btn-icon" [disabled]="enviandoAcesso() !== null"
+                          (click)="enviarAcesso(u)">{{ enviandoAcesso() === u.id ? 'Enviando…' : 'Enviar acesso' }}</button>
+                      }
                     </div>
                   </td>
                 </tr>
@@ -232,9 +237,16 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
                 <input class="inp" type="text" [(ngModel)]="form.telefone" placeholder="(11) 99999-0000"/>
               </div>
               @if (!editando()) {
-                <div class="field">
-                  <label class="lbl">Senha inicial *</label>
-                  <input class="inp" type="password" [(ngModel)]="form.password" placeholder="Mínimo 8 caracteres"/>
+                <div class="field full">
+                  <label class="lbl">
+                    <input type="checkbox" [(ngModel)]="enviarAcessoAoCriar">
+                    Enviar link de primeiro acesso por e-mail
+                  </label>
+                  @if (!enviarAcessoAoCriar) {
+                    <label class="lbl" for="senha-inicial">Senha inicial *</label>
+                    <input id="senha-inicial" class="inp" type="password" autocomplete="new-password"
+                      maxlength="128" [(ngModel)]="form.password" placeholder="Mínimo 8 caracteres"/>
+                  }
                 </div>
               }
 
@@ -551,6 +563,8 @@ export class AdminUsuariosComponent implements OnInit {
   filtroAtivo = '';
 
   form: UsuarioForm = this.emptyForm();
+  enviarAcessoAoCriar = true;
+  readonly enviandoAcesso = signal<number | null>(null);
 
   readonly usuariosFiltrados = computed(() => {
     const b = this.busca.toLowerCase();
@@ -614,6 +628,7 @@ export class AdminUsuariosComponent implements OnInit {
 
   abrirModal() {
     this.form = this.emptyForm();
+    this.enviarAcessoAoCriar = true;
     this.editando.set(false);
     this.erroForm.set(''); this.sucessoForm.set('');
     this.todasEmpresas.set(true);
@@ -677,7 +692,7 @@ export class AdminUsuariosComponent implements OnInit {
       },
       error: erro => {
         if (pedido !== this.pedidoTenants) return;
-        this.erroTenants.set(erro.error?.detail || 'Não foi possível carregar os tenants.');
+        this.erroTenants.set(mensagemErroApi(erro, 'Não foi possível carregar os tenants.'));
         this.carregandoTenants.set(false);
       },
     });
@@ -751,7 +766,7 @@ export class AdminUsuariosComponent implements OnInit {
       },
       error: erro => {
         this.salvandoTenants.set(false);
-        this.erroTenants.set(erro.error?.detail || 'Não foi possível salvar os acessos.');
+        this.erroTenants.set(mensagemErroApi(erro, 'Não foi possível salvar os acessos.'));
       },
     });
   }
@@ -793,7 +808,7 @@ export class AdminUsuariosComponent implements OnInit {
       },
       error: err => {
         if (this.modalAberto() && this.form === form) {
-          this.erroEscopos.set(err.error?.detail || 'Não foi possível carregar as áreas do Planejamento.');
+          this.erroEscopos.set(mensagemErroApi(err, 'Não foi possível carregar as áreas do Planejamento.'));
         }
       }
     });
@@ -820,7 +835,7 @@ export class AdminUsuariosComponent implements OnInit {
       this.erroForm.set('Preencha os campos obrigatórios: nome, username e e-mail.');
       return;
     }
-    if (!this.editando() && this.form.password.length < 8) {
+    if (!this.editando() && !this.enviarAcessoAoCriar && this.form.password.length < 8) {
       this.erroForm.set('A senha deve ter no mínimo 8 caracteres.');
       return;
     }
@@ -865,7 +880,7 @@ export class AdminUsuariosComponent implements OnInit {
         },
         error: (err) => {
           console.error('Erro:', err);
-          this.erroForm.set(err.error?.detail || 'Erro ao atualizar usuário');
+          this.erroForm.set(mensagemErroApi(err, 'Não foi possível atualizar o usuário.'));
           this.salvando.set(false);
         }
       });
@@ -876,7 +891,8 @@ export class AdminUsuariosComponent implements OnInit {
         email: this.form.email,
         telefone: this.form.telefone,
         acessos_tenant: acessosTenant,
-        password: this.form.password,
+        password: this.enviarAcessoAoCriar ? undefined : this.form.password,
+        enviar_acesso: this.enviarAcessoAoCriar,
         perfil_id: this.form.perfil_id,
         escopos_planejamento: escopos
       };
@@ -885,17 +901,38 @@ export class AdminUsuariosComponent implements OnInit {
         next: (usuario) => {
           this._usuarios.update(list => [usuario, ...list]);
           this.salvarEmpresasDoUsuario(usuario.id);
-          this.showToast('Usuário criado com sucesso!', 'success');
+          if (usuario.email_acesso_enviado === false) {
+            this.showToast('Usuário criado. O e-mail falhou. Use Enviar acesso para tentar novamente.', 'error');
+          } else if (usuario.email_acesso_local) {
+            this.showToast('Usuário criado. Convite salvo na caixa de saída local (.coruja-local/caixa-de-saida).', 'success');
+          } else {
+            this.showToast(usuario.email_acesso_enviado ? 'Usuário criado e e-mail de acesso enviado.' : 'Usuário criado com sucesso.', 'success');
+          }
           this.salvando.set(false);
           this.fecharModal();
         },
         error: (err) => {
           console.error('Erro:', err);
-          this.erroForm.set(err.error?.detail || 'Erro ao criar usuário');
+          this.erroForm.set(mensagemErroApi(err, 'Não foi possível criar o usuário.'));
           this.salvando.set(false);
         }
       });
     }
+  }
+
+  enviarAcesso(usuario: UsuarioAdmin) {
+    if (this.enviandoAcesso() !== null) return;
+    this.enviandoAcesso.set(usuario.id);
+    this.usuariosService.enviarAcesso(usuario.id).subscribe({
+      next: ({ message }) => {
+        this.enviandoAcesso.set(null);
+        this.showToast(message, 'success');
+      },
+      error: e => {
+        this.enviandoAcesso.set(null);
+        this.showToast(mensagemErroApi(e, 'Não foi possível enviar o acesso.'), 'error');
+      },
+    });
   }
 
   private salvarEmpresasDoUsuario(usuarioId: number) {
@@ -915,7 +952,7 @@ export class AdminUsuariosComponent implements OnInit {
       },
       error: (err) => {
         console.error('Erro:', err);
-        this.showToast(err.error?.detail || 'Erro ao atualizar status do usuário', 'error');
+        this.showToast(mensagemErroApi(err, 'Não foi possível atualizar o status do usuário.'), 'error');
       }
     });
   }
@@ -945,7 +982,7 @@ export class AdminUsuariosComponent implements OnInit {
       },
       error: (err) => {
         console.error('Erro:', err);
-        this.showToast(err.error?.detail || 'Erro ao resetar senha', 'error');
+        this.showToast(mensagemErroApi(err, 'Não foi possível redefinir a senha.'), 'error');
         this.salvando.set(false);
       }
     });

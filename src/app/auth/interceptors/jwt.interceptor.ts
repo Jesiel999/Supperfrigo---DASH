@@ -5,7 +5,8 @@ import { environment } from '../../../environments/environment';
 import { AuthService, VALIDAR_NOVO_TOKEN } from '../services/auth.service';
 
 export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
-  if (req.url === `${environment.apiUrl}/auth/login` || req.context.get(VALIDAR_NOVO_TOKEN)) return next(req);
+  if (['login', 'recuperar-senha', 'definir-senha'].some(rota => req.url === `${environment.apiUrl}/auth/${rota}`)
+      || req.context.get(VALIDAR_NOVO_TOKEN)) return next(req);
 
   const auth  = inject(AuthService);
   const sessionToken = auth.token();

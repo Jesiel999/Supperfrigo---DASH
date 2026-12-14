@@ -66,6 +66,10 @@ export class UsuariosService {
     return this.http.post<UsuarioAdmin>(this.base, data);
   }
 
+  enviarAcesso(id: number) {
+    return this.http.post<{ message: string }>(`${this.base}/${id}/enviar-acesso`, {});
+  }
+
   atualizarUsuario(id: number, data: UpdateUsuarioRequest) {
     return this.http.put<UsuarioAdmin>(`${this.base}/${id}`, data);
   }

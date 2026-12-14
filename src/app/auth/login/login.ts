@@ -1,6 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
+import { Location } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { environment } from '../../../environments/environment';
+import { mensagemErroApi } from '../../shared/services/mensagem-erro-api';
 import { AuthService } from '../services/auth.service';
 
 @Component({
@@ -18,20 +22,24 @@ import { AuthService } from '../services/auth.service';
           <span class="logo-text"><em>Coruja</em></span>
         </div>
 
+        @if (modo() === 'login') {
         <h1 class="title">Bem-vindo de volta</h1>
         <p class="subtitle">Faça login para acessar</p>
+        @if (mensagem()) { <p class="alert-status" role="status">{{ mensagem() }}</p> }
 
         <!-- Form -->
         <form class="form" (ngSubmit)="onSubmit()">
 
           <div class="field">
-            <label class="label">Usuário</label>
+            <label class="label" for="login-usuario">E-mail ou usuário</label>
             <div class="input-wrap" [class.focused]="focusUser">
               <span class="input-icon">👤</span>
               <input
                 class="input"
                 type="text"
-                placeholder="seu.usuario"
+                id="login-usuario"
+                placeholder="seu.email@empresa.com.br"
+                autocapitalize="none"
                 [(ngModel)]="username"
                 name="username"
                 autocomplete="username"
@@ -79,6 +87,36 @@ import { AuthService } from '../services/auth.service';
           </button>
 
         </form>
+        <button type="button" class="link" (click)="mudarModo('recuperar')">Esqueci minha senha</button>
+        } @else {
+          <h1 class="title">{{ modo() === 'recuperar' ? 'Recuperar senha' : 'Definir senha' }}</h1>
+          <p class="subtitle">{{ modo() === 'recuperar'
+            ? 'Informe o e-mail cadastrado no Coruja.'
+            : 'Crie uma senha para acessar sua conta.' }}</p>
+          <form class="form" #formSenha="ngForm" (ngSubmit)="enviarFormularioSenha()">
+            @if (modo() === 'recuperar') {
+              <label class="field label">E-mail
+                <input class="input-wrap input-senha" type="email" name="email" autocomplete="email"
+                  [(ngModel)]="email" required email>
+              </label>
+            } @else {
+              <label class="field label">Nova senha
+                <input class="input-wrap input-senha" type="password" name="novaSenha"
+                  autocomplete="new-password" minlength="8" maxlength="128" [(ngModel)]="novaSenha" required>
+              </label>
+              <label class="field label">Confirmar senha
+                <input class="input-wrap input-senha" type="password" name="confirmacao"
+                  autocomplete="new-password" minlength="8" maxlength="128" [(ngModel)]="confirmacao" required>
+              </label>
+            }
+            @if (erro()) { <p class="alert-error" role="alert">{{ erro() }}</p> }
+            @if (mensagem()) { <p class="alert-status" role="status">{{ mensagem() }}</p> }
+            <button type="submit" class="btn-login" [disabled]="carregando() || formSenha.invalid">
+              {{ modo() === 'recuperar' ? 'Enviar link' : 'Salvar nova senha' }}
+            </button>
+          </form>
+          <button type="button" class="link" [disabled]="carregando()" (click)="mudarModo('login')">Voltar ao login</button>
+        }
 
         <p class="footer-text">
           Coruja © {{ ano }}
@@ -163,6 +201,11 @@ import { AuthService } from '../services/auth.service';
       background: color-mix(in srgb, var(--neg) 12%, transparent); border: 1px solid color-mix(in srgb, var(--neg) 30%, transparent);
       color: var(--neg); font-size: 13px; padding: 10px 14px; border-radius: 8px;
     }
+    .alert-status { color: var(--text); font-size: 13px; line-height: 1.45; }
+    .input-senha { padding: 12px; color: var(--text); min-width: 0; }
+    .input-senha:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .link { border: 0; background: none; color: var(--accent); padding: 0;
+      margin-top: 16px; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
 
     .btn-login {
       background: var(--accent);
@@ -188,15 +231,64 @@ import { AuthService } from '../services/auth.service';
 export class LoginComponent {
   private readonly auth   = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly http = inject(HttpClient);
+  private readonly localizacao = inject(Location);
+  private tokenSenha = new URLSearchParams(inject(ActivatedRoute).snapshot.fragment ?? '').get('definir-senha');
 
   username   = '';
   password   = '';
+  email = '';
+  novaSenha = '';
+  confirmacao = '';
+  modo = signal<'login' | 'recuperar' | 'definir'>(this.tokenSenha ? 'definir' : 'login');
+  mensagem = signal('');
   focusUser  = false;
   focusPass  = false;
   showPass   = signal(false);
   carregando = signal(false);
   erro       = signal('');
   ano        = new Date().getFullYear();
+
+  constructor() {
+    if (this.tokenSenha) this.localizacao.replaceState('/');
+  }
+
+  mudarModo(modo: 'login' | 'recuperar') {
+    this.tokenSenha = null;
+    this.password = this.novaSenha = this.confirmacao = '';
+    this.erro.set('');
+    this.mensagem.set('');
+    this.email = this.username.includes('@') ? this.username.trim() : '';
+    this.modo.set(modo);
+  }
+
+  enviarFormularioSenha() {
+    if (this.carregando()) return;
+    const recuperar = this.modo() === 'recuperar';
+    this.erro.set('');
+    this.mensagem.set('');
+    if (!recuperar && this.novaSenha !== this.confirmacao) {
+      this.erro.set('As senhas devem ser iguais.');
+      return;
+    }
+    this.carregando.set(true);
+    this.http.post<{ message: string }>(
+      `${environment.apiUrl}/auth/${recuperar ? 'recuperar-senha' : 'definir-senha'}`,
+      recuperar ? { email: this.email.trim() } : { token: this.tokenSenha, nova_senha: this.novaSenha },
+    ).subscribe({
+      next: resposta => {
+        if (!recuperar) this.mudarModo('login');
+        this.mensagem.set(resposta.message);
+        this.carregando.set(false);
+      },
+      error: e => {
+        this.erro.set(mensagemErroApi(e, recuperar
+          ? 'Não foi possível solicitar a recuperação de senha. Tente novamente.'
+          : 'Não foi possível definir a senha. Tente novamente.'));
+        this.carregando.set(false);
+      },
+    });
+  }
 
   onSubmit() {
     if (!this.username || !this.password) {

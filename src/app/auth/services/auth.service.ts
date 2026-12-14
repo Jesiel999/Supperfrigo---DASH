@@ -4,6 +4,7 @@ import { HttpClient, HttpContext, HttpContextToken, HttpErrorResponse, HttpParam
 import { Router } from '@angular/router';
 import { tap, catchError, map, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { mensagemErroApi } from '../../shared/services/mensagem-erro-api';
 import {
   AuthResponse,
   LoginPayload,
@@ -97,7 +98,7 @@ export class AuthService {
         switchMap(res => this.confirmarSessao(res)),
         tap(res => this._persistir(res)),
         catchError(err =>
-          throwError(() => new Error(err.error?.detail ?? err.message ?? 'Erro ao fazer login'))
+          throwError(() => new Error(mensagemErroApi(err, 'Não foi possível entrar. Tente novamente.')))
         )
       );
   }
@@ -113,7 +114,7 @@ export class AuthService {
           localStorage.removeItem(EMPRESA_GLOBAL);
           this._persistir(res);
         }),
-        catchError(err => throwError(() => new Error(err.error?.detail ?? err.message ?? 'Erro ao trocar tenant')))
+        catchError(err => throwError(() => new Error(mensagemErroApi(err, 'Não foi possível trocar o tenant.'))))
       );
   }
 
