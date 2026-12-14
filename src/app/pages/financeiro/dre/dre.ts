@@ -98,9 +98,6 @@ import { ExcelExportService } from '../../../shared/services/excel-export.servic
         <app-kpi-card label="Resultado Operacional" icon="📊" variant="info"
           [value]="svc.kpis().resultadoOperacional" [delta]="svc.kpis().variacaoResultadoOperacional"
           valueColor="#38BDF8" [isCurrency]="true" />
-        <app-kpi-card label="Margem Operacional (%)" icon="📈" variant="info"
-          [value]="svc.kpis().margemOperacional ?? 0" [delta]="0"
-          valueColor="#38BDF8" [isCurrency]="false" />
         <app-kpi-card label="Resultado Líquido" icon="🏁" variant="info"
           [value]="svc.kpis().resultadoLiquido" [delta]="svc.kpis().variacaoResultadoLiquido"
           [valueColor]="svc.kpis().resultadoLiquido < 0 ? '#f43F5E' : '#34D399'" [isCurrency]="true" />

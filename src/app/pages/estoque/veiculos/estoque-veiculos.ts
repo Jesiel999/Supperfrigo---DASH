@@ -98,8 +98,7 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
         <app-kpi-card label="Reservados" icon="🔒" variant="warning" [value]="svc.resumo()?.totais?.reservados ?? 0" [isCurrency]="false" [showDelta]="false" />
         <app-kpi-card label="Custo total de compra" icon="💰" variant="success" [value]="custoCompra()"
           [isCurrency]="true" currencyDigits="1.2-2" [showDelta]="false" />
-        <app-kpi-card label="Margem bruta potencial" icon="📊" variant="info" [value]="svc.resumo()?.totais?.margem_bruta_potencial ?? 0" [isCurrency]="true" [showDelta]="false" />
-      </section>
+       </section>
 
       @if ((svc.resumo()?.totais?.sem_custo ?? 0) > 0 || (svc.resumo()?.totais?.sem_preco ?? 0) > 0) {
         <p class="limitation">{{ (svc.resumo()?.totais?.veiculos ?? 0) - (svc.resumo()?.totais?.sem_custo ?? 0) }} veículo(s) com custo conhecido, {{ svc.resumo()?.totais?.sem_custo }} sem custo e {{ svc.resumo()?.totais?.sem_preco }} sem preço de venda.</p>
@@ -209,7 +208,7 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
     .footer-info span { color:var(--muted); font-size:13px; }
     .btn-entendi { background:var(--accent); color:var(--accent-contrast); border:0; padding:10px 24px; border-radius:10px; font-weight:600; }
     .btn-entendi:hover { background:var(--accent-hover); }
-    .kpis { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; }
+    .kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
     .resumo-error,.summary-loading { grid-column:1 / -1; margin:0; }
     .charts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
     .card { min-width:0; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; }
@@ -249,7 +248,6 @@ export class EstoqueVeiculosComponent {
     { icone: '📦', titulo: 'Veículos com saldo', descricao: 'Quantidade de veículos ativos no estoque dentro dos filtros aplicados.' },
     { icone: '🔒', titulo: 'Reservados', descricao: 'Quantidade de veículos marcados como reservados no resultado filtrado.' },
     { icone: '💰', titulo: 'Custo total de compra', descricao: 'Soma do valor de compra dos veículos filtrados. Quando esse valor está ausente, é usado o custo total registrado, que pode incluir despesas.' },
-    { icone: '📈', titulo: 'Margem bruta potencial', descricao: 'Soma das margens calculadas na origem com o preço efetivo e o custo que inclui despesas registradas.' },
     { icone: '📊', titulo: 'Veículos por situação', descricao: 'Quantidade e participação dos veículos em cada situação do estoque.' },
     { icone: '✅', titulo: 'Veículos por disponibilidade', descricao: 'Quantidade e participação dos veículos em cada classificação de disponibilidade.' },
     { icone: '🚚', titulo: 'Veículos por marca/modelo', descricao: 'O gráfico e a tabela mostram a quantidade e o custo dos veículos de cada combinação. O botão Excel exporta esse resumo em um arquivo próprio.' },
@@ -381,7 +379,6 @@ export class EstoqueVeiculosComponent {
           'Veículos em estoque': resumo.totais.ativos,
           Reservados: resumo.totais.reservados,
           'Custo total de compra': resumo.totais.veiculos > resumo.totais.sem_custo ? resumo.totais.custo_total : null,
-          'Valor da margem bruta potencial': resumo.totais.margem_bruta_potencial,
           'Última atualização': this.svc.formatarAtualizacao(resumo, 'ultima'),
           'Próxima atualização prevista': this.svc.formatarAtualizacao(resumo, 'proxima'),
         }] },
