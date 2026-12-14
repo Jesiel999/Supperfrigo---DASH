@@ -17,6 +17,9 @@ import {
   Usuario,
   Perfil,
   Permissao,
+  PermissoesResponse,
+  CreatePerfilRequest,
+  UpdatePerfilRequest,
   CreateUsuarioRequest,
   UpdateUsuarioRequest,
 } from '../models/admin/usuario.models'
@@ -154,9 +157,10 @@ export class ApiService {
   /**
    * Obtém lista de perfis
    */
-  getPerfis() {
-    return this.http.get<ApiResponse<Perfil>>(
-      `${this.base}/permissoes/api/perfis`
+  getPerfis(todosTenants = false) {
+    return this.http.get<PermissoesResponse>(
+      `${this.base}/permissoes/api/perfis`,
+      { params: todosTenants ? { todos_tenants: true } : {} }
     );
   }
  
@@ -172,12 +176,7 @@ export class ApiService {
   /**
    * Cria um novo perfil
    */
-  criarPerfil(data: {
-    nome: string;
-    descricao: string;
-    cor: string;
-    permissoes: { [recurso: string]: { visualizar: boolean; criar: boolean; editar: boolean; excluir: boolean } };
-  }) {
+  criarPerfil(data: CreatePerfilRequest) {
     return this.http.post<Perfil>(
       `${this.base}/permissoes/api/perfis`,
       data
@@ -187,12 +186,7 @@ export class ApiService {
   /**
    * Atualiza um perfil existente
    */
-  atualizarPerfil(id: number, data: {
-    nome: string;
-    descricao: string;
-    cor: string;
-    permissoes: { [recurso: string]: { visualizar: boolean; criar: boolean; editar: boolean; excluir: boolean } };
-  }) {
+  atualizarPerfil(id: number, data: UpdatePerfilRequest) {
     return this.http.put<Perfil>(
       `${this.base}/permissoes/api/perfis/${id}`,
       data

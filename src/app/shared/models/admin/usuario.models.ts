@@ -72,6 +72,11 @@ export interface PermissaoRecurso {
   acoes: Permissao[];
 }
 
+export interface TenantPerfil {
+  id: number;
+  nome: string;
+}
+
 export interface Perfil {
   id: number;             
   nome: string;
@@ -80,6 +85,8 @@ export interface Perfil {
   total_usuarios: number;
   permissoes: Permissao[];
   ativo?: boolean;
+  tenants?: TenantPerfil[];
+  editavel?: boolean;
   is_admin?: boolean; 
 }
 
@@ -98,6 +105,7 @@ export interface CreatePerfilRequest {
 }
 
 export interface UpdatePerfilRequest {
+  disponibilizar_todos?: boolean;
   nome: string;
   descricao: string;
   cor: string;
@@ -122,6 +130,7 @@ export type PermissoesMap = Record<string, string[]>;
 export interface PermissoesResponse {
   total: number;
   perfis: Perfil[];
+  tenants_administraveis?: TenantPerfil[];
 }
 
 export interface Empresas {

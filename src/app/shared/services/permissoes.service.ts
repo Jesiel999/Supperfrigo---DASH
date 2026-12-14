@@ -18,8 +18,8 @@ export class PermissoesService {
   /**
    * Busca todos os perfis do tenant atual
    */
-  getPerfis() {
-    return this.api.getPerfis();
+  getPerfis(todosTenants = false) {
+    return this.api.getPerfis(todosTenants);
   }
 
   /**

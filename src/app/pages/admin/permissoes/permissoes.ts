@@ -1,7 +1,7 @@
 import { Component, signal, computed, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { Perfil, Permissao, CreatePerfilRequest } from '../../../shared/models/admin/usuario.models';
+import { Perfil, Permissao, CreatePerfilRequest, TenantPerfil, UpdatePerfilRequest } from '../../../shared/models/admin/usuario.models';
 import { PermissoesService } from '../../../shared/services/permissoes.service';
 
 interface NovoPerfilForm {
@@ -44,6 +44,9 @@ const CORES_DISPONIVEIS = [
             <div>
               <div class="ptab-nome">{{ p.nome }}</div>
               <div class="ptab-users">{{ p.total_usuarios }} usuário{{ p.total_usuarios !== 1 ? 's' : '' }}</div>
+              @if (p.tenants?.length) {
+                <div class="ptab-users">{{ nomesTenants(p.tenants) }}</div>
+              }
             </div>
             @if (!isPerfilProtegido(p.id)) {
               <button class="ptab-del" title="Excluir perfil" (click)="$event.stopPropagation(); excluirPerfil(p.id)">✕</button>
@@ -75,6 +78,13 @@ const CORES_DISPONIVEIS = [
               <div class="admin-lock">🔒 Perfil protegido</div>
             }
           </div>
+          @if (podeDisponibilizar()) {
+            <label class="abrangencia-perfil">
+              <input type="checkbox" [ngModel]="disponibilizarTodos()"
+                     (ngModelChange)="disponibilizarTodos.set($event)" [disabled]="salvando()"/>
+              Disponibilizar também nos demais tenants que administro
+            </label>
+          }
         </div>
 
         <!-- Matriz de permissões -->
@@ -180,10 +190,10 @@ const CORES_DISPONIVEIS = [
               <div class="alert-err">⚠️ {{ erroNovoPerfil() }}</div>
             }
 
-            <p class="muted" style="font-size:12px;margin-top:14px">
-              O perfil será criado sem nenhuma permissão marcada — depois de criar,
-              selecione-o na lista e configure a matriz de permissões normalmente.
-            </p>
+            @if (tenantsAdministraveis().length) {
+              <p class="muted abrangencia-perfil">Disponível em {{ nomesTenants(tenantsAdministraveis()) }}.</p>
+            }
+            <p class="muted">Depois de criar o perfil, configure as ações na Matriz de Permissões.</p>
           </div>
 
           <div class="modal-footer">
@@ -227,6 +237,8 @@ const CORES_DISPONIVEIS = [
     .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px}
     .card-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px}
     .card-title{font-family:'Syne',sans-serif;font-weight:700;font-size:15px}
+
+    .abrangencia-perfil{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px}
 
     /* Perfil info */
     .perfil-info-card{padding:16px 20px}
@@ -312,7 +324,14 @@ const CORES_DISPONIVEIS = [
 export class AdminPermissoesComponent implements OnInit {
   protected readonly permissoesService = inject(PermissoesService);
 
-  readonly perfis     = signal<Perfil[]>([]);
+  readonly perfis = signal<Perfil[]>([]);
+  readonly tenantsAdministraveis = signal<TenantPerfil[]>([]);
+  readonly disponibilizarTodos = signal(false);
+  readonly podeDisponibilizar = computed(() => {
+    const perfil = this.perfilSelecionado();
+    return !!perfil && !perfil.is_admin && perfil.editavel !== false
+      && this.tenantsAdministraveis().length > (perfil.tenants?.length ?? 0);
+  });
   readonly categorias = signal<string[]>([]);
   readonly perfilSelecionado = signal<Perfil | null>(null);
   readonly carregando = signal(false);
@@ -335,9 +354,10 @@ export class AdminPermissoesComponent implements OnInit {
     this.carregando.set(true);
     this.erroGeral.set('');
 
-    this.permissoesService.getPerfis().subscribe({
-      next: (response: any) => {
+    this.permissoesService.getPerfis(true).subscribe({
+      next: (response) => {
         this.perfis.set(response.perfis);
+        this.tenantsAdministraveis.set(response.tenants_administraveis ?? []);
 
         if (response.perfis.length > 0) {
           this.perfilSelecionado.set(response.perfis[0]);
@@ -364,6 +384,11 @@ export class AdminPermissoesComponent implements OnInit {
 
   selecionarPerfil(p: Perfil) {
     this.perfilSelecionado.set(p);
+    this.disponibilizarTodos.set(false);
+  }
+
+  nomesTenants(tenants: TenantPerfil[] | undefined): string {
+    return tenants?.map(tenant => tenant.nome).join(', ') ?? '';
   }
 
   getPermsByCategoria(cat: string): Permissao[] {
@@ -400,11 +425,11 @@ export class AdminPermissoesComponent implements OnInit {
 
   salvarPerfil() {
     const perfil = this.perfilSelecionado();
-    if (!perfil) return;
+    if (!perfil || this.isPerfilProtegido(perfil.id) || this.salvando()) return;
 
     this.salvando.set(true);
 
-    const permissoesMap: Record<string, any> = {};
+    const permissoesMap: UpdatePerfilRequest['permissoes'] = {};
     perfil.permissoes.forEach(p => {
       permissoesMap[p.recurso] = {
         visualizar: p.visualizar,
@@ -414,7 +439,8 @@ export class AdminPermissoesComponent implements OnInit {
       };
     });
 
-    const updateData = {
+    const updateData: UpdatePerfilRequest = {
+      disponibilizar_todos: this.podeDisponibilizar() && this.disponibilizarTodos(),
       nome: perfil.nome,
       descricao: perfil.descricao,
       cor: perfil.cor,
@@ -424,7 +450,7 @@ export class AdminPermissoesComponent implements OnInit {
     this.permissoesService.atualizarPerfil(perfil.id, updateData).subscribe({
       next: (perfilAtualizado) => {
         this.perfis.update(list => list.map(p => p.id === perfilAtualizado.id ? perfilAtualizado : p));
-        this.perfilSelecionado.set(perfilAtualizado);
+        this.selecionarPerfil(perfilAtualizado);
         this.showToast('Permissões salvas com sucesso!', 'success');
         this.salvando.set(false);
       },
@@ -466,7 +492,7 @@ export class AdminPermissoesComponent implements OnInit {
     this.permissoesService.criarPerfil(data).subscribe({
       next: (perfilCriado) => {
         this.perfis.update(list => [...list, perfilCriado]);
-        this.perfilSelecionado.set(perfilCriado);
+        this.selecionarPerfil(perfilCriado);
         this.showToast('Perfil criado com sucesso!', 'success');
         this.criandoPerfil.set(false);
         this.fecharModalNovoPerfil();
@@ -484,7 +510,11 @@ export class AdminPermissoesComponent implements OnInit {
   }
 
   excluirPerfil(id: number) {
-    if (!confirm('Tem certeza que deseja deletar este perfil?')) {
+    const perfil = this.perfis().find(p => p.id === id);
+    const pergunta = (perfil?.tenants?.length ?? 0) > 1
+      ? 'Excluir este perfil em todos os tenants em que está disponível?'
+      : 'Excluir este perfil?';
+    if (!perfil || this.isPerfilProtegido(id) || !confirm(pergunta)) {
       return;
     }
 
@@ -513,7 +543,7 @@ export class AdminPermissoesComponent implements OnInit {
 
   isPerfilProtegido(perfilId: number): boolean {
     const perfil = this.perfis().find(p => p.id === perfilId);
-    return !!perfil?.is_admin;
+    return !!perfil?.is_admin || perfil?.editavel === false;
   }
 
   private showToast(msg: string, type: 'success'|'error') {
