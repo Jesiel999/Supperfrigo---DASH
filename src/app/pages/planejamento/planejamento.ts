@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, OnInit, inject, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AjudaPlanejamentoComponent } from './ajuda-planejamento';
@@ -19,7 +19,7 @@ interface Goal { objetivo_id: number; nome: string; descricao: string | null; pr
 interface Kpi { kpi_id: number; nome: string; unidade: string; valor_meta: number; valor_atual: number | null; progresso_pct: number; origem_progresso: string; }
 interface TargetQuarter { trimestre: number; valor_meta: number; valor_realizado: number | null; progresso_pct: number; progresso_objetivos_pct: number; }
 interface Target { meta_id: number; nome: string; tipo: string; unidade: string; valor_anual: number; trimestres: TargetQuarter[]; }
-interface Assessment { swot_id?: number; quadrante?: string; descricao: string; categoria?: string; impacto?: number; }
+interface Assessment { swot_id?: number; quadrante?: string; descricao: string; impacto?: number; }
 interface RetrospectiveDraft { tipo: 'falha' | 'sucesso' | 'em_andamento'; descricao: string; }
 interface RetrospectiveEntry extends RetrospectiveDraft { retrospectiva_id: number; }
 interface Task { tarefa_id: number; nome: string; descricao: string | null; status: string; progresso_pct: number; vencimento: string | null; }
@@ -34,6 +34,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
   imports: [CommonModule, FormsModule, RouterLink, MetaPeriodosComponent, CartaoAcaoComponent,
     AjudaPlanejamentoComponent, HistoricoAcaoComponent, HistoricoProgressoComponent,
     CdkDrag, CdkDragHandle, CdkDropList, CdkDropListGroup],
+  styleUrl: './avaliacoes-planejamento.scss',
   template: `
         <div class="layout">
     <div class="main">
@@ -42,7 +43,8 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
         <div class="page-heading">
           <div><div class="eyebrow">CICLO ESTRATÉGICO</div><h1>Planejamento anual</h1><p>Transforme prioridades em objetivos, indicadores e execução acompanhável.</p></div>
           <div class="detail-actions">
-            <a class="secondary" routerLink="/planejamento-gerencial">Acompanhamento gerencial</a>
+            <a class="secondary" routerLink="/planejamento-gerencial"
+              [queryParams]="{ ano: detail?.ano ?? yearFilter }">Acompanhamento gerencial</a>
             <button *ngIf="editableScopes.length" class="primary" (click)="openPlanForm()">＋ Novo planejamento</button>
             <app-ajuda-planejamento />
           </div>
@@ -206,7 +208,17 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
       <form class="action-editor" #af="ngForm" (ngSubmit)="createAction(g)">
         <h4>{{ editActionId ? 'Editar ação' : 'Nova ação' }}</h4>
         <label>O que será feito?<input name="o_que" [(ngModel)]="actionDraft.o_que" required></label>
-        <label>Quem é responsável?<input name="responsavel_texto" [(ngModel)]="actionDraft.responsavel_texto" required></label>
+        <label>Quem é responsável?
+          <select name="responsavel_texto" [(ngModel)]="actionDraft.responsavel_texto" required>
+            <option value="" disabled>Selecione um responsável</option>
+            @for (responsavel of responsaveisDaAcao; track responsavel) {
+              <option [value]="responsavel">{{ responsavel }}</option>
+            }
+            @if (responsavelAnterior && !responsaveisDaAcao.includes(responsavelAnterior)) {
+              <option [value]="responsavelAnterior">{{ responsavelAnterior }} (atual)</option>
+            }
+          </select>
+        </label>
         <label>Por quê?<textarea name="por_que" [(ngModel)]="actionDraft.por_que" required></textarea></label>
         <label>Onde?<input name="onde" [(ngModel)]="actionDraft.onde" required></label>
         <label>KPI<select name="kpi" [(ngModel)]="actionDraft.kpi_id">
@@ -259,71 +271,125 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
         </app-cartao-acao>
       </section>
     </section>
-    <section class="panel swot-panel" *ngIf="screen==='SWOT'">
-            <h3>Matriz SWOT</h3>
-            <div class="swot-matrix">
-              <section *ngFor="let q of quadrants" class="swot-cell" [attr.data-kind]="q.key">
-                <small>{{ q.origin }}</small><h4>{{ q.label }}</h4>
-                <ul *ngIf="swotItems(q.key) as items">
-                  <li *ngFor="let item of items">
-                    <div class="mini-row">
-                      <span>{{ item.descricao }}</span>
-                      <span class="badge" *ngIf="item.impacto">Impacto {{ item.impacto }}/5</span>
-                      <button *ngIf="editableDetail" class="secondary small" type="button" [disabled]="saving" style="color: var(--plan-negative)"
-                        (click)="deleteFactor(item)">Excluir fator</button>
-                    </div>
-                    <details *ngIf="editableDetail">
-                      <summary class="secondary small">Editar fator</summary>
-                      <form class="action-editor" (ngSubmit)="saveFactor(item,sq.value,sd.value,sc.value,si.value)">
+    <section class="panel avaliacao-panel" *ngIf="screen==='SWOT'">
+      <header class="avaliacao-header"><h3>Matriz SWOT</h3></header>
+      <details class="swot-adicionar" *ngIf="editableDetail">
+        <summary class="secondary">＋ Adicionar fator</summary>
+        <form class="avaliacao-form swot-form" #swotForm="ngForm" (ngSubmit)="createSwot()">
+          <label>Quadrante
+            <select name="swotquad" [(ngModel)]="swotDraft.quadrante">
+              @for (q of quadrants; track q.key) { <option [value]="q.key">{{ q.label }}</option> }
+            </select>
+          </label>
+          <label>Impacto
+            <select name="impact" [(ngModel)]="swotDraft.impacto">
+              <option [ngValue]="null">Selecione (opcional)</option>
+              @for (impacto of [1, 2, 3, 4, 5]; track impacto) { <option [ngValue]="impacto">{{ impacto }}/5</option> }
+            </select>
+          </label>
+          <label class="largura-total">Descrição
+            <textarea name="swotdesc" [(ngModel)]="swotDraft.descricao" required></textarea>
+          </label>
+          <div class="avaliacao-acoes largura-total">
+            <button class="primary small" [disabled]="swotForm.invalid || saving">Registrar fator</button>
+          </div>
+        </form>
+      </details>
+      <div class="swot-matrix">
+        @for (q of quadrants; track q.key) {
+          @let items = swotItems(q.key);
+          <section class="avaliacao-grupo" [attr.data-tom]="q.key" [attr.aria-label]="q.label">
+            <header class="avaliacao-grupo-header">
+              <span class="avaliacao-icone" aria-hidden="true">{{ q.icone }}</span>
+              <div><small>{{ q.origin }}</small><h4>{{ q.label }}</h4></div>
+              <span class="avaliacao-contagem">{{ items.length }} {{ items.length === 1 ? 'fator' : 'fatores' }}</span>
+            </header>
+            <ul class="avaliacao-lista">
+              @for (item of items; track item.swot_id) {
+                <li class="avaliacao-item">
+                  <p>{{ item.descricao }}</p>
+                  @if (item.impacto) {
+                    <span class="swot-impacto">
+                      Impacto <meter min="0" max="5" [value]="item.impacto" aria-label="Impacto"></meter>
+                      <strong>{{ item.impacto }}/5</strong>
+                    </span>
+                  }
+                  <div class="avaliacao-acoes" *ngIf="editableDetail">
+                    <details class="swot-editar">
+                      <summary class="secondary small">Editar</summary>
+                      <form class="action-editor" (ngSubmit)="saveFactor(item,sq.value,sd.value,si.value)">
                         <label>Quadrante<select #sq><option *ngFor="let x of quadrants" [value]="x.key" [selected]="x.key===item.quadrante">{{ x.label }}</option></select></label>
-                        <label>Descrição<textarea #sd [value]="item.descricao" required></textarea></label>
-                        <label>Categoria<input #sc [value]="item.categoria || ''"></label>
                         <label>Impacto (1–5)<input #si type="number" min="1" max="5" [value]="item.impacto ?? ''"></label>
+                        <label>Descrição<textarea #sd [value]="item.descricao" required></textarea></label>
                         <footer><button class="primary small" [disabled]="saving">Salvar fator</button></footer>
                       </form>
                     </details>
+                    <button class="secondary small avaliar-excluir" type="button" [disabled]="saving"
+                      (click)="deleteFactor(item)">Excluir</button>
+                  </div>
+                </li>
+              } @empty {
+                <li class="avaliacao-vazio">Nenhum fator registrado.</li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+    </section>
+    <section *ngIf="screen === 'Retrospectiva'" class="panel avaliacao-panel">
+      <header class="avaliacao-header">
+        <h3>Retrospectiva</h3>
+        <span class="retro-confirmada" *ngIf="detail.retrospectiva_confirmada" role="status">
+          Retrospectiva confirmada · Somente leitura
+        </span>
+        <button *ngIf="editableRetrospective && detail.retrospectiva.length" class="primary small" type="button"
+          [disabled]="retroBusy || retroEditId !== null || !!retroDraft.descricao.trim()"
+          (click)="confirmRetrospective()">Confirmar retrospectiva</button>
+      </header>
+      <p *ngIf="retroError" class="notice error" role="alert">{{ retroError }}</p>
+      <form *ngIf="editableRetrospective" class="avaliacao-form retro-form" [attr.data-tom]="retroDraft.tipo"
+        #retroForm="ngForm" (ngSubmit)="saveRetrospective()">
+        <label>Resultado<select name="retrotype" [(ngModel)]="retroDraft.tipo">
+          <option value="falha">Falha</option>
+          <option value="sucesso">Sucesso</option>
+          <option *ngIf="retroEditId !== null" value="em_andamento">Em andamento</option>
+        </select></label>
+        <label>Descrição<textarea #retroDescricao name="retrodesc" [(ngModel)]="retroDraft.descricao" required minlength="2"></textarea></label>
+        <div class="avaliacao-acoes largura-total">
+          <button class="primary small" [disabled]="retroBusy || retroForm.invalid">{{ retroEditId === null ? 'Registrar' : 'Salvar alterações' }}</button>
+          <button *ngIf="retroEditId !== null || retroDraft.descricao" class="secondary small" type="button"
+            [disabled]="retroBusy" (click)="resetRetrospectiveForm()">Cancelar</button>
+        </div>
+      </form>
+      <div class="retro-paineis">
+        @for (tipo of tiposRetrospectiva; track tipo.key) {
+          @let items = itensRetrospectiva(tipo.key);
+          @if (tipo.key !== 'em_andamento' || items.length) {
+            <section class="avaliacao-grupo" [attr.data-tom]="tipo.key" [attr.aria-label]="tipo.label">
+              <header class="avaliacao-grupo-header">
+                <span class="avaliacao-icone" aria-hidden="true">{{ tipo.icone }}</span>
+                <h4>{{ tipo.label }}</h4>
+                <span class="avaliacao-contagem">{{ items.length }} {{ items.length === 1 ? 'registro' : 'registros' }}</span>
+              </header>
+              <ul class="avaliacao-lista">
+                @for (item of items; track item.retrospectiva_id) {
+                  <li class="avaliacao-item" [class.retro-em-edicao]="retroEditId === item.retrospectiva_id">
+                    <p>{{ item.descricao }}</p>
+                    <div *ngIf="editableRetrospective" class="avaliacao-acoes">
+                      <button class="secondary small" type="button" [disabled]="retroBusy" (click)="editRetrospective(item)">Editar</button>
+                      <button class="secondary small avaliar-excluir" type="button" [disabled]="retroBusy"
+                        (click)="deleteRetrospective(item)">Excluir</button>
+                    </div>
                   </li>
-                  <li class="swot-empty" *ngIf="!items.length">Nenhum fator registrado</li>
-                </ul>
-              </section>
-            </div>
-            <details *ngIf="editableDetail"><summary>Adicionar fator à matriz</summary><form class="assessment-form" (ngSubmit)="createSwot()"><select name="swotquad" [(ngModel)]="swotDraft.quadrante"><option value="forca">Força</option><option value="fraqueza">Fraqueza</option><option value="oportunidade">Oportunidade</option><option value="ameaca">Ameaça</option></select><input name="swotcat" [(ngModel)]="swotDraft.categoria" placeholder="Categoria"><select name="impact" [(ngModel)]="swotDraft.impacto"><option [ngValue]="null">Impacto</option><option [ngValue]="1">1 · Baixo</option><option [ngValue]="3">3 · Médio</option><option [ngValue]="5">5 · Alto</option></select><textarea name="swotdesc" [(ngModel)]="swotDraft.descricao" placeholder="Descreva o fator" required></textarea><button class="secondary small">＋ Registrar</button></form></details>
-          </section>
-          <section *ngIf="screen === 'Retrospectiva'" class="panel">
-            <div class="card-title">
-              <h3>Retrospectiva</h3>
-              <p *ngIf="detail.retrospectiva_confirmada" role="status">Retrospectiva confirmada · Somente leitura</p>
-              <button *ngIf="editableRetrospective && detail.retrospectiva.length" class="primary small" type="button"
-                [disabled]="retroBusy || retroEditId !== null || !!retroDraft.descricao.trim()"
-                (click)="confirmRetrospective()">Confirmar retrospectiva</button>
-            </div>
-            <p *ngIf="retroError" class="notice error" role="alert">{{ retroError }}</p>
-            <form *ngIf="editableRetrospective" class="assessment-form" #retroForm="ngForm" (ngSubmit)="saveRetrospective()">
-              <label>Resultado<select name="retrotype" [(ngModel)]="retroDraft.tipo">
-                <option value="falha">Falha</option>
-                <option value="sucesso">Sucesso</option>
-                <option *ngIf="retroEditId !== null" value="em_andamento">Em andamento</option>
-              </select></label>
-              <label>Descrição<textarea name="retrodesc" [(ngModel)]="retroDraft.descricao" required minlength="2"></textarea></label>
-              <div class="detail-actions">
-                <button class="secondary small" [disabled]="retroBusy || retroForm.invalid">{{ retroEditId === null ? 'Registrar' : 'Salvar alterações' }}</button>
-                <button *ngIf="retroEditId !== null || retroDraft.descricao" class="secondary small" type="button"
-                  [disabled]="retroBusy" (click)="resetRetrospectiveForm()">Cancelar</button>
-              </div>
-            </form>
-            <div class="assessment-item" *ngFor="let item of detail.retrospectiva">
-              <b class="badge" [attr.data-status]="item.tipo"
-                [style.color]="item.tipo === 'falha' ? 'var(--plan-negative)' : item.tipo === 'sucesso' ? 'var(--plan-positive)' : null">
-                {{ item.tipo === 'falha' ? 'Falha' : item.tipo === 'sucesso' ? 'Sucesso' : 'Em andamento' }}
-              </b>
-              <span>{{ item.descricao }}</span>
-              <div *ngIf="editableRetrospective" class="detail-actions">
-                <button class="secondary small" type="button" [disabled]="retroBusy" (click)="editRetrospective(item)">Editar</button>
-                <button class="secondary small" type="button" [disabled]="retroBusy" (click)="deleteRetrospective(item)">Excluir</button>
-              </div>
-            </div>
-            <p *ngIf="!detail.retrospectiva.length">Nenhum registro de retrospectiva.</p>
-          </section>
+                } @empty {
+                  <li class="avaliacao-vazio">Nenhum registro.</li>
+                }
+              </ul>
+            </section>
+          }
+        }
+      </div>
+    </section>
           <article *ngIf="screen === 'Objetivos' && childPlans.length" class="panel">
             <h3>Unidades do ciclo</h3>
             <p>Avanço consolidado · {{ detail.progresso_pct | number:'1.0-2' }}%</p>
@@ -338,7 +404,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
         <button class="secondary small" type="button" (click)="distributeTarget()">Dividir entre Q1 e Q4</button></div><div class="form-row"><label>Q1<input name="q1" type="number" step="0.01" [(ngModel)]="targetDraft.trimestres[0]" required></label><label>Q2<input name="q2" type="number" step="0.01" [(ngModel)]="targetDraft.trimestres[1]" required></label><label>Q3<input name="q3" type="number" step="0.01" [(ngModel)]="targetDraft.trimestres[2]" required></label><label>Q4<input name="q4" type="number" step="0.01" [(ngModel)]="targetDraft.trimestres[3]" required></label><button class="primary small" [disabled]="saving">Salvar meta</button></div></form></section>
           <section class="target-grid" *ngIf="detail.metas.length"><article class="target-card" *ngFor="let m of detail.metas; trackBy: targetKey"><div class="target-title"><div><small>{{ m.tipo==='receita'?'META DE RECEITA':'META '+m.tipo.toUpperCase() }}</small><h3>{{ m.nome }}</h3></div><b>{{ m.valor_anual | number:'1.0-2' }} {{ m.unidade }}</b></div><div class="quarter-grid"><div *ngFor="let q of m.trimestres" class="quarter"><small>Q{{ q.trimestre }}</small><b>{{ q.valor_realizado ?? '—' }} / {{ q.valor_meta }} {{ m.unidade }}</b><span>Real: {{ q.progresso_pct | number:'1.0-0' }}% · Objetivos: {{ q.progresso_objetivos_pct | number:'1.0-0' }}%</span><input *ngIf="editableDetail && m.tipo!=='receita'" aria-label="Realizado no trimestre" type="number" placeholder="Atualizar realizado" [(ngModel)]="targetActuals[m.meta_id+'-'+q.trimestre]"><button *ngIf="editableDetail && m.tipo!=='receita'" class="secondary small" (click)="recordTargetActual(m,q)">Registrar realizado</button></div></div>
               <app-meta-periodos [metaId]="m.meta_id" [unidade]="m.unidade" [faturamento]="m.tipo==='receita'"
-                [editavel]="editableDetail && m.tipo==='receita'" (salvo)="refreshDetail()" />
+                [editavel]="editableDetail" [referencia]="m.trimestres" (salvo)="refreshDetail()" />
               <button *ngIf="editableDetail" type="button" class="secondary small" [disabled]="saving"
                 (click)="deleteTarget(m)">Excluir meta</button>
               <div class="target-links" *ngIf="editableDetail"><span>Objetivos que contribuem:</span><div *ngFor="let g of detail.objetivos" class="link-target"><span>{{ g.nome }}</span><button class="secondary small" (click)="linkGoalTarget(g,m)">Vincular</button></div></div></article></section>
@@ -480,7 +546,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
     .toolbar-title h2 { font-size: 21px; }
     .toolbar-title p { margin-top: 3px; font-size: 13px; }
     .filters { display: flex; align-items: flex-end; gap: 12px; }
-    .filters label, .create-form label, .assessment-form label, .action-editor label,
+    .filters label, .create-form label, .avaliacao-form label, .action-editor label,
     .entry-form label, .cover-upload {
       display: grid;
       gap: 6px;
@@ -601,7 +667,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
     .mini-row b { color: var(--plan-muted); font-size: 12px; font-weight: 500; }
     .measure-row { margin-top: 10px; }
     .measure-row input { flex: 1 1 180px; }
-    .entry-form, .assessment-form { display: grid; gap: 12px; margin-top: 14px; padding: 16px; border: 1px solid var(--plan-line); border-radius: 11px; background: var(--plan-bg); }
+    .entry-form { display: grid; gap: 12px; margin-top: 14px; padding: 16px; border: 1px solid var(--plan-line); border-radius: 11px; background: var(--plan-bg); }
     .entry-form > b { color: var(--plan-text); }
     .muted { margin-top: 13px; color: var(--plan-muted); }
 
@@ -619,23 +685,6 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
     .target-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; color: var(--plan-muted); font-size: 13px; }
     .link-target { display: inline-flex; align-items: center; gap: 6px; padding: 5px 7px 5px 10px; border: 1px solid var(--plan-line); border-radius: 99px; background: var(--plan-surface); color: var(--plan-text); }
 
-    .assessment-form { margin: 14px 0 4px; }
-    .assessment-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--plan-line); color: var(--plan-text); }
-    .assessment-item > b { min-width: 92px; color: var(--plan-info); }
-    .assessment-item span { min-width: 0; overflow-wrap: anywhere; }
-    .swot-panel { margin-top: 0; }
-    .swot-matrix { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
-    .swot-cell { min-width: 0; padding: 18px; border: 1px solid var(--plan-line); border-left: 4px solid var(--quadrant); border-radius: 12px; background: color-mix(in srgb, var(--quadrant) 10%, var(--plan-card)); color: var(--plan-text); overflow-wrap: anywhere; }
-    .swot-cell[data-kind=forca] { --quadrant: #22c55e; }
-    .swot-cell[data-kind=fraqueza] { --quadrant: #ef4444; }
-    .swot-cell[data-kind=oportunidade] { --quadrant: #3b82f6; }
-    .swot-cell[data-kind=ameaca] { --quadrant: #eab308; }
-    .swot-cell > small { color: var(--plan-muted); font-size: 11px; font-weight: 600; }
-    .swot-cell h4 { margin: 5px 0 12px; font-size: 18px; }
-    .swot-cell ul { display: grid; gap: 8px; padding-left: 18px; }
-    .swot-cell li { line-height: 1.5; }
-    .swot-cell li small { display: block; color: var(--plan-muted); }
-    .swot-empty { list-style: none; margin-left: -18px; color: var(--plan-muted); }
 
     .kanban { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 12px; max-width: 100%; overflow-x: auto; padding: 12px 1px 16px; scrollbar-width: thin; }
     .kanban-column { min-width: 230px; min-height: 140px; padding: 12px; border: 1px solid var(--plan-line); border-top: 3px solid var(--column-color, var(--plan-muted)); border-radius: 12px; background: var(--plan-bg); }
@@ -714,7 +763,6 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
       .detail-actions > * { flex: 1 1 140px; }
       .plan-tabs { margin-inline: -2px; }
       .plan-tabs button { flex: 1 0 calc(50% - 6px); }
-      .swot-matrix { grid-template-columns: minmax(0, 1fr); }
       .quarter-grid { grid-template-columns: minmax(0, 1fr); }
       .target-title { flex-direction: column; }
       .target-title > b { text-align: left; }
@@ -725,13 +773,13 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
       .action-editor h4, .action-editor footer, .action-editor label:has(textarea) { grid-column: auto; }
       .action-editor footer { flex-direction: column; }
       .action-editor footer button { width: 100%; }
-      .assessment-item { flex-direction: column; gap: 4px; }
     }
   `],
 })
 export class PlanejamentoAnualComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly retroDescricao = viewChild<ElementRef<HTMLTextAreaElement>>('retroDescricao');
   private readonly base = `${environment.apiUrl}/planejamento`;
   readonly tabs = ['Retrospectiva', 'SWOT', 'Objetivos', '5W2H', 'Kanban'];
   screen = 'Objetivos';
@@ -965,15 +1013,25 @@ export class PlanejamentoAnualComponent implements OnInit {
     });
   }
   readonly quadrants = [
-    { key: 'forca', label: 'Forças', origin: 'Fator interno' },
-    { key: 'fraqueza', label: 'Fraquezas', origin: 'Fator interno' },
-    { key: 'oportunidade', label: 'Oportunidades', origin: 'Fator externo' },
-    { key: 'ameaca', label: 'Ameaças', origin: 'Fator externo' }
+    { key: 'forca', label: 'Forças', origin: 'Fator interno', icone: '+' },
+    { key: 'fraqueza', label: 'Fraquezas', origin: 'Fator interno', icone: '−' },
+    { key: 'oportunidade', label: 'Oportunidades', origin: 'Fator externo', icone: '↗' },
+    { key: 'ameaca', label: 'Ameaças', origin: 'Fator externo', icone: '!' },
   ];
+  readonly tiposRetrospectiva = [
+    { key: 'falha', label: 'Falhas', icone: '×' },
+    { key: 'sucesso', label: 'Sucessos', icone: '✓' },
+    { key: 'em_andamento', label: 'Em andamento', icone: '…' },
+  ] as const;
+
+  itensRetrospectiva(tipo: RetrospectiveDraft['tipo']): RetrospectiveEntry[] {
+    return this.detail?.retrospectiva.filter(item => item.tipo === tipo) ?? [];
+  }
+
   swotItems(key: string): Assessment[] {
     return this.detail?.swot.filter(item => item.quadrante === key) ?? [];
   }
-  swotDraft: { quadrante: string; categoria: string; descricao: string; impacto: number | null } = { quadrante: 'forca', categoria: '', descricao: '', impacto: null };
+  swotDraft: { quadrante: string; descricao: string; impacto: number | null } = { quadrante: 'forca', descricao: '', impacto: null };
   newPlan: { escopo_id: number | null; ano: number; titulo: string } = { escopo_id: null, ano: new Date().getFullYear(), titulo: '' };
 
   ngOnInit(): void { this.load(); }
@@ -1181,6 +1239,7 @@ export class PlanejamentoAnualComponent implements OnInit {
     this.retroEditId = item.retrospectiva_id;
     this.retroDraft = { tipo: item.tipo, descricao: item.descricao };
     this.retroError = '';
+    this.retroDescricao()?.nativeElement.focus();
   }
 
   saveRetrospective(): void {
@@ -1238,16 +1297,27 @@ export class PlanejamentoAnualComponent implements OnInit {
 
   createSwot(): void {
     if (!this.detail) return;
-    this.http.post(`${this.base}/plans/${this.detail.planejamento_id}/swot`, this.swotDraft).subscribe({ next: () => { this.swotDraft = { quadrante: 'forca', categoria: '', descricao: '', impacto: null }; this.refreshDetail(); }, error: e => this.handleError(e) });
+    this.http.post(`${this.base}/plans/${this.detail.planejamento_id}/swot`, this.swotDraft).subscribe({ next: () => { this.swotDraft = { quadrante: 'forca', descricao: '', impacto: null }; this.refreshDetail(); }, error: e => this.handleError(e) });
   }
 
   editActionId:number|null=null;
   editActionDue: string | null = null;
+  responsavelAnterior: string | null = null;
+  get responsaveisDaAcao(): string[] {
+    return this.detailScope ? this.responsibles(this.detailScope) : [];
+  }
+
   startAction(g:Goal,a?:Action):void {
     this.actionOpenFor=g.objetivo_id;
     this.editActionId=a?.acao_id ?? null;
     this.editActionDue = a?.quando_fim ?? null;
-    this.actionDraft=a ? {...a} : {kpi_id:null,o_que:'',por_que:'',onde:'',quando_inicio:'',quando_fim:'',responsavel_texto:this.detailScope?.responsaveis.join(', ') ?? '',como:'',custo_previsto:0,despesa_prevista:0};
+    this.responsavelAnterior = a?.responsavel_texto || null;
+    const opcoes = this.responsaveisDaAcao;
+    const responsavel = this.responsavelAnterior ?? (opcoes.length === 1 ? opcoes[0] : '');
+    this.actionDraft = a
+      ? { ...a, responsavel_texto: responsavel }
+      : { kpi_id: null, o_que: '', por_que: '', onde: '', quando_inicio: '', quando_fim: '',
+          responsavel_texto: responsavel, como: '', custo_previsto: 0, despesa_prevista: 0 };
   }
   saveGoal(g:Goal,nome:string,descricao:string):void {
     this.http.put(this.base+'/plans/'+this.detail!.planejamento_id+'/goals/'+g.objetivo_id,{nome,descricao}).subscribe({next:()=>this.refreshDetail(),error:e=>this.handleError(e)});
@@ -1291,11 +1361,16 @@ export class PlanejamentoAnualComponent implements OnInit {
     });
   }
 
-  saveFactor(item:Assessment,quadrante:string,descricao:string,categoria:string,impacto:string):void {
-    this.http.put(this.base+'/plans/'+this.detail!.planejamento_id+'/swot/'+item.swot_id,{quadrante,descricao,categoria,impacto:impacto?Number(impacto):null}).subscribe({next:()=>this.refreshDetail(),error:e=>this.handleError(e)});
+  saveFactor(item:Assessment,quadrante:string,descricao:string,impacto:string):void {
+    this.http.put(this.base+'/plans/'+this.detail!.planejamento_id+'/swot/'+item.swot_id,{quadrante,descricao,impacto:impacto?Number(impacto):null}).subscribe({next:()=>this.refreshDetail(),error:e=>this.handleError(e)});
   }
   createAction(goal: Goal): void {
     if (!this.detail || this.saving) return;
+    const responsavel = this.actionDraft.responsavel_texto;
+    if (!responsavel || (!this.responsaveisDaAcao.includes(responsavel) && responsavel !== this.responsavelAnterior)) {
+      this.error = 'Selecione um responsável para a ação.';
+      return;
+    }
     const planId = this.detail.planejamento_id;
     const due = this.actionDraft.quando_fim;
     const editId = this.editActionId;

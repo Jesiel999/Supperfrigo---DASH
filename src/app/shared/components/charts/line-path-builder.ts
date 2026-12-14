@@ -1,33 +1,37 @@
 import { ChartGeometry } from './chart-geometry';
-import { PontoGrafico } from '../../models/graficos.models';
+import { PontoLinha } from '../../models/graficos.models';
 
 export class LinePathBuilder {
   constructor(private readonly geometry: ChartGeometry) {}
 
-  buildLine(pontos: PontoGrafico[], minVal: number, maxVal: number): string {
-    if (!pontos.length) return '';
-    return pontos
-      .map((p, i) => {
-        const x = this.geometry.toX(i, pontos.length);
-        const y = this.geometry.toY(p.valor, minVal, maxVal);
-        return `${i === 0 ? 'M' : 'L'}${x},${y}`;
-      })
-      .join(' ');
+  private segmentos(pontos: PontoLinha[], minVal: number, maxVal: number): [number, number][][] {
+    const segmentos: [number, number][][] = [];
+    let segmento: [number, number][] = [];
+    pontos.forEach((ponto, i) => {
+      if (ponto.valor === null) {
+        if (segmento.length) segmentos.push(segmento);
+        segmento = [];
+      } else {
+        segmento.push([this.geometry.toX(i, pontos.length), this.geometry.toY(ponto.valor, minVal, maxVal)]);
+      }
+    });
+    if (segmento.length) segmentos.push(segmento);
+    return segmentos;
   }
 
-  buildArea(pontos: PontoGrafico[], minVal: number, maxVal: number): string {
-    if (!pontos.length) return '';
-    const total = pontos.length;
+  buildLine(pontos: PontoLinha[], minVal: number, maxVal: number): string {
+    return this.segmentos(pontos, minVal, maxVal).map(segmento => {
+      if (segmento.length === 1) return `M${segmento[0]} L${segmento[0]}`;
+      return `M${segmento.join(' L')}`;
+    }).join(' ');
+  }
 
-    const linha = pontos
-      .map((p, i) => `${this.geometry.toX(i, total)},${this.geometry.toY(p.valor, minVal, maxVal)}`)
-      .join(' L');
-
-    // Baseline agora é a linha do ZERO (não mais o fundo do gráfico) —
-    // essencial para valores negativos: a área deles deve ir "para cima"
-    // até o zero, não até o chão do SVG.
+  buildArea(pontos: PontoLinha[], minVal: number, maxVal: number): string {
     const baseline = this.geometry.toY(0, minVal, maxVal);
-
-    return `M${linha} L${this.geometry.toX(total - 1, total)},${baseline} L${this.geometry.toX(0, total)},${baseline} Z`;
+    return this.segmentos(pontos, minVal, maxVal).map(segmento => {
+      const primeiro = segmento[0][0];
+      const ultimo = segmento[segmento.length - 1][0];
+      return `M${segmento.join(' L')} L${ultimo},${baseline} L${primeiro},${baseline} Z`;
+    }).join(' ');
   }
 }

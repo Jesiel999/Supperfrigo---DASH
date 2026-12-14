@@ -10,3 +10,6 @@ export interface PontoGrafico {
   data: string;
   valor: number;
 }
+
+export type PontoLinha = Omit<PontoGrafico, 'valor'> & { valor: number | null };
+export type SerieLinha = Omit<Serie, 'pontos'> & { pontos: PontoLinha[] };

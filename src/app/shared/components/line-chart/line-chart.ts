@@ -1,7 +1,7 @@
 import { Component, input, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LOCALE_ID } from '@angular/core';
-import { Serie, PontoGrafico } from '../../models/graficos.models';
+import { SerieLinha } from '../../models/graficos.models';
 import { ValueFormatterFactory } from '../../formaters/value-formaters';
 import { ChartGeometry } from '../charts/chart-geometry';
 import { LinePathBuilder } from '../charts/line-path-builder';
@@ -15,6 +15,8 @@ interface PontoHover {
   valor: number;
   formatador: 'currency' | 'number' | 'percent';
 }
+
+const EIXO_NUMERICO = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 2 });
 
 @Component({
   selector: 'app-line-chart',
@@ -129,15 +131,11 @@ interface PontoHover {
 
         @if (hoverIndex() !== null) {
           @for (s of visiveis(); track s.id) {
-            <circle
-              [attr.cx]="getX(hoverIndex()!)"
-              [attr.cy]="getY(s.pontos[hoverIndex()!]?.valor ?? 0)"
-              r="4"
-              [attr.fill]="s.cor"
-              class="dot-ring"
-              stroke-width="1.5"
-              pointer-events="none"
-            />
+            @let valor = s.pontos[hoverIndex()!]?.valor;
+            @if (valor != null) {
+              <circle [attr.cx]="getX(hoverIndex()!)" [attr.cy]="getY(valor)"
+                r="4" [attr.fill]="s.cor" class="dot-ring" stroke-width="1.5" pointer-events="none" />
+            }
           }
         }
       </svg>
@@ -201,7 +199,7 @@ interface PontoHover {
   `],
 })
 export class LineChartComponent {
-  readonly series = input.required<Serie[]>();
+  readonly series = input.required<SerieLinha[]>();
 
   /**
    * Habilita o seletor de séries (multi-select). Desligado por padrão: só os gráficos que
@@ -214,14 +212,15 @@ export class LineChartComponent {
   /** true = a lista do seletor mostra "id | nome" (ex.: "3.3.1.01 | Aluguel"), como no filtro de pessoas. */
   readonly idNaOpcao = input<boolean>(false);
   readonly eixoPercentual = input(false);
+  readonly eixoNumerico = input(false);
 
   private static readonly LIMITE_MAX = 12;
 
   private readonly idsEscolhidos = signal<ReadonlySet<string>>(new Set());
 
   /** Séries da maior para a menor (soma do valor absoluto). */
-  private readonly ranqueadas = computed((): Serie[] => {
-    const total = (s: Serie) => s.pontos.reduce((a, p) => a + Math.abs(p.valor), 0);
+  private readonly ranqueadas = computed((): SerieLinha[] => {
+    const total = (s: SerieLinha) => s.pontos.reduce((a, p) => a + Math.abs(p.valor ?? 0), 0);
     return [...this.series()].sort((a, b) => total(b) - total(a));
   });
 
@@ -238,7 +237,7 @@ export class LineChartComponent {
   });
 
   /** Séries que o gráfico mostra (antes dos cliques de "remover"). */
-  protected readonly selecionadas = computed((): Serie[] => {
+  protected readonly selecionadas = computed((): SerieLinha[] => {
     if (!this.seletorSeries()) return this.series();
     const escolhidos = this.idsEscolhidos();
     if (escolhidos.size === 0) return this.ranqueadas().slice(0, this.limitePadrao());
@@ -300,7 +299,7 @@ export class LineChartComponent {
   // ─── Escala cobre [min, max] das séries VISÍVEIS (remover uma série reescala o gráfico) ───
   private readonly faixa = computed(() => {
     if (this.eixoPercentual()) return { min: 0, max: 100 };
-    const todos = this.visiveis().flatMap(s => s.pontos.map(p => p.valor));
+    const todos = this.visiveis().flatMap(s => s.pontos.map(p => p.valor).filter(v => v !== null));
     const min = Math.min(...todos, 0);
     let max = Math.max(...todos, 0);
     if (max === min) max = min + 1; // evita divisão por zero na escala
@@ -322,7 +321,9 @@ export class LineChartComponent {
       const valor = min + (max - min) * s;
       return {
         y: this.geometry.toY(valor, min, max),
-        label: this.eixoPercentual() ? Math.round(valor) + '%' : Math.round(valor) === 0 ? '0' : Math.round(valor / 1000) + 'K',
+        label: this.eixoPercentual() ? Math.round(valor) + '%'
+          : this.eixoNumerico() ? EIXO_NUMERICO.format(valor)
+          : Math.round(valor) === 0 ? '0' : Math.round(valor / 1000) + 'K',
       };
     });
   });
@@ -378,14 +379,12 @@ export class LineChartComponent {
   protected readonly hoverPontos = computed((): PontoHover[] => {
     const idx = this.hoverIndex();
     if (idx === null) return [];
-    return this.visiveis().map(s => ({
-      data: s.pontos[idx]?.data ?? '',
-      serieId: s.id,
-      serieLabel: s.label,
-      serieCor: s.cor,
-      valor: s.pontos[idx]?.valor ?? 0,
-      formatador: s.formatador,
-    }));
+    return this.visiveis().flatMap(s => {
+      const ponto = s.pontos[idx];
+      if (!ponto || ponto.valor === null) return [];
+      return [{ data: ponto.data, serieId: s.id, serieLabel: s.label, serieCor: s.cor,
+        valor: ponto.valor, formatador: s.formatador }];
+    });
   });
 
   onMouseMove(event: MouseEvent) {

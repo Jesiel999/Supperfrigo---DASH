@@ -118,13 +118,31 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
                   <td class="mono muted">{{ formatarDataAcesso(u.ultimo_acesso) }}</td>
                   <td>
                     <div class="act-row">
-                      <button class="btn-icon" title="Editar" (click)="editarUsuario(u)">✏️</button>
-                      <button class="btn-icon" (click)="abrirAcessosTenant(u)">Acesso a tenants</button>
-                      <button class="btn-icon" title="Resetar senha" (click)="resetSenha(u)">🔑</button>
-                      @if (u.ativo) {
-                        <button type="button" class="btn-icon" [disabled]="enviandoAcesso() !== null"
-                          (click)="enviarAcesso(u)">{{ enviandoAcesso() === u.id ? 'Enviando…' : 'Enviar acesso' }}</button>
-                      }
+                      <div class="act-group">
+                        <button type="button" class="btn-icon" title="Editar usuário"
+                          aria-label="Editar usuário" (click)="editarUsuario(u)">✏️</button>
+                        <button type="button" class="btn-icon" title="Redefinir senha"
+                          aria-label="Redefinir senha" (click)="resetSenha(u)">🔑</button>
+                      </div>
+                      <div class="act-group">
+                        <button type="button" class="btn-acesso" (click)="abrirAcessosTenant(u)">
+                          <span class="action-glyph action-glyph--tenants" aria-hidden="true"></span>
+                          Acesso a tenants
+                        </button>
+                        @if (u.ativo) {
+                          <button type="button" class="btn-acesso btn-acesso--envio"
+                            [disabled]="enviandoAcesso() !== null" [attr.aria-busy]="enviandoAcesso() === u.id"
+                            (click)="enviarAcesso(u)">
+                            @if (enviandoAcesso() === u.id) {
+                              <span class="spin" aria-hidden="true"></span>
+                              Enviando…
+                            } @else {
+                              <span class="action-glyph action-glyph--mail" aria-hidden="true"></span>
+                              Enviar acesso
+                            }
+                          </button>
+                        }
+                      </div>
                     </div>
                   </td>
                 </tr>
@@ -443,10 +461,55 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
     .status-text{font-size:12px;color:var(--muted)}
     .status-text.ativo{color:#34d399}
 
-    .act-row{display:flex;gap:5px}
-    .btn-icon{width:28px;height:28px;border-radius:6px;border:1px solid var(--border);background:rgba(255,255,255,.05);cursor:pointer;font-size:13px;transition:background .15s}
-    .btn-icon:hover{background:rgba(255,255,255,.1)}
-    .btn-icon.danger:hover{background:rgba(244,63,94,.15)}
+    .act-row, .act-group { display: flex; align-items: center; flex-wrap: wrap; }
+    .act-row { gap: 8px 12px; }
+    .act-group { gap: 6px; }
+
+    .btn-icon, .btn-acesso {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 36px; border: 1px solid var(--border); border-radius: 8px;
+      background: var(--tint-1); color: var(--text);
+      cursor: pointer; transition: background .15s, border-color .15s, color .15s;
+    }
+    .btn-icon { flex: 0 0 36px; width: 36px; padding: 0; font-size: 13px; }
+    .btn-acesso {
+      gap: 7px; padding: 0 10px; white-space: nowrap;
+      font: 600 12px/1.2 'Outfit', sans-serif;
+    }
+    .btn-icon:hover, .btn-acesso:hover:not(:disabled) {
+      background: var(--tint-3); border-color: var(--border-strong);
+    }
+    .btn-icon:focus-visible, .btn-acesso:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .btn-acesso--envio {
+      min-width: 116px; background: var(--accent-soft); color: var(--accent);
+      border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+    }
+    .btn-acesso--envio:hover:not(:disabled) {
+      background: var(--accent); border-color: var(--accent); color: var(--accent-contrast);
+    }
+    .btn-acesso:disabled { opacity: .62; cursor: wait; }
+    .btn-acesso[aria-busy='true'] { opacity: 1; }
+    .btn-acesso .spin { border-color: currentColor; border-right-color: transparent; }
+
+    .action-glyph { position: relative; flex: 0 0 16px; width: 16px; height: 16px; }
+    .action-glyph--tenants::before {
+      content: ''; position: absolute; top: 2px; left: 2px; width: 5px; height: 5px;
+      border-radius: 1px; background: currentColor; box-shadow: 7px 0, 0 7px, 7px 7px;
+    }
+    .action-glyph--mail::before {
+      content: ''; position: absolute; inset: 3px 0; border: 1.5px solid currentColor; border-radius: 2px;
+    }
+    .action-glyph--mail::after {
+      content: ''; position: absolute; top: 2px; left: 4px; width: 8px; height: 8px;
+      border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+      transform: rotate(45deg);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .btn-icon, .btn-acesso { transition: none; }
+      .btn-acesso .spin { animation: none; }
+    }
 
     /* Modal */
     .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px}

@@ -1,0 +1,193 @@
+.avaliacao-panel {
+  display: grid;
+  gap: 16px;
+}
+
+.avaliacao-header, .avaliacao-grupo-header, .avaliacao-acoes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.avaliacao-header, .avaliacao-acoes {
+  flex-wrap: wrap;
+}
+
+.avaliacao-header {
+  justify-content: space-between;
+}
+
+.avaliacao-header h3, .avaliacao-grupo-header h4 {
+  margin: 0;
+}
+
+.swot-matrix, .retro-paineis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+[data-tom='forca'], [data-tom='sucesso'] { --avaliacao-tom: var(--plan-positive); }
+[data-tom='fraqueza'], [data-tom='falha'] { --avaliacao-tom: var(--plan-negative); }
+[data-tom='oportunidade'] { --avaliacao-tom: var(--plan-info); }
+[data-tom='ameaca'], [data-tom='em_andamento'] { --avaliacao-tom: var(--plan-warning); }
+
+.avaliacao-grupo {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--plan-surface);
+  border: 1px solid var(--plan-line);
+  border-block-start: 3px solid var(--avaliacao-tom);
+  border-radius: 12px;
+}
+
+.avaliacao-grupo-header {
+  flex-wrap: wrap;
+  padding: 13px 14px;
+  background: color-mix(in srgb, var(--avaliacao-tom) 10%, var(--plan-surface));
+  border-block-end: 1px solid var(--plan-line);
+}
+
+.avaliacao-grupo-header h4 {
+  color: var(--plan-text);
+  font-size: 16px;
+}
+
+.avaliacao-grupo-header small {
+  color: var(--plan-muted);
+  font-size: 11px;
+}
+
+.avaliacao-icone {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--avaliacao-tom) 15%, var(--plan-card));
+  color: var(--avaliacao-tom);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.avaliacao-contagem, .retro-confirmada {
+  border: 1px solid var(--plan-line);
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: var(--plan-card);
+  color: var(--plan-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.avaliacao-contagem {
+  margin-inline-start: auto;
+}
+
+.avaliacao-lista {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+}
+
+.avaliacao-item, .avaliacao-vazio {
+  min-width: 0;
+  border: 1px solid var(--plan-line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+
+.avaliacao-item {
+  display: grid;
+  gap: 9px;
+  background: var(--plan-card);
+}
+
+.avaliacao-item p {
+  margin: 0;
+  color: var(--plan-text);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.avaliacao-vazio {
+  border-style: dashed;
+  color: var(--plan-muted);
+  font-size: 12px;
+}
+
+.retro-paineis .avaliacao-item {
+  border-inline-start: 3px solid var(--avaliacao-tom);
+}
+
+.retro-em-edicao {
+  outline: 2px solid var(--avaliacao-tom);
+  outline-offset: 1px;
+}
+
+.swot-adicionar > summary, .swot-editar > summary {
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.swot-editar[open] {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+.swot-impacto {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 5px;
+  color: var(--plan-muted);
+  font-size: 11px;
+}
+
+.swot-impacto meter {
+  width: 42px;
+  height: 9px;
+}
+
+.swot-impacto meter::-webkit-meter-optimum-value {
+  background: var(--avaliacao-tom);
+}
+
+.avaliacao-form {
+  display: grid;
+  gap: 10px;
+  margin-block-start: 8px;
+  padding: 12px;
+  border: 1px solid var(--plan-line);
+  border-radius: 10px;
+  background: var(--plan-surface);
+}
+
+.retro-form {
+  margin: 0;
+  grid-template-columns: minmax(120px, .3fr) minmax(0, 1fr);
+  border-inline-start: 3px solid var(--avaliacao-tom);
+}
+
+.swot-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.avaliacao-form .largura-total {
+  grid-column: 1 / -1;
+}
+
+.avaliar-excluir {
+  color: var(--plan-negative);
+}
+
+@media (max-width: 700px) {
+  .swot-matrix, .retro-paineis, .retro-form, .swot-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
