@@ -67,12 +67,6 @@ interface Painel {
     media_primeira_resposta_segundos: number | null;
     media_resolucao_segundos: number | null;
     percentual_dentro_prazo: number | null;
-    taxa_recorrencia: number | null;
-    recorrentes: number;
-    media_satisfacao: number | null;
-    avaliacoes: number;
-    melhorias_abertas: number;
-    melhorias_concluidas: number;
     por_tipo: DistribuicaoChamados[];
     por_prioridade: DistribuicaoChamados[];
     por_servico: DistribuicaoChamados[];
@@ -141,12 +135,6 @@ export class ChamadosGeralComponent implements OnInit {
       descricao: 'Considera os chamados resolvidos ou concluídos com prazo calculado. O prazo parte da abertura e usa assunto e prioridade, ou tipo de solicitação e prioridade na TI. A jornada é de segunda a sexta das 08h às 12h e das 13h30 às 18h, e aos sábados das 08h às 12h.' },
     { icone: '⚠️', titulo: 'Chamados atrasados',
       descricao: 'Inclui chamados pendentes com prazo vencido e chamados atendidos após o prazo. Sem uma regra aplicável, o chamado fica sem prazo de resolução no painel.' },
-    { icone: '🔁', titulo: 'Taxa de recorrência',
-      descricao: 'Mede as ocorrências após a primeira para a mesma unidade, departamento e serviço entre os chamados identificados no recorte. Indica possíveis repetições por categoria.' },
-    { icone: '⭐', titulo: 'Satisfação dos usuários',
-      descricao: 'Média das notas efetivamente registradas no Sults. Chamados sem avaliação ficam fora da média.' },
-    { icone: '🛠️', titulo: 'Melhorias abertas e concluídas',
-      descricao: 'Conta os chamados identificados como Melhoria no período de abertura e informa quantos deles já estão concluídos.' },
   ];
 
   readonly colunas: ColDef<Chamado>[] = [
@@ -301,10 +289,6 @@ export class ChamadosGeralComponent implements OnInit {
 
   percentual(valor: number | null): string {
     return valor == null ? '—' : `${PERCENTUAL.format(valor)}%`;
-  }
-
-  nota(valor: number | null): string {
-    return valor == null ? '—' : PERCENTUAL.format(valor);
   }
 
   fimDaPagina(total: number): number {

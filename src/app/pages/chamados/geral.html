@@ -75,21 +75,6 @@
       <app-kpi-card label="Tempo médio de resolução" icon="⏳" variant="info"
         [value]="dados.indicadores.media_resolucao_segundos"
         [textoValor]="duracao(dados.indicadores.media_resolucao_segundos)" [showDelta]="false" />
-      <app-kpi-card label="Taxa de recorrência" icon="🔁" variant="warning"
-        [value]="dados.indicadores.taxa_recorrencia"
-        [textoValor]="percentual(dados.indicadores.taxa_recorrencia)" [showDelta]="false" />
-      <div class="kpi-com-amostra">
-        <app-kpi-card label="Satisfação dos usuários" icon="⭐" variant="success"
-          [value]="dados.indicadores.media_satisfacao"
-          [textoValor]="nota(dados.indicadores.media_satisfacao)" [showDelta]="false" />
-        <p class="amostra-nota">
-          {{ dados.indicadores.avaliacoes === 1 ? '1 avaliação' : dados.indicadores.avaliacoes + ' avaliações' }}
-        </p>
-      </div>
-      <app-kpi-card label="Melhorias abertas" icon="🛠️" variant="info"
-        [value]="dados.indicadores.melhorias_abertas" [isCurrency]="false" [showDelta]="false" />
-      <app-kpi-card label="Melhorias concluídas" icon="🏁" variant="success"
-        [value]="dados.indicadores.melhorias_concluidas" [isCurrency]="false" [showDelta]="false" />
     </div>
 
     <div class="distribuicoes">
