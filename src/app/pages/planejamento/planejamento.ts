@@ -4,6 +4,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { AjudaPlanejamentoComponent } from './ajuda-planejamento';
 import { MetaPeriodosComponent } from './meta-periodos';
 import { CartaoAcaoComponent } from './cartao-acao';
 import { HistoricoAcaoComponent } from './historico-acao';
@@ -21,7 +22,7 @@ interface Target { meta_id: number; nome: string; tipo: string; unidade: string;
 interface Assessment { swot_id?: number; quadrante?: string; descricao: string; categoria?: string; impacto?: number; }
 interface RetrospectiveDraft { tipo: 'falha' | 'sucesso' | 'em_andamento'; descricao: string; }
 interface RetrospectiveEntry extends RetrospectiveDraft { retrospectiva_id: number; }
-interface Task { tarefa_id: number; nome: string; status: string; progresso_pct: number; vencimento: string | null; }
+interface Task { tarefa_id: number; nome: string; descricao: string | null; status: string; progresso_pct: number; vencimento: string | null; }
 interface Action { por_que:string; onde:string; quando_inicio:string; responsavel_texto:string; como:string; kpi_id: number | null; acao_id: number; o_que: string; status: string; progresso_pct: number; quando_fim: string; custo_previsto: number; custo_realizado: number; despesa_prevista: number; despesa_realizada: number; tarefas: Task[]; }
 type PlanDetail = Omit<Plan, 'objetivos'> & { metas: Target[]; objetivos: Goal[]; swot: Assessment[]; retrospectiva: RetrospectiveEntry[]; retrospectiva_confirmada: boolean; data_referencia: string };
 type ProgressGroup = 'empresa' | 'filial' | 'responsavel';
@@ -31,7 +32,8 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
   selector: 'app-planejamento-anual',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, MetaPeriodosComponent, CartaoAcaoComponent,
-    HistoricoAcaoComponent, HistoricoProgressoComponent, CdkDrag, CdkDragHandle, CdkDropList, CdkDropListGroup],
+    AjudaPlanejamentoComponent, HistoricoAcaoComponent, HistoricoProgressoComponent,
+    CdkDrag, CdkDragHandle, CdkDropList, CdkDropListGroup],
   template: `
         <div class="layout">
     <div class="main">
@@ -42,6 +44,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
           <div class="detail-actions">
             <a class="secondary" routerLink="/planejamento-gerencial">Acompanhamento gerencial</a>
             <button *ngIf="editableScopes.length" class="primary" (click)="openPlanForm()">＋ Novo planejamento</button>
+            <app-ajuda-planejamento />
           </div>
         </div>
 
@@ -174,7 +177,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
                 <h5>Fases da ação</h5>
                 <label *ngFor="let t of a.tarefas" class="task-row">
                   <input type="checkbox" [disabled]="!editableDetail" [checked]="t.status==='concluida'" (change)="toggleTask(t)">
-                  <span>{{ t.nome }}</span><small>{{ t.status==='concluida'?'Concluída':'Em aberto' }}</small>
+                  <span>{{ t.descricao || t.nome }}</span><small>{{ t.status==='concluida'?'Concluída':'Em aberto' }}</small>
                 </label>
                 <form *ngIf="editableDetail" class="inline-form task-form" (ngSubmit)="createActionTask(a)">
                   <input name="task-{{a.acao_id}}" [(ngModel)]="taskNames[a.acao_id]" placeholder="Etapa executável" required minlength="2">
@@ -213,7 +216,10 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
         <label>Quando começa?<input name="quando_inicio" [(ngModel)]="actionDraft.quando_inicio" required type="date"></label>
         <label>Quando termina?<input name="quando_fim" [(ngModel)]="actionDraft.quando_fim"
           [readonly]="editActionDue !== null && isClosed(editActionDue)" required type="date"></label>
-        <label>Como será feito?<textarea name="como" [(ngModel)]="actionDraft.como" required></textarea></label>
+        <label>Como será feito?<textarea name="como" [(ngModel)]="actionDraft.como"
+          aria-describedby="dica-etapas-kanban" required></textarea>
+          <small id="dica-etapas-kanban">Numere os passos (1-, 2-, 3-) para gerar etapas no Kanban.</small>
+        </label>
         <label>Custo previsto (R$)<input name="custo_previsto" [(ngModel)]="actionDraft.custo_previsto" type="number" min="0" step="0.01" required></label>
         <label>Despesa prevista (R$)<input name="despesa_prevista" [(ngModel)]="actionDraft.despesa_prevista" type="number" min="0" step="0.01" required></label>
         <footer>
@@ -350,8 +356,6 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
                   <b>{{ k.origem_progresso==='execucao'?'progresso pela execução':'lançar valor' }}</b>
                   <button *ngIf="editableDetail" type="button" class="secondary small" [disabled]="saving" (click)="deleteKpi(g,k)">Excluir KPI</button>
                 </div></div><form *ngIf="editableDetail && k.origem_progresso!=='execucao'" class="measure-row" (ngSubmit)="recordKpi(k)"><input type="number" name="actual-{{k.kpi_id}}" [(ngModel)]="kpiActuals[k.kpi_id]" placeholder="Valor atual"><button class="secondary small">Registrar medição</button></form></div>
-
-                <form *ngIf="editableDetail" class="quarter-progress" (ngSubmit)="updateGoalQuarter(g)"><span>Avanço trimestral do objetivo</span><select name="goal-quarter-{{g.objetivo_id}}" [(ngModel)]="quarterDraft(g.objetivo_id).trimestre"><option [ngValue]="1">Q1</option><option [ngValue]="2">Q2</option><option [ngValue]="3">Q3</option><option [ngValue]="4">Q4</option></select><input name="goal-progress-{{g.objetivo_id}}" type="number" min="0" max="100" [(ngModel)]="quarterDraft(g.objetivo_id).progresso_pct" placeholder="%" required><input name="goal-delivery-{{g.objetivo_id}}" [(ngModel)]="quarterDraft(g.objetivo_id).descricao_entrega" placeholder="Entrega prevista"><button class="secondary small">Salvar trimestre</button></form>
 
                 <form *ngIf="editableDetail && childBranchPlans.length" class="measure-row" (ngSubmit)="deployGoal(g, branch.value)">
                   <label>Desdobrar objetivo para a filial<select #branch required>
@@ -599,8 +603,6 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
     .measure-row input { flex: 1 1 180px; }
     .entry-form, .assessment-form { display: grid; gap: 12px; margin-top: 14px; padding: 16px; border: 1px solid var(--plan-line); border-radius: 11px; background: var(--plan-bg); }
     .entry-form > b { color: var(--plan-text); }
-    .quarter-progress { display: grid; grid-template-columns: 1fr auto minmax(80px, .45fr) minmax(140px, 1fr) auto; align-items: center; gap: 9px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--plan-line); }
-    .quarter-progress > span { color: var(--plan-muted); font-size: 13px; }
     .muted { margin-top: 13px; color: var(--plan-muted); }
 
     .target-grid { display: grid; gap: 14px; margin-bottom: 16px; }
@@ -695,9 +697,6 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
       .detail-grid { grid-template-columns: minmax(0, 1fr); }
       .side-panel { position: static; }
       .quarter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .quarter-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .quarter-progress > span { grid-column: 1 / -1; }
-      .quarter-progress > button { grid-column: 1 / -1; }
       .kanban { display: flex; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; }
       .kanban-column { flex: 0 0 min(82vw, 330px); scroll-snap-align: start; }
     }
@@ -847,7 +846,6 @@ export class PlanejamentoAnualComponent implements OnInit {
   targetActuals: Record<string, number> = {};
   kpiActuals: Record<number, number> = {};
   actionActuals: Record<string, number> = {};
-  quarterDrafts: Record<number, { trimestre: number; progresso_pct: number; descricao_entrega: string }> = {};
   targetDraft = { nome: '', tipo: 'receita', unidade: 'R$', valor_anual: 0, trimestres: [0, 0, 0, 0] };
   retroDraft: RetrospectiveDraft = { tipo: 'falha', descricao: '' };
   retroEditId: number | null = null;
@@ -1243,16 +1241,6 @@ export class PlanejamentoAnualComponent implements OnInit {
     this.http.post(`${this.base}/plans/${this.detail.planejamento_id}/swot`, this.swotDraft).subscribe({ next: () => { this.swotDraft = { quadrante: 'forca', categoria: '', descricao: '', impacto: null }; this.refreshDetail(); }, error: e => this.handleError(e) });
   }
 
-  quarterDraft(goalId: number): { trimestre: number; progresso_pct: number; descricao_entrega: string } {
-    return this.quarterDrafts[goalId] ?? (this.quarterDrafts[goalId] = { trimestre: 1, progresso_pct: 0, descricao_entrega: '' });
-  }
-
-  updateGoalQuarter(goal: Goal): void {
-    const draft = this.quarterDrafts[goal.objetivo_id];
-    if (!draft) return;
-    this.http.put(`${this.base}/goals/${goal.objetivo_id}/quarters/${draft.trimestre}`, draft).subscribe({ next: () => this.refreshDetail(), error: e => this.handleError(e) });
-  }
-
   editActionId:number|null=null;
   editActionDue: string | null = null;
   startAction(g:Goal,a?:Action):void {
@@ -1307,9 +1295,23 @@ export class PlanejamentoAnualComponent implements OnInit {
     this.http.put(this.base+'/plans/'+this.detail!.planejamento_id+'/swot/'+item.swot_id,{quadrante,descricao,categoria,impacto:impacto?Number(impacto):null}).subscribe({next:()=>this.refreshDetail(),error:e=>this.handleError(e)});
   }
   createAction(goal: Goal): void {
+    if (!this.detail || this.saving) return;
+    const planId = this.detail.planejamento_id;
+    const due = this.actionDraft.quando_fim;
+    const editId = this.editActionId;
     this.saving = true;
-    (this.editActionId ? this.http.put(this.base+"/plans/"+this.detail!.planejamento_id+"/actions/"+this.editActionId,this.actionDraft) : this.http.post(this.base+"/goals/"+goal.objetivo_id+"/actions",this.actionDraft)).subscribe({
-      next: () => { this.actionDraft = { kpi_id: null, o_que: '', por_que: '', onde: '', quando_inicio: '', quando_fim: '', responsavel_texto: '', como: '', custo_previsto: 0, despesa_prevista: 0 }; this.actionOpenFor = null; this.saving = false; this.refreshDetail(); },
+    const save = editId
+      ? this.http.put(`${this.base}/plans/${planId}/actions/${editId}`, this.actionDraft)
+      : this.http.post(`${this.base}/goals/${goal.objetivo_id}/actions`, this.actionDraft);
+    save.subscribe({
+      next: () => {
+        this.saving = false;
+        if (this.detail?.planejamento_id !== planId) return;
+        this.actionOpenFor = null;
+        this.boardYear = Number(due.slice(0, 4));
+        this.boardQuarter = this.quarterOf(due);
+        this.refreshDetail();
+      },
       error: e => { this.saving = false; this.handleError(e); },
     });
   }
