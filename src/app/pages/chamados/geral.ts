@@ -61,15 +61,17 @@ interface Painel {
   itens: Chamado[];
   opcoes: Record<Exclude<Filtro, 'etiqueta1'>, FiltroOpcao<string | number>[]>;
   indicadores: {
-    total_abertos: number;
-    pendentes: number;
+    total_abertos?: number;
+    pendentes?: number;
     atrasados: number;
     media_primeira_resposta_segundos: number | null;
-    media_resolucao_segundos: number | null;
+    media_resolucao_segundos?: number | null;
     percentual_dentro_prazo: number | null;
-    por_tipo: DistribuicaoChamados[];
-    por_prioridade: DistribuicaoChamados[];
-    por_servico: DistribuicaoChamados[];
+    com_prazo?: number;
+    atendidos_com_prazo?: number;
+    por_tipo?: DistribuicaoChamados[];
+    por_prioridade?: DistribuicaoChamados[];
+    por_servico?: DistribuicaoChamados[];
   };
 }
 
@@ -114,6 +116,15 @@ export class ChamadosGeralComponent implements OnInit {
   readonly selecionados = signal(filtrosVazios());
   inicio = '';
   fim = '';
+
+  readonly indicadoresIncompletos = computed(() => {
+    const indicadores = this.painel()?.indicadores;
+    return !!indicadores && (
+      indicadores.total_abertos == null || indicadores.pendentes == null ||
+      indicadores.media_resolucao_segundos === undefined ||
+      !indicadores.por_tipo || !indicadores.por_prioridade || !indicadores.por_servico
+    );
+  });
 
   readonly distribuicoes = computed(() => {
     const indicadores = this.painel()?.indicadores;

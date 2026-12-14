@@ -59,11 +59,14 @@
   @if (carregando()) { <p class="mensagem" role="status">Carregando chamados…</p> }
 
   @if (painel(); as dados) {
+    @if (indicadoresIncompletos()) {
+      <p class="mensagem" role="status">A API de Chamados precisa ser atualizada para exibir todos os indicadores.</p>
+    }
     <div class="kpi-grid" [attr.aria-busy]="carregando()">
       <app-kpi-card label="Total de chamados abertos" icon="📥" variant="info"
-        [value]="dados.indicadores.total_abertos" [isCurrency]="false" [showDelta]="false" />
+        [value]="dados.indicadores.total_abertos ?? null" [isCurrency]="false" [showDelta]="false" />
       <app-kpi-card label="Chamados pendentes" icon="📋" variant="warning"
-        [value]="dados.indicadores.pendentes" [isCurrency]="false" [showDelta]="false" />
+        [value]="dados.indicadores.pendentes ?? null" [isCurrency]="false" [showDelta]="false" />
       <app-kpi-card label="Chamados atrasados" icon="⚠️" variant="danger"
         [value]="dados.indicadores.atrasados" [isCurrency]="false" [showDelta]="false" />
       <app-kpi-card label="Cumprimento de SLA de resolução" icon="✅" variant="success"
@@ -73,9 +76,14 @@
         [value]="dados.indicadores.media_primeira_resposta_segundos"
         [textoValor]="duracao(dados.indicadores.media_primeira_resposta_segundos)" [showDelta]="false" />
       <app-kpi-card label="Tempo médio de resolução" icon="⏳" variant="info"
-        [value]="dados.indicadores.media_resolucao_segundos"
-        [textoValor]="duracao(dados.indicadores.media_resolucao_segundos)" [showDelta]="false" />
+        [value]="dados.indicadores.media_resolucao_segundos ?? null"
+        [textoValor]="duracao(dados.indicadores.media_resolucao_segundos ?? null)" [showDelta]="false" />
     </div>
+    @if (dados.total_disponivel > 0 && dados.indicadores.com_prazo === 0) {
+      <p class="mensagem" role="status">Nenhum chamado do recorte tem prazo de resolução calculado.</p>
+    } @else if (dados.indicadores.com_prazo && dados.indicadores.atendidos_com_prazo === 0) {
+      <p class="mensagem" role="status">O cumprimento de SLA será exibido quando houver chamados atendidos com prazo calculado.</p>
+    }
 
     <div class="distribuicoes">
       @for (grupo of distribuicoes(); track grupo.titulo) {
@@ -92,6 +100,8 @@
                 </li>
               }
             </ul>
+          } @else if (indicadoresIncompletos()) {
+            <p class="mensagem">Distribuição indisponível na versão atual da API.</p>
           } @else {
             <p class="mensagem">Nenhum chamado no recorte.</p>
           }
