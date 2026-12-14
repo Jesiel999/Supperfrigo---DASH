@@ -201,6 +201,9 @@ export class AuthService {
   temPermissao(recurso: RecursoSistema, acao: 'visualizar' | 'criar' | 'editar' | 'excluir' = 'visualizar'): boolean {
     const u = this._usuario();
     if (!u) return false;
+    if (recurso === 'chamados_geral' && acao === 'visualizar' && u.modulos_bi) {
+      return u.modulos_bi.includes(recurso);
+    }
     if (this.isAdmin()) return true;
 
     const acoes = u.permissoes?.[recurso] ?? [];

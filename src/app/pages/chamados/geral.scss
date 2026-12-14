@@ -21,7 +21,16 @@
 .btn-filtrar:hover:not(:disabled), .btn-ghost:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .5; cursor: not-allowed; }
 
-.kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 183px), 1fr)); gap: 16px; }
+.kpi-grid > * { min-width: 0; }
+.kpi-com-amostra { position: relative; }
+.amostra-nota { font-size: 11px; color: var(--muted); margin: 4px 0 0 3px; }
+.distribuicoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 252px), 1fr)); gap: 16px; }
+.lista-distribuicao { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.distribuicao-rotulo { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
+.distribuicao-rotulo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.distribuicao-trilha { height: 5px; margin-top: 5px; border-radius: 5px; overflow: hidden; background: var(--tint-2); }
+.distribuicao-trilha span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
 .card { min-width: 0; padding: 22px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
 .card-header, .paginacao, .paginacao-acoes { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .card-header { margin-bottom: 20px; }

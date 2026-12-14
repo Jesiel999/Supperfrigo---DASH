@@ -1,5 +1,5 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Component, DestroyRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CellClassParams, ColDef } from 'ag-grid-community';
 import { Subject, Subscription, debounceTime } from 'rxjs';
@@ -29,8 +29,6 @@ const PRIORIDADES = [
 type Prioridade = typeof PRIORIDADES[number]['chave'];
 
 interface Chamado {
-  tenant_id: number;
-  tenant_nome: string;
   codigo: number;
   titulo: string | null;
   situacao: number | null;
@@ -48,6 +46,13 @@ interface Chamado {
   atendido: string | null;
   atrasado: boolean;
   primeira_resposta_segundos: number | null;
+  resolucao_segundos: number | null;
+  sla_horas: number | null;
+}
+
+interface DistribuicaoChamados {
+  nome: string;
+  quantidade: number;
 }
 
 interface Painel {
@@ -56,9 +61,21 @@ interface Painel {
   itens: Chamado[];
   opcoes: Record<Exclude<Filtro, 'etiqueta1'>, FiltroOpcao<string | number>[]>;
   indicadores: {
-    media_primeira_resposta_segundos: number | null;
-    percentual_dentro_prazo: number | null;
+    total_abertos: number;
+    pendentes: number;
     atrasados: number;
+    media_primeira_resposta_segundos: number | null;
+    media_resolucao_segundos: number | null;
+    percentual_dentro_prazo: number | null;
+    taxa_recorrencia: number | null;
+    recorrentes: number;
+    media_satisfacao: number | null;
+    avaliacoes: number;
+    melhorias_abertas: number;
+    melhorias_concluidas: number;
+    por_tipo: DistribuicaoChamados[];
+    por_prioridade: DistribuicaoChamados[];
+    por_servico: DistribuicaoChamados[];
   };
 }
 
@@ -104,20 +121,36 @@ export class ChamadosGeralComponent implements OnInit {
   inicio = '';
   fim = '';
 
+  readonly distribuicoes = computed(() => {
+    const indicadores = this.painel()?.indicadores;
+    return [
+      { titulo: 'Chamados por tipo', itens: indicadores?.por_tipo ?? [] },
+      { titulo: 'Chamados por prioridade', itens: indicadores?.por_prioridade ?? [] },
+      { titulo: 'Chamados por serviço', itens: indicadores?.por_servico ?? [] },
+    ].map(grupo => ({ ...grupo, total: grupo.itens.reduce((total, item) => total + item.quantidade, 0) }));
+  });
+
   readonly ajuda = [
-    { icone: '⏱️', titulo: 'Média de primeira resposta',
-      descricao: 'Tempo médio entre a abertura e a primeira resposta registrada no Sults.' },
-    { icone: '✅', titulo: 'Atendidos dentro do prazo',
-      descricao: 'Proporção dos chamados resolvidos ou concluídos com prazo que foram atendidos até o vencimento.' },
+    { icone: '📥', titulo: 'Volume e pendências',
+      descricao: 'O período seleciona os chamados pela data de abertura. Pendentes são os chamados novos, em andamento ou aguardando atendimento ou retorno.' },
+    { icone: '🏷️', titulo: 'Tipo, prioridade e serviço',
+      descricao: 'O serviço usa o assunto cadastrado no Sults. No ranking de serviços, os dez mais demandados aparecem individualmente.' },
+    { icone: '⏱️', titulo: 'Primeira resposta e resolução',
+      descricao: 'As médias usam o tempo corrido entre a abertura e a primeira resposta ou resolução registrada. Quando falta a data de resolução, usa-se a data de conclusão.' },
+    { icone: '✅', titulo: 'Cumprimento de SLA',
+      descricao: 'Considera os chamados resolvidos ou concluídos com prazo calculado. O prazo parte da abertura e usa assunto e prioridade, ou tipo de solicitação e prioridade na TI. A jornada é de segunda a sexta das 08h às 12h e das 13h30 às 18h, e aos sábados das 08h às 12h.' },
     { icone: '⚠️', titulo: 'Chamados atrasados',
-      descricao: 'Soma dos chamados em aberto com prazo vencido e dos chamados atendidos após o vencimento.' },
-    { icone: '📅', titulo: 'Período e prazo',
-      descricao: 'O período filtra pela data de abertura. O CORUJA calcula o vencimento desde a abertura em horas de expediente. A regra usa assunto e prioridade ou, na TI, as etiquetas de tipo e prioridade.' },
+      descricao: 'Inclui chamados pendentes com prazo vencido e chamados atendidos após o prazo. Sem uma regra aplicável, o chamado fica sem prazo de resolução no painel.' },
+    { icone: '🔁', titulo: 'Taxa de recorrência',
+      descricao: 'Mede as ocorrências após a primeira para a mesma unidade, departamento e serviço entre os chamados identificados no recorte. Indica possíveis repetições por categoria.' },
+    { icone: '⭐', titulo: 'Satisfação dos usuários',
+      descricao: 'Média das notas efetivamente registradas no Sults. Chamados sem avaliação ficam fora da média.' },
+    { icone: '🛠️', titulo: 'Melhorias abertas e concluídas',
+      descricao: 'Conta os chamados identificados como Melhoria no período de abertura e informa quantos deles já estão concluídos.' },
   ];
 
   readonly colunas: ColDef<Chamado>[] = [
     colTexto<Chamado>('codigo', 'Código', { width: 126 }),
-    colTexto<Chamado>('tenant_nome', 'Tenant', { minWidth: 145 }),
     colTexto<Chamado>('titulo', 'Chamado', { minWidth: 250, flex: 1, tooltipField: 'titulo' }),
     this.colunaFormatada('aberto', 'Aberto em', 146, valor => this.data(valor)),
     colTexto<Chamado>('departamento', 'Departamento', { minWidth: 145 }),
@@ -130,9 +163,12 @@ export class ChamadosGeralComponent implements OnInit {
     this.colunaFormatada('etiqueta1', 'Etiqueta 1', 112,
       valor => PRIORIDADES.find(prioridade => prioridade.chave === valor)?.nome ?? '—'),
     this.colunaFormatada('primeira_resposta_segundos', 'Primeira resposta', 158, valor => this.duracao(valor)),
-    this.colunaFormatada('prazo', 'Prazo', 146, valor => this.data(valor)),
+    this.colunaFormatada('resolucao_segundos', 'Tempo de resolução', 168, valor => this.duracao(valor)),
+    this.colunaFormatada('sla_horas', 'SLA de resolução', 164,
+      valor => this.duracao(valor === null || valor === undefined ? null : valor * 3600)),
+    this.colunaFormatada('prazo', 'Vencimento do SLA', 169, valor => this.data(valor)),
     this.colunaFormatada('fonte_prazo', 'Origem do prazo', 142,
-      valor => valor === 'regra_ti' ? 'Regra de TI' : valor === 'regra' ? 'Regra de SLA' : '—'),
+      valor => valor === 'regra_ti' ? 'Tipo e prioridade (TI)' : valor === 'regra' ? 'Assunto e prioridade' : '—'),
     this.colunaFormatada('situacao', 'Situação', 168, valor => valor ? SITUACOES[valor] ?? '—' : '—'),
     this.colunaFormatada('atendido', 'Atendido em', 146, valor => this.data(valor)),
     {
@@ -256,7 +292,7 @@ export class ChamadosGeralComponent implements OnInit {
   }
 
   duracao(segundos: number | null): string {
-    if (segundos === null) return '—';
+    if (segundos == null) return '—';
     if (segundos < 60) return segundos > 0 ? 'Menos de 1 min' : '0 min';
     const minutos = Math.round(segundos / 60);
     const horas = Math.floor(minutos / 60);
@@ -264,7 +300,11 @@ export class ChamadosGeralComponent implements OnInit {
   }
 
   percentual(valor: number | null): string {
-    return valor === null ? '—' : `${PERCENTUAL.format(valor)}%`;
+    return valor == null ? '—' : `${PERCENTUAL.format(valor)}%`;
+  }
+
+  nota(valor: number | null): string {
+    return valor == null ? '—' : PERCENTUAL.format(valor);
   }
 
   fimDaPagina(total: number): number {
