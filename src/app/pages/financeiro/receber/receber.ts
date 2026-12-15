@@ -3,7 +3,6 @@ import { CommonModule } from '@angular/common';
 import { ReceberService } from '../../../shared/services/financeiro/receber.service';
 import { HelpItem } from '../../../shared/models/config.models';
 import { KpiCardComponent } from '../../../shared/components/kpi-card/kpi-card';
-import { KpiCardInvertComponent } from '../../../shared/components/kpi-card-invert/kpi-card';
 import { TopDevedoresBarComponent } from '../../../shared/components/line-bar/line-bar';
 import { LineChartComponent } from '../../../shared/components/line-chart/line-chart';
 import { ExcelExportService } from '../../../shared/services/excel-export.service';
@@ -17,7 +16,6 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
   imports: [
     CommonModule,
     KpiCardComponent,
-    KpiCardInvertComponent,
     TopDevedoresBarComponent,
     LineChartComponent,
     DataTableComponent,
@@ -68,8 +66,8 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
                          <div class="help-icon">
                           @switch (item.titulo) {
                               @case ("Saldo a receber") { 💸 }
-                              @case ("Recebido em títulos pendentes") { ✅ }
-                              @case ("Total dos títulos pendentes") { 📊 }
+                              @case ("Saldo vencido") { ⚠️ }
+                              @case ("Vence em até 7 dias") { 📅 }
                               @default { ℹ️ }
                           }</div>
                         <div>
@@ -82,7 +80,7 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
                   <div class="help-footer">
                     <div class="footer-info">
                       <strong>Dica</strong>
-                      <span>Todos os indicadores respeitam os filtros de período e empresas selecionadas.</span>
+                      <span>Os indicadores respeitam o período de vencimento, as empresas e as pessoas selecionadas.</span>
                     </div>
                     <button class="btn-entendi" (click)="fecharAjuda()">Entendi</button>
                   </div>
@@ -97,24 +95,22 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
       } @else {
         <div class="kpi-grid">
           <app-kpi-card
-            label="Valor a Receber" icon="💰" variant="danger"
-            [value]="svc.kpiReceber().valorEsperado"
-            [delta]="svc.kpiReceber().variacaoEsperado"
+            label="Saldo a Receber" icon="💰" variant="danger"
+            [value]="svc.kpiReceber().saldo"
+            [delta]="svc.kpiReceber().variacaoSaldo"
             valueColor="#38BDF8"
             [isCurrency]="true"
           />
-          <app-kpi-card-invert
-            label="Recebido em títulos pendentes" icon="✅" variant="success"
-            [value]="svc.kpiReceber().valorRealizado"
-            [delta]="svc.kpiReceber().variacaoRealizado"
-            valueColor="#34D399"
+          <app-kpi-card
+            label="Saldo vencido" icon="⚠️" variant="danger"
+            [value]="svc.kpiReceber().vencido"
+            [showDelta]="false"
             [isCurrency]="true"
           />
           <app-kpi-card
-            label="Total dos títulos pendentes" icon="📊" variant="info"
-            [value]="svc.kpiReceber().valorTotal"
-            [delta]="svc.kpiReceber().variacaoTotal"
-            valueColor="#f43F5E"
+            label="Vence em até 7 dias" icon="📅" variant="warning"
+            [value]="svc.kpiReceber().venceEmAteSeteDias"
+            [showDelta]="false"
             [isCurrency]="true"
           />
         </div>
@@ -145,26 +141,15 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
           <div class="card">
             <div class="card-header">
               <div>
-                <h2 class="card-title">Saldo a receber e baixas parciais</h2>
+                <h2 class="card-title">Saldo por faixa de vencimento</h2>
               </div>
             </div>
-            <div class="legend">
-              <span class="legend-item"><span class="legend-dot" style="background:#f43f5e"></span> A Receber</span>
-              <span class="legend-item"><span class="legend-dot" style="background:#34d399"></span> Recebido em títulos pendentes</span>
-            </div>
-            <app-top-devedores-bar 
-              [data]="svc.comparativoRecebimento()"
-              [valueColors]="[
-                '#38BDF8',
-                '#34D399'
-              ]"
+            <app-top-devedores-bar
+              [data]="svc.composicaoRecebimento()"
               [showDays]="false"
               [showPercentage]="true"
-              [barColors]="[
-                '#38BDF8',
-                '#34D399'
-              ]"
-              />
+              [barColors]="['#f43f5e', '#fb923c', '#38bdf8', '#94a3b8']"
+            />
           </div>
         </div>
 
@@ -809,7 +794,6 @@ export class ReceberComponent implements OnInit {
   private readonly recebimentoColunasProvider = new TaxaRecebimentoColumnProvider();
 
   protected readonly colunasRecebimento = this.recebimentoColunasProvider.getColunas();
-  protected readonly nomeArquivoRecebimento = this.recebimentoColunasProvider.getNomeArquivoExport();
 
   protected readonly svc = inject(ReceberService);
   private readonly excelExport = inject(ExcelExportService);
@@ -818,8 +802,8 @@ export class ReceberComponent implements OnInit {
 
   readonly ajuda: HelpItem[] = [
     { titulo: 'Saldo a receber', descricao: 'Saldo em aberto no período filtrado pelo vencimento. Em títulos baixados parcialmente, considera somente o saldo restante.' },
-    { titulo: 'Recebido em títulos pendentes', descricao: 'Valor recebido nos títulos que ainda têm saldo em aberto.' },
-    { titulo: 'Total dos títulos pendentes', descricao: 'Soma do saldo a receber e do valor recebido nesses títulos.' },
+    { titulo: 'Saldo vencido', descricao: 'Saldo de títulos com vencimento anterior a hoje, dentro dos filtros selecionados.' },
+    { titulo: 'Vence em até 7 dias', descricao: 'Saldo de títulos com vencimento de hoje até sete dias corridos à frente, dentro dos filtros selecionados.' },
   ];
 
   abrirAjuda(): void { this.ajudaAberta.set(true); }
@@ -838,20 +822,20 @@ export class ReceberComponent implements OnInit {
   }
 
   exportarTaxaPorCliente(): void {
-    const dados = this.svc.taxaPorCliente().map(c => ({
-      'Código': c.codigo,
-      'Empresa': c.nomeEmpresa,
-      'Cliente': c.nomePessoa,
-      'Documento': c.numeroDocumento,
-      'Saldo a receber (R$)': c.valorEsperado,
-      'Valor Recebido (R$)': c.valorPago,
-      'Ordem': c.ordem,
-      'Origem': c.origem,
-      'Forma de Cobrança': c.formaCobranca,
-      'Status': c.statusFinanceiro,
-      'Data Vencimento': c.dataVencimento,
-      'Data Baixa Parcial': c.dataBaixa,
-    }));
+    const dados = [...this.svc.recebimentoFiltrado()]
+      .sort((a, b) => Number(b.valor_pendente) - Number(a.valor_pendente))
+      .map(titulo => ({
+        'Código': titulo.codigo,
+        'Empresa': titulo.nome_empresa,
+        'Cliente': titulo.nome_pessoa,
+        'Documento': titulo.numero_documento,
+        'Saldo a receber (R$)': titulo.valor_pendente,
+        'Ordem': titulo.ordem,
+        'Origem': titulo.origem,
+        'Forma de Cobrança': titulo.descricao_forma_cobranca,
+        'Status': titulo.status_financeiro,
+        'Data Vencimento': titulo.data_vencimento,
+      }));
 
     this.excelExport.exportar(dados, 'recebimento_por_cliente');
   }

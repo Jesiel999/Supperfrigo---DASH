@@ -3,11 +3,9 @@ import { CommonModule } from '@angular/common';
 import { PagarService } from '../../../shared/services/financeiro/pagar.service';
 import { HelpItem } from '../../../shared/models/config.models';
 import { KpiCardComponent } from '../../../shared/components/kpi-card/kpi-card';
-import { KpiCardInvertComponent } from '../../../shared/components/kpi-card-invert/kpi-card';
 import { TopDevedoresBarComponent } from '../../../shared/components/line-bar/line-bar';
 import { LineChartComponent } from '../../../shared/components/line-chart/line-chart';
 import { ExcelExportService } from '../../../shared/services/excel-export.service';
-import { TaxaPagamentoColumnProvider } from '../../../shared/components/tables/pagar_receber/column-providers';
 import { MultiSelectFilterComponent } from '../../../shared/components/multi-select-filter/pessoa_filter';
 import { DataTableComponent, TotalConfig } from '../../../shared/components/data-table/data-table';
 import { ColDef } from 'ag-grid-community';
@@ -19,7 +17,6 @@ import { colTexto, colMoeda, colData } from '../../../shared/components/data-tab
   imports: [
     CommonModule,
     KpiCardComponent,
-    KpiCardInvertComponent,
     TopDevedoresBarComponent,
     LineChartComponent,
     DataTableComponent,
@@ -71,8 +68,8 @@ import { colTexto, colMoeda, colData } from '../../../shared/components/data-tab
                         <div class="help-icon">
                           @switch (item.titulo) {
                               @case ("Saldo a pagar") { 💸 }
-                              @case ("Pago em títulos pendentes") { ✅ }
-                              @case ("Total dos títulos pendentes") { 📊 }
+                              @case ("Saldo vencido") { ⚠️ }
+                              @case ("Vence em até 7 dias") { 📅 }
                               @default { ℹ️ }
                           }
                         </div>
@@ -86,7 +83,7 @@ import { colTexto, colMoeda, colData } from '../../../shared/components/data-tab
                   <div class="help-footer">
                     <div class="footer-info">
                       <strong>Dica</strong>
-                      <span>Todos os indicadores respeitam os filtros de período e empresas selecionadas.</span>
+                      <span>Os indicadores respeitam o período de vencimento, as empresas e as pessoas selecionadas.</span>
                     </div>
                     <button class="btn-entendi" (click)="fecharAjuda()">Entendi</button>
                   </div>
@@ -101,24 +98,22 @@ import { colTexto, colMoeda, colData } from '../../../shared/components/data-tab
       } @else {
         <div class="kpi-grid">
           <app-kpi-card
-            label="Valor a Pagar" icon="💸" variant="danger"
-            [value]="svc.kpiPagar().valorEsperado"
-            [delta]="svc.kpiPagar().variacaoEsperado"
+            label="Saldo a Pagar" icon="💸" variant="danger"
+            [value]="svc.kpiPagar().saldo"
+            [delta]="svc.kpiPagar().variacaoSaldo"
             valueColor="#FB923C"
             [isCurrency]="true"
           />
-          <app-kpi-card-invert
-            label="Pago em títulos pendentes" icon="✅" variant="success"
-            [value]="svc.kpiPagar().valorRealizado"
-            [delta]="svc.kpiPagar().variacaoRealizado"
-            valueColor="#34D399"
+          <app-kpi-card
+            label="Saldo vencido" icon="⚠️" variant="danger"
+            [value]="svc.kpiPagar().vencido"
+            [showDelta]="false"
             [isCurrency]="true"
           />
           <app-kpi-card
-            label="Total dos títulos pendentes" icon="📊" variant="info"
-            [value]="svc.kpiPagar().valorTotal"
-            [delta]="svc.kpiPagar().variacaoTotal"
-            valueColor="#F43F5E"
+            label="Vence em até 7 dias" icon="📅" variant="warning"
+            [value]="svc.kpiPagar().venceEmAteSeteDias"
+            [showDelta]="false"
             [isCurrency]="true"
           />
         </div>
@@ -149,23 +144,14 @@ import { colTexto, colMoeda, colData } from '../../../shared/components/data-tab
           <div class="card">
             <div class="card-header">
               <div>
-                <h2 class="card-title">Saldo a pagar e baixas parciais</h2>
+                <h2 class="card-title">Saldo por faixa de vencimento</h2>
               </div>
             </div>
-            <div class="legend">
-              <span class="legend-item"><span class="legend-dot" style="background:#f43f5e"></span> A Pagar</span>
-              <span class="legend-item"><span class="legend-dot" style="background:#34d399"></span> Pago em títulos pendentes</span>
-            </div>
-            <app-top-devedores-bar [data]="svc.comparativoPagamento()"[valueColors]="[
-                '#FB923C',
-                '#34D399'
-              ]"
+            <app-top-devedores-bar
+              [data]="svc.composicaoPagamento()"
               [showDays]="false"
               [showPercentage]="true"
-              [barColors]="[
-                '#FB923C',
-                '#34D399'
-              ]"
+              [barColors]="['#f43f5e', '#fb923c', '#38bdf8', '#94a3b8']"
             />
           </div>
         </div>
@@ -810,9 +796,7 @@ import { colTexto, colMoeda, colData } from '../../../shared/components/data-tab
 })
 export class PagarComponent implements OnInit {
 
-  private readonly pagamentoColunasProvider = new TaxaPagamentoColumnProvider();
 
-  protected readonly nomeArquivoPagamento = this.pagamentoColunasProvider.getNomeArquivoExport();
 
   protected readonly svc = inject(PagarService);
   private readonly excelExport = inject(ExcelExportService);
@@ -821,8 +805,8 @@ export class PagarComponent implements OnInit {
 
   readonly ajuda: HelpItem[] = [
     { titulo: 'Saldo a pagar', descricao: 'Saldo em aberto no período filtrado pelo vencimento. Em títulos baixados parcialmente, considera somente o saldo restante.' },
-    { titulo: 'Pago em títulos pendentes', descricao: 'Valor pago nos títulos que ainda têm saldo em aberto.' },
-    { titulo: 'Total dos títulos pendentes', descricao: 'Soma do saldo a pagar e do valor pago nesses títulos.' },
+    { titulo: 'Saldo vencido', descricao: 'Saldo de títulos com vencimento anterior a hoje, dentro dos filtros selecionados.' },
+    { titulo: 'Vence em até 7 dias', descricao: 'Saldo de títulos com vencimento de hoje até sete dias corridos à frente, dentro dos filtros selecionados.' },
   ];
 
   abrirAjuda(): void { this.ajudaAberta.set(true); }
@@ -840,20 +824,20 @@ export class PagarComponent implements OnInit {
   }
 
   exportarTaxaPorFornecedor(): void {
-    const dados = this.svc.taxaPorFornecedor().map(f => ({
-      'Código': f.codigo,
-      'Empresa': f.nomeEmpresa,
-      'Fornecedor': f.nomePessoa,
-      'Documento': f.numeroDocumento,
-      'Saldo a pagar (R$)': f.valorEsperado,
-      'Valor Pago (R$)': f.valorPago,
-      'Ordem': f.ordem,
-      'Origem': f.origem,
-      'Forma de Cobrança': f.formaCobranca,
-      'Status': f.statusFinanceiro,
-      'Data Vencimento': f.dataVencimento,
-      'Data Baixa Parcial': f.dataBaixa,
-    }));
+    const dados = [...this.svc.pagamentoFiltrado()]
+      .sort((a, b) => Number(b.valor_pendente) - Number(a.valor_pendente))
+      .map(titulo => ({
+        'Código': titulo.codigo,
+        'Empresa': titulo.nome_empresa,
+        'Fornecedor': titulo.nome_pessoa,
+        'Documento': titulo.numero_documento,
+        'Saldo a pagar (R$)': titulo.valor_pendente,
+        'Ordem': titulo.ordem,
+        'Origem': titulo.origem,
+        'Forma de Cobrança': titulo.descricao_forma_cobranca,
+        'Status': titulo.status_financeiro,
+        'Data Vencimento': titulo.data_vencimento,
+      }));
 
     this.excelExport.exportar(dados, 'pagamento_por_fornecedor');
   }
@@ -864,18 +848,15 @@ export class PagarComponent implements OnInit {
     colTexto('nome_pessoa', 'Fornecedor', { width: 220, pinned: 'left' }),
     colTexto('numero_documento', 'Documento', { width: 140 }),
     colMoeda('valor_pendente', 'Saldo a Pagar', { width: 150 }),
-    colMoeda('valor_pago', 'Valor Pago', { width: 150 }),
     colTexto('ordem', 'Ordem', { width: 100 }),
     colTexto('origem', 'Origem', { width: 120 }),
     colTexto('descricao_forma_cobranca', 'Cobrança', { width: 140 }),
     colTexto('status_financeiro', 'Status', { width: 120 }),
     colData('data_vencimento', 'Vencimento', { width: 120, sort: 'asc' }),
-    colData('data_baixa', 'Baixa parcial', { width: 120 }),
   ];
 
   protected readonly totaisPagamento: TotalConfig[] = [
     { campo: 'valor_pendente', label: 'Total a Pagar' },
-    { campo: 'valor_pago', label: 'Total Pago' },
   ];
 
 }

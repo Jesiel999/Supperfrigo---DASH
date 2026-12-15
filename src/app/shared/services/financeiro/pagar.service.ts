@@ -3,14 +3,9 @@ import { Injectable, signal, computed, inject } from '@angular/core';
 import { EmpresaFilterService } from '../empresa-filter.service';
 import { ApiService } from '../api.service';
 import { forkJoin } from 'rxjs';
-import {
-  TaxaApiItem,
-  KpiTaxaValores,
-  RankingTaxaEmpresa,
-  AgrupamentoTaxaPorFornecedor,
-} from '../../models/financeiro/taxa.models';
+import { TaxaApiItem } from '../../models/financeiro/taxa.models';
+import { dataReferenciaFinanceira, faixasDoSaldo, rankingDeSaldoPorEmpresa, resumirSaldoPendente } from './saldo-pendente';
 import { PontoGrafico, Serie } from '../../models/graficos.models';
-import { MaioresDevedores, Pessoa } from '../../models/financeiro/financeiro.models';
 import { FiltroOpcao } from '../../components/multi-select-filter/pessoa_filter';
 
 const PALETA_EMPRESAS = [
@@ -51,8 +46,6 @@ export class PagarService {
   private readonly _txPagarBrutoAnt   = signal<TaxaApiItem[]>([]);
 
   private readonly _diasPeriodo = signal<string[]>([]);
-  private readonly _fmtInicio   = signal<string>('');
-  private readonly _fmtFim      = signal<string>('');
 
   // ─── Atualização ────────────────────────────────────────────
   formatarDataHora(data: string | null | undefined): string {
@@ -118,14 +111,6 @@ export class PagarService {
     return status === 'todos' ? base : base.filter(c => c.status_financeiro === status);
   });
 
-  private _saldoPendente(item: TaxaApiItem): number {
-    return Number(item.valor_pendente);
-  }
-
-  private _valorRealizado(item: TaxaApiItem): number {
-    return Number(item.valor_pago ?? 0);
-  }
-
   readonly opcoesPessoa = computed((): FiltroOpcao[] => {
     const base = this._pagamentoBaseEmpresa();
     const map  = new Map<number, string>();
@@ -141,91 +126,16 @@ export class PagarService {
   });
 
   // ─── KPIs de topo ───────────────────────────────────────────
-  private kpis(atual: TaxaApiItem[], anterior: TaxaApiItem[]): KpiTaxaValores {
-    const calcular = (lista: TaxaApiItem[]) => {
-      const saldo = lista.reduce((s, c) => s + this._saldoPendente(c), 0);
-      const realizado = lista.reduce((s, c) => s + this._valorRealizado(c), 0);
-      return { saldo, realizado };
-    };
-    const a = calcular(atual);
-    const b = calcular(anterior);
-    return {
-      valorEsperado: a.saldo,
-      valorRealizado: a.realizado,
-      valorTotal: a.saldo + a.realizado,
-      variacaoEsperado: this._var(a.saldo, b.saldo),
-      variacaoRealizado: this._var(a.realizado, b.realizado),
-      variacaoTotal: this._var(a.saldo + a.realizado, b.saldo + b.realizado),
-    };
-  }
+  private readonly _dataReferencia = signal(dataReferenciaFinanceira());
 
-  readonly kpiPagar = computed((): KpiTaxaValores =>
-    this.kpis(this.pagamentoFiltrado(), this._pagamentoBaseAnt())
-  );
-
-  private _nomeGrupoEmpresa(nome: string | null | undefined): string {
-    if (!nome) return 'Sem empresa';
-    const primeiro = nome.trim().split(/\s+/)[0];
-    return primeiro || 'Sem empresa';
-  }
-
-  private _rankingPorEmpresa(
-    lista: TaxaApiItem[]
-  ): RankingTaxaEmpresa[] {
-    const totalEsperado = lista.reduce(
-      (s, c) => s + this._saldoPendente(c),
-      0
-    );
-
-    const map = new Map<
-      string,
-      { esperado: number; realizado: number } > ();
-
-    lista.forEach(c => {
-      const key = this._nomeGrupoEmpresa(c.nome_empresa);
-
-      if (!map.has(key)) {
-        map.set(key, { esperado: 0, realizado: 0 });
-      }
-
-      const item = map.get(key)!;
-
-      item.esperado += this._saldoPendente(c);
-      item.realizado += this._valorRealizado(c);
-    });
-
-      return Array.from(map.entries())
-        .map(([nome, valores]) => ({
-          nome,
-          valorEsperado: valores.esperado,
-          valorRealizado: valores.realizado,
-          taxaEsperado: totalEsperado > 0 ? (valores.esperado / totalEsperado) * 100 : 0,
-          percentualDoTotal: totalEsperado > 0 ? (valores.esperado / totalEsperado) * 100 : 0,
-        }))
-        .sort((a, b) => b.valorEsperado - a.valorEsperado);
-  }
- 
-  readonly rankingPagamentoPorEmpresa   = computed(() => this._rankingPorEmpresa(this.pagamentoFiltrado()));
- 
-  readonly rankingaPagarParaGrafico = computed((): MaioresDevedores[] => {
-    const ranking = this.rankingPagamentoPorEmpresa();
-    const totalEsperado = ranking.reduce((s, r) => s + r.valorEsperado, 0) || 1;
- 
-    return ranking.map(r => ({
-      nome: r.nome,
-      valor: r.valorEsperado,
-      percentual: (r.valorEsperado / totalEsperado) * 100,
-      diasAtrasoMedio: Math.round(r.taxaEsperado),
-    }));
+  readonly kpiPagar = computed(() => {
+    const resumo = resumirSaldoPendente(this.pagamentoFiltrado(), this._dataReferencia());
+    const saldoAnterior = this._pagamentoBaseAnt().reduce((total, titulo) => total + Number(titulo.valor_pendente), 0);
+    return { ...resumo, variacaoSaldo: this._var(resumo.saldo, saldoAnterior) };
   });
 
-  readonly comparativoPagamento = computed((): MaioresDevedores[] => {
-    const kpi = this.kpiPagar();
-    return [
-      { nome: 'A Pagar', valor: kpi.valorEsperado, percentual: kpi.valorTotal > 0 ? (kpi.valorEsperado / kpi.valorTotal) * 100 : 0, diasAtrasoMedio: 0 },
-      { nome: 'Pago em títulos pendentes', valor: kpi.valorRealizado, percentual: kpi.valorTotal > 0 ? (kpi.valorRealizado / kpi.valorTotal) * 100 : 0, diasAtrasoMedio: 0 },
-    ];
-  });
+  readonly rankingaPagarParaGrafico = computed(() => rankingDeSaldoPorEmpresa(this.pagamentoFiltrado()));
+  readonly composicaoPagamento = computed(() => faixasDoSaldo(this.kpiPagar()));
 
   // ─── Evolução temporal (linha) ──────────────────────────────
   private _chaveData(data: string, granularidade: 'dia' | 'mes'): string {
@@ -246,87 +156,20 @@ export class PagarService {
 
   setGranularidadePagamento(v: 'dia' | 'mes'): void { this.granularidadeGraficoPagamento.set(v); }
 
-  // Agrupa o saldo e as baixas parciais pela data de vencimento do título.
-  private _construirLinhas(
-    lista: TaxaApiItem[],
-    granularidade: 'dia' | 'mes',
-  ): { esperado: PontoGrafico[]; realizado: PontoGrafico[] } {
-    const inicio  = this._fmtInicio();
-    const fim     = this._fmtFim();
-    const chaves  = this._chavesPeriodo(granularidade);
-    if (!chaves.length || !inicio || !fim) return { esperado: [], realizado: [] };
-
-    const dtInicio = this._parseDate(inicio);
-    const dtFim    = this._parseDate(fim);
-    const mapaEsperado  = new Map<string, number>();
-    const mapaRealizado = new Map<string, number>();
-
-    lista.forEach(c => {
-      if (!c.data_vencimento) return;
-      const vencimento = this._parseDate(c.data_vencimento);
-      if (vencimento < dtInicio || vencimento > dtFim) return;
-
-      const chave = this._chaveData(c.data_vencimento, granularidade);
-      mapaEsperado.set(chave, (mapaEsperado.get(chave) ?? 0) + this._saldoPendente(c));
-      mapaRealizado.set(chave, (mapaRealizado.get(chave) ?? 0) + this._valorRealizado(c));
-    });
-
-    const montarPontos = (mapa: Map<string, number>): PontoGrafico[] =>
-      chaves.map(k => ({
-        data: granularidade === 'mes' ? this._formatarLabelMes(k) : k,
-        valor: mapa.get(k) ?? 0,
-      }));
-
-    return {
-      esperado: montarPontos(mapaEsperado),
-      realizado: montarPontos(mapaRealizado),
-    };
-  }
-
-  readonly linhasPagamento = computed(() =>
-    this._construirLinhas(this.pagamentoFiltrado(), this.granularidadeGraficoPagamento())
-  );
-
-  // ─── Séries prontas para o LineChartComponent ───────────────
-
-
   readonly seriesPagamento = computed((): Serie[] => {
-    const linhas = this.linhasPagamento();
-    return [
-      { id: 'esperado', label: 'A Pagar', cor: '#FB923C', formatador: 'currency', pontos: linhas.esperado },
-      { id: 'realizado', label: 'Pago em títulos pendentes', cor: '#34d399', formatador: 'currency', pontos: linhas.realizado },
-    ];
-  });
+    const granularidade = this.granularidadeGraficoPagamento();
+    const totais = new Map<string, number>();
+    for (const titulo of this.pagamentoFiltrado()) {
+      if (!titulo.data_vencimento) continue;
+      const chave = this._chaveData(titulo.data_vencimento, granularidade);
+      totais.set(chave, (totais.get(chave) ?? 0) + Number(titulo.valor_pendente));
+    }
 
-
-  // ─── Tabela: Taxa por Fornecedor (pagamento) ───────────────
-  readonly taxaPorFornecedor = computed((): AgrupamentoTaxaPorFornecedor[] => {
-    const lista = this.pagamentoFiltrado();
-    const totalEsperado = lista.reduce((s, c) => s + this._saldoPendente(c), 0) || 1;
-
-    return lista
-      .map(c => ({
-        codigo: c.codigo,
-        nomePessoa: c.nome_pessoa,
-        nomeEmpresa: c.nome_empresa,
-        numeroDocumento: c.numero_documento,
-        ordem: c.ordem,
-        origem: c.origem,
-        formaCobranca: c.descricao_forma_cobranca,
-        statusFinanceiro: c.status_financeiro,
-        dataVencimento: c.data_vencimento,
-        dataBaixa: c.data_baixa,
-        dataMovimentacao: c.data_movimentacao,
-
-        label: c.nome_pessoa,
-
-        valorEsperado: this._saldoPendente(c),
-        valorPago: this._valorRealizado(c),
-
-        taxaPagamento: this._valorRealizado(c) / (this._saldoPendente(c) + this._valorRealizado(c)) * 100,
-        percentualDoTotal: (this._saldoPendente(c) / totalEsperado) * 100,
-      }))
-      .sort((a, b) => b.valorEsperado - a.valorEsperado);
+    const pontos: PontoGrafico[] = this._chavesPeriodo(granularidade).map(chave => ({
+      data: granularidade === 'mes' ? this._formatarLabelMes(chave) : chave,
+      valor: totais.get(chave) ?? 0,
+    }));
+    return [{ id: 'saldo', label: 'Saldo a pagar', cor: '#FB923C', formatador: 'currency', pontos }];
   });
 
   // ─── Carregar dados ─────────────────────────────────────────
@@ -346,8 +189,6 @@ export class PagarService {
     const fmt = (d: Date) =>
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-    this._fmtInicio.set(fmt(dtInicioAtual));
-    this._fmtFim.set(fmt(dtFimAtual));
     this.periodo.set(`${fmt(dtInicioAtual)} a ${fmt(dtFimAtual)}`);
 
     const dias: string[] = [];
@@ -358,6 +199,7 @@ export class PagarService {
     }
     this._diasPeriodo.set(dias);
 
+    this._dataReferencia.set(dataReferenciaFinanceira());
     this.erro.set('');
     this.carregandoTaxaPagamento.set(true);
 
