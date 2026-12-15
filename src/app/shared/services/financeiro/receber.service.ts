@@ -1,3 +1,4 @@
+import { mensagemErroApi } from '../mensagem-erro-api';
 import { Injectable, signal, computed, inject } from "@angular/core";
 import { EmpresaFilterService } from "../empresa-filter.service";
 import { ApiService } from "../api.service";
@@ -38,6 +39,7 @@ export class ReceberService {
     readonly filtroStatusReceber = signal<string>('todos');
     readonly buscaRecebimento = signal<string>('');
 
+    readonly erro = signal('');
     readonly carregandoTaxaRecebimento = signal<boolean>(false);
 
     readonly filtroPessoas = signal<Set<number>>(new Set());
@@ -114,18 +116,12 @@ export class ReceberService {
     });
 
     
-    // ─── Esperador: agora baseada em valor_pago + valor_total se valor_pago is null ─
-    private _valorConsiderado(item: TaxaApiItem): number {
-      return item.valor_pago != null
-        ? Number(item.valor_pago)
-        : Number(item.valor_total ?? 0);
+    private _saldoPendente(item: TaxaApiItem): number {
+      return Number(item.valor_pendente);
     }
-    // ─── Realização: agora baseada em valor_pago (não mais em data_baixa) ─
-    private _foiRealizado(item: TaxaApiItem): boolean {
-      return item.valor_pago != null && item.valor_pago !== 0;
-    }
+
     private _valorRealizado(item: TaxaApiItem): number {
-      return this._foiRealizado(item) ? (item.valor_pago as number) : 0;
+      return Number(item.valor_pago ?? 0);
     }
 
     readonly opcoesPessoa = computed((): FiltroOpcao[] => {
@@ -144,19 +140,19 @@ export class ReceberService {
 
     private kpis(atual: TaxaApiItem[], anterior: TaxaApiItem[]): KpiTaxaValores {
         const calcular = (lista: TaxaApiItem[]) => {
-        const valorAReceber = lista.reduce((s, c) => s + this._valorConsiderado(c),0);
+        const saldo = lista.reduce((s, c) => s + this._saldoPendente(c), 0);
         const realizado = lista.reduce((s, c) => s + this._valorRealizado(c), 0);
-        return { valorAReceber, realizado };
+        return { saldo, realizado };
         };
         const a = calcular(atual);
         const b = calcular(anterior);
         return {
-        valorEsperado: a.valorAReceber,
+        valorEsperado: a.saldo,
         valorRealizado: a.realizado,
-        valorDiferenca: a.valorAReceber - a.realizado,
-        variacaoEsperado: this._var(a.valorAReceber, b.valorAReceber),
+        valorTotal: a.saldo + a.realizado,
+        variacaoEsperado: this._var(a.saldo, b.saldo),
         variacaoRealizado: this._var(a.realizado, b.realizado),
-        variacaoDiferenca: this._var(a.valorAReceber - a.realizado, b.valorAReceber - b.realizado),
+        variacaoTotal: this._var(a.saldo + a.realizado, b.saldo + b.realizado),
         };
     }
 
@@ -176,7 +172,7 @@ export class ReceberService {
       lista: TaxaApiItem[]
     ): RankingTaxaEmpresa[] {
       const totalEsperado = lista.reduce(
-        (s, c) => s + this._valorConsiderado(c),
+        (s, c) => s + this._saldoPendente(c),
         0
       );
 
@@ -193,7 +189,7 @@ export class ReceberService {
 
         const item = map.get(key)!;
 
-        item.esperado += this._valorConsiderado(c);
+        item.esperado += this._saldoPendente(c);
         item.realizado += this._valorRealizado(c);
       });
 
@@ -225,8 +221,8 @@ export class ReceberService {
     readonly comparativoRecebimento = computed((): MaioresDevedores[] => {
         const kpi = this.kpiReceber();
         return [
-        { nome: 'A Receber', valor: kpi.valorEsperado, percentual: 100, diasAtrasoMedio: 0 },
-        { nome: 'Recebido', valor: kpi.valorRealizado, percentual: kpi.valorEsperado > 0 ? (kpi.valorRealizado / kpi.valorEsperado) * 100 : 0, diasAtrasoMedio: 0 },
+        { nome: 'A Receber', valor: kpi.valorEsperado, percentual: kpi.valorTotal > 0 ? (kpi.valorEsperado / kpi.valorTotal) * 100 : 0, diasAtrasoMedio: 0 },
+        { nome: 'Recebido em títulos pendentes', valor: kpi.valorRealizado, percentual: kpi.valorTotal > 0 ? (kpi.valorRealizado / kpi.valorTotal) * 100 : 0, diasAtrasoMedio: 0 },
         ];
     });
 
@@ -249,9 +245,7 @@ export class ReceberService {
 
       setGranularidadeRecebimento(v: 'dia' | 'mes'): void { this.granularidadeGraficoRecebimento.set(v); }
 
-      // Esperado é agrupado pela data de vencimento.
-      // Realizado agora é agrupado pela data_movimentacao (data real do recebimento),
-      // e não mais pela data de vencimento nem por data_baixa.
+      // Agrupa o saldo e as baixas parciais pela data de vencimento do título.
       private _construirLinhas(
         lista: TaxaApiItem[],
         granularidade: 'dia' | 'mes',
@@ -267,23 +261,13 @@ export class ReceberService {
         const mapaRealizado = new Map<string, number>();
     
         lista.forEach(c => {
-          // Esperado: pela data de vencimento do título
-          if (c.data_vencimento) {
-            const dtVenc = this._parseDate(c.data_vencimento);
-            if (dtVenc >= dtInicio && dtVenc <= dtFim) {
-              const chaveVenc = this._chaveData(c.data_vencimento, granularidade);
-              mapaEsperado.set(chaveVenc, (mapaEsperado.get(chaveVenc) ?? 0) + c.valor_total);
-            }
-          }
+          if (!c.data_vencimento) return;
+          const vencimento = this._parseDate(c.data_vencimento);
+          if (vencimento < dtInicio || vencimento > dtFim) return;
 
-          // Realizado: pela data_movimentacao (data real em que o valor foi movimentado)
-          if (this._foiRealizado(c) && c.data_vencimento) {
-            const dtMov = this._parseDate(c.data_vencimento);
-            if (dtMov >= dtInicio && dtMov <= dtFim) {
-              const chaveMov = this._chaveData(c.data_vencimento, granularidade);
-              mapaRealizado.set(chaveMov, (mapaRealizado.get(chaveMov) ?? 0) + this._valorRealizado(c));
-            }
-          }
+          const chave = this._chaveData(c.data_vencimento, granularidade);
+          mapaEsperado.set(chave, (mapaEsperado.get(chave) ?? 0) + this._saldoPendente(c));
+          mapaRealizado.set(chave, (mapaRealizado.get(chave) ?? 0) + this._valorRealizado(c));
         });
     
         const montarPontos = (mapa: Map<string, number>): PontoGrafico[] =>
@@ -307,14 +291,14 @@ export class ReceberService {
         const linhas = this.linhasRecebimento();
         return [
           { id: 'esperado', label: 'A Receber', cor: '#38BDF8', formatador: 'currency', pontos: linhas.esperado },
-          { id: 'realizado', label: 'Recebido', cor: '#34d399', formatador: 'currency', pontos: linhas.realizado },
+          { id: 'realizado', label: 'Recebido em títulos pendentes', cor: '#34d399', formatador: 'currency', pontos: linhas.realizado },
         ];
       });
 
     
       readonly taxaPorCliente = computed((): AgrupamentoTaxaPorCliente[] => {
         const lista = this.recebimentoFiltrado();
-        const totalEsperado = lista.reduce((s, c) => s + c.valor_total, 0) || 1;
+        const totalEsperado = lista.reduce((s, c) => s + this._saldoPendente(c), 0) || 1;
     
         return lista
           .map(c => ({
@@ -332,11 +316,11 @@ export class ReceberService {
     
             label: c.nome_pessoa,
     
-            valorEsperado: c.valor_total,
+            valorEsperado: this._saldoPendente(c),
             valorPago: this._valorRealizado(c),
     
-            taxaPagamento: this._foiRealizado(c) ? 100 : 0,
-            percentualDoTotal: (c.valor_total / totalEsperado) * 100,
+            taxaPagamento: this._valorRealizado(c) / (this._saldoPendente(c) + this._valorRealizado(c)) * 100,
+            percentualDoTotal: (this._saldoPendente(c) / totalEsperado) * 100,
           }))
           .sort((a, b) => b.valorEsperado - a.valorEsperado);
       });
@@ -372,8 +356,8 @@ export class ReceberService {
         }
         this._diasPeriodo.set(dias);
     
+        this.erro.set('');
         this.carregandoTaxaRecebimento.set(true);
-        console.log(this.carregandoTaxaRecebimento);
         forkJoin({
           recebimentoAtual:    this.api.getReceber(fmt(dtInicioAtual), fmt(dtFimAtual)),
           recebimentoAnterior: this.api.getReceber(fmt(inicioAnterior), fmt(fimAnterior)),
@@ -385,7 +369,9 @@ export class ReceberService {
             this.carregandoTaxaRecebimento.set(false);
           },
           error: err => {
-            console.error('Erro ao carregar taxas:', err);
+            this._txReceberBruto.set([]);
+            this._txReceberBrutoAnt.set([]);
+            this.erro.set(mensagemErroApi(err, 'Não foi possível carregar Contas a Receber.'));
             this.carregandoTaxaRecebimento.set(false);
           },
         });

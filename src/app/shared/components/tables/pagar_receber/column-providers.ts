@@ -15,7 +15,7 @@ export class TaxaRecebimentoColumnProvider implements TableColumnProvider<TaxaAp
       },
       { field: 'numero_documento', headerName: 'Documento', width: 170 },
       {
-        field: 'valor_total', headerName: 'Valor', width: 150, type: 'numericColumn',
+        field: 'valor_pendente', headerName: 'Saldo a Receber', width: 150, type: 'numericColumn',
         valueFormatter: CellFormatters.currencyValueFormatter<TaxaApiItem>(),
         cellStyle: CellFormatters.currencyCellStyle(DashboardColors.receber.valor),
       },
@@ -24,14 +24,13 @@ export class TaxaRecebimentoColumnProvider implements TableColumnProvider<TaxaAp
         valueFormatter: CellFormatters.dataValueFormatter<TaxaApiItem>(),
       },
       {
-        field: 'data_baixa', headerName: 'Recebido em', width: 200,
+        field: 'data_baixa', headerName: 'Baixa parcial', width: 200,
         valueFormatter: CellFormatters.dataValueFormatter<TaxaApiItem>(),
       },
       {
         field: 'status_financeiro', headerName: 'Status', width: 130,
         cellRenderer: CellFormatters.statusBadgeCellRenderer<TaxaApiItem>({
-          PAGO: 'background:rgba(52,211,153,.12);color:#34d399;border:1px solid rgba(52,211,153,.2)',
-          ABERTO: 'background:rgba(100,116,139,.15);color:#cbd5e1;border:1px solid rgba(100,116,139,.3)',
+          'EM ABERTO': 'background:rgba(100,116,139,.15);color:#cbd5e1;border:1px solid rgba(100,116,139,.3)',
           VENCIDO: 'background:rgba(244,63,94,.15);color:#f43f5e;border:1px solid rgba(244,63,94,.3)',
         }),
       },

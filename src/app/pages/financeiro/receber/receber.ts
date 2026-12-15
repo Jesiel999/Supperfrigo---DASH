@@ -48,7 +48,7 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
             <input type="date" class="input-date" [value]="svc.dataInicio()" (change)="onDataInicio($any($event.target).value)" />
             <span class="sep">→</span>
             <input type="date" class="input-date" [value]="svc.dataFim()" (change)="onDataFim($any($event.target).value)" />
-            <button class="btn-filtrar" (click)="recarregar()">Filtrar</button>
+            <button class="btn-filtrar" [disabled]="svc.carregandoTaxaRecebimento()" (click)="recarregar()">Filtrar</button>
             <button class="help-btn" (click)="abrirAjuda()" title="Ajuda do Dashboard"><span>?</span></button>
 
             @if (ajudaAberta()) {
@@ -67,10 +67,9 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
                       <div class="help-card">
                          <div class="help-icon">
                           @switch (item.titulo) {
-                              @case ("Valor a Receber/Pagar") { 💸 }
-                              @case ("Valor Recebido/Pago") { ✅ }
-                              @case ("Diferença") { 📊 }
-                              @case ("Taxa") { 📈 }
+                              @case ("Saldo a receber") { 💸 }
+                              @case ("Recebido em títulos pendentes") { ✅ }
+                              @case ("Total dos títulos pendentes") { 📊 }
                               @default { ℹ️ }
                           }</div>
                         <div>
@@ -93,6 +92,9 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
           </div>
         </div>
       </div>
+      @if (svc.erro()) {
+        <p class="erro-consulta" role="alert">{{ svc.erro() }}</p>
+      } @else {
         <div class="kpi-grid">
           <app-kpi-card
             label="Valor a Receber" icon="💰" variant="danger"
@@ -102,16 +104,16 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
             [isCurrency]="true"
           />
           <app-kpi-card-invert
-            label="Valor Recebido" icon="✅" variant="success"
+            label="Recebido em títulos pendentes" icon="✅" variant="success"
             [value]="svc.kpiReceber().valorRealizado"
             [delta]="svc.kpiReceber().variacaoRealizado"
             valueColor="#34D399"
             [isCurrency]="true"
           />
           <app-kpi-card
-            label="Diferença" icon="📊" variant="info"
-            [value]="svc.kpiReceber().valorDiferenca"
-            [delta]="svc.kpiReceber().variacaoDiferenca"
+            label="Total dos títulos pendentes" icon="📊" variant="info"
+            [value]="svc.kpiReceber().valorTotal"
+            [delta]="svc.kpiReceber().variacaoTotal"
             valueColor="#f43F5E"
             [isCurrency]="true"
           />
@@ -122,7 +124,7 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
             <div class="card-header">
               <div>
                 <h2 class="card-title">Rank por Empresa</h2>
-                <p class="card-sub">Valor Recebido por Empresa</p>
+                <p class="card-sub">Saldo a Receber por Empresa</p>
               </div>
             </div>
             <app-top-devedores-bar
@@ -143,13 +145,12 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
           <div class="card">
             <div class="card-header">
               <div>
-                <h2 class="card-title">A Receber vs Recebido</h2>
-                <p class="card-sub">Comparativo por empresa</p>
+                <h2 class="card-title">Saldo a receber e baixas parciais</h2>
               </div>
             </div>
             <div class="legend">
               <span class="legend-item"><span class="legend-dot" style="background:#f43f5e"></span> A Receber</span>
-              <span class="legend-item"><span class="legend-dot" style="background:#34d399"></span> Recebido</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#34d399"></span> Recebido em títulos pendentes</span>
             </div>
             <app-top-devedores-bar 
               [data]="svc.comparativoRecebimento()"
@@ -173,7 +174,7 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
               <h2 class="card-title">
                 Evolução {{ svc.granularidadeGraficoRecebimento() === 'mes' ? 'Mensal' : 'Diária' }}
               </h2>
-              <p class="card-sub">A Receber (vermelho) vs Recebido (verde)</p>
+              <p class="card-sub">Por data de vencimento</p>
             </div>
             <select class="select-mini" [value]="svc.granularidadeGraficoRecebimento()" (change)="onGranularidadeRecebimentoChange($any($event.target).value)">
               <option value="dia">Por dia</option>
@@ -186,7 +187,7 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
         <div class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Títulos receber</h2>
+              <h2 class="card-title">Títulos a receber</h2>
             </div>
             <button class="btn-export-mini" (click)="exportarTaxaPorCliente()">📊 Excel</button>
           </div>
@@ -197,6 +198,7 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
             />
           </div>
         </div>
+      }
     </div>
   `,
   styles: [`
@@ -549,6 +551,11 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
     }
 
     /* ── KPI Grid ── */
+    .erro-consulta {
+      border-inline-start: 3px solid #ef4444;
+      padding: 8px 12px;
+    }
+
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -810,10 +817,9 @@ export class ReceberComponent implements OnInit {
   readonly ajudaAberta = signal(false);
 
   readonly ajuda: HelpItem[] = [
-    { titulo: 'Valor a Receber/Pagar', descricao: 'Soma de todos os títulos do período, independente de terem sido baixados.' },
-    { titulo: 'Valor Recebido/Pago', descricao: 'Soma apenas dos títulos que já possuem data de baixa registrada.' },
-    { titulo: 'Diferença', descricao: 'Valor esperado menos o valor realizado — quanto ainda falta ser liquidado.' },
-    { titulo: 'Taxa', descricao: 'Percentual do valor esperado que já foi efetivamente realizado (recebido/pago).' },
+    { titulo: 'Saldo a receber', descricao: 'Saldo em aberto no período filtrado pelo vencimento. Em títulos baixados parcialmente, considera somente o saldo restante.' },
+    { titulo: 'Recebido em títulos pendentes', descricao: 'Valor recebido nos títulos que ainda têm saldo em aberto.' },
+    { titulo: 'Total dos títulos pendentes', descricao: 'Soma do saldo a receber e do valor recebido nesses títulos.' },
   ];
 
   abrirAjuda(): void { this.ajudaAberta.set(true); }
@@ -837,14 +843,14 @@ export class ReceberComponent implements OnInit {
       'Empresa': c.nomeEmpresa,
       'Cliente': c.nomePessoa,
       'Documento': c.numeroDocumento,
-      'Valor Esperado (R$)': c.valorEsperado,
+      'Saldo a receber (R$)': c.valorEsperado,
       'Valor Recebido (R$)': c.valorPago,
       'Ordem': c.ordem,
       'Origem': c.origem,
       'Forma de Cobrança': c.formaCobranca,
       'Status': c.statusFinanceiro,
       'Data Vencimento': c.dataVencimento,
-      'Data Baixa': c.dataBaixa,
+      'Data Baixa Parcial': c.dataBaixa,
     }));
 
     this.excelExport.exportar(dados, 'recebimento_por_cliente');

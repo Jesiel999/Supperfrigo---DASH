@@ -6,6 +6,7 @@ export interface TaxaApiItem {
   id_pessoa: number;
   nome_pessoa: string;
   valor_baixa: number;
+  valor_pendente: number;
   valor_total: number; 
   data_vencimento: string;
   dias_atraso: number; 
@@ -23,10 +24,10 @@ export interface TaxaApiItem {
 export interface KpiTaxaValores {
   valorEsperado: number;
   valorRealizado: number;
-  valorDiferenca: number;
+  valorTotal: number;
   variacaoEsperado: number;
   variacaoRealizado: number;
-  variacaoDiferenca: number;
+  variacaoTotal: number;
 }
 
 export interface RankingTaxaEmpresa {

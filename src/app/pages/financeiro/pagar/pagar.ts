@@ -13,11 +13,6 @@ import { DataTableComponent, TotalConfig } from '../../../shared/components/data
 import { ColDef } from 'ag-grid-community';
 import { colTexto, colMoeda, colData } from '../../../shared/components/data-table/table-helpers';
 
-// ─── se título foi baixado considera valor baixado ────────────────────────────────────────────────
-
-const valorConsiderado = (r: any): number =>
-  r?.valor_pago != null ? Number(r.valor_pago) : Number(r?.valor_total ?? 0);
-
 @Component({
   selector: 'app-pagar',
   standalone: true,
@@ -56,7 +51,7 @@ const valorConsiderado = (r: any): number =>
             <input type="date" class="input-date" [value]="svc.dataInicio()" (change)="onDataInicio($any($event.target).value)" />
             <span class="sep">→</span>
             <input type="date" class="input-date" [value]="svc.dataFim()" (change)="onDataFim($any($event.target).value)" />
-            <button class="btn-filtrar" (click)="recarregar()">Filtrar</button>
+            <button class="btn-filtrar" [disabled]="svc.carregandoTaxaPagamento()" (click)="recarregar()">Filtrar</button>
             <button class="help-btn" (click)="abrirAjuda()" title="Ajuda do Dashboard"><span>?</span></button>
 
             @if (ajudaAberta()) {
@@ -75,10 +70,9 @@ const valorConsiderado = (r: any): number =>
                       <div class="help-card">
                         <div class="help-icon">
                           @switch (item.titulo) {
-                              @case ("Valor a Receber/Pagar") { 💸 }
-                              @case ("Valor Recebido/Pago") { ✅ }
-                              @case ("Diferença") { 📊 }
-                              @case ("Taxa") { 📈 }
+                              @case ("Saldo a pagar") { 💸 }
+                              @case ("Pago em títulos pendentes") { ✅ }
+                              @case ("Total dos títulos pendentes") { 📊 }
                               @default { ℹ️ }
                           }
                         </div>
@@ -102,6 +96,9 @@ const valorConsiderado = (r: any): number =>
           </div>
         </div>
       </div>
+      @if (svc.erro()) {
+        <p class="erro-consulta" role="alert">{{ svc.erro() }}</p>
+      } @else {
         <div class="kpi-grid">
           <app-kpi-card
             label="Valor a Pagar" icon="💸" variant="danger"
@@ -111,16 +108,16 @@ const valorConsiderado = (r: any): number =>
             [isCurrency]="true"
           />
           <app-kpi-card-invert
-            label="Valor Pago" icon="✅" variant="success"
+            label="Pago em títulos pendentes" icon="✅" variant="success"
             [value]="svc.kpiPagar().valorRealizado"
             [delta]="svc.kpiPagar().variacaoRealizado"
             valueColor="#34D399"
             [isCurrency]="true"
           />
           <app-kpi-card
-            label="Diferença" icon="📊" variant="info"
-            [value]="svc.kpiPagar().valorDiferenca"
-            [delta]="svc.kpiPagar().variacaoDiferenca"
+            label="Total dos títulos pendentes" icon="📊" variant="info"
+            [value]="svc.kpiPagar().valorTotal"
+            [delta]="svc.kpiPagar().variacaoTotal"
             valueColor="#F43F5E"
             [isCurrency]="true"
           />
@@ -152,13 +149,12 @@ const valorConsiderado = (r: any): number =>
           <div class="card">
             <div class="card-header">
               <div>
-                <h2 class="card-title">A Pagar vs Pago</h2>
-                <p class="card-sub">Comparativo por empresa</p>
+                <h2 class="card-title">Saldo a pagar e baixas parciais</h2>
               </div>
             </div>
             <div class="legend">
               <span class="legend-item"><span class="legend-dot" style="background:#f43f5e"></span> A Pagar</span>
-              <span class="legend-item"><span class="legend-dot" style="background:#34d399"></span> Pago</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#34d399"></span> Pago em títulos pendentes</span>
             </div>
             <app-top-devedores-bar [data]="svc.comparativoPagamento()"[valueColors]="[
                 '#FB923C',
@@ -180,7 +176,7 @@ const valorConsiderado = (r: any): number =>
               <h2 class="card-title">
                 Evolução {{ svc.granularidadeGraficoPagamento() === 'mes' ? 'Mensal' : 'Diária' }}
               </h2>
-              <p class="card-sub">A Pagar (vermelho) vs Pago (verde)</p>
+              <p class="card-sub">Por data de vencimento</p>
             </div>
             <select class="select-mini" [value]="svc.granularidadeGraficoPagamento()" (change)="onGranularidadePagamentoChange($any($event.target).value)">
               <option value="dia">Por dia</option>
@@ -193,7 +189,7 @@ const valorConsiderado = (r: any): number =>
         <div class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Títulos Pagar</h2>
+              <h2 class="card-title">Títulos a pagar</h2>
             </div>
             <button class="btn-export-mini" (click)="exportarTaxaPorFornecedor()">📊 Excel</button>
           </div>
@@ -205,6 +201,7 @@ const valorConsiderado = (r: any): number =>
             rotulo="títulos"
           />
         </div>
+      }
     </div>
   `,
   styles: [`
@@ -557,6 +554,11 @@ const valorConsiderado = (r: any): number =>
   }
 
   /* ── KPI Grid ── */
+  .erro-consulta {
+    border-inline-start: 3px solid #ef4444;
+    padding: 8px 12px;
+  }
+
   .kpi-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -818,10 +820,9 @@ export class PagarComponent implements OnInit {
   readonly ajudaAberta = signal(false);
 
   readonly ajuda: HelpItem[] = [
-    { titulo: 'Valor a Receber/Pagar', descricao: 'Soma de todos os títulos do período, independente de terem sido baixados.' },
-    { titulo: 'Valor Recebido/Pago', descricao: 'Soma apenas dos títulos que já possuem data de baixa registrada.' },
-    { titulo: 'Diferença', descricao: 'Valor esperado menos o valor realizado — quanto ainda falta ser liquidado.' },
-    { titulo: 'Taxa', descricao: 'Percentual do valor esperado que já foi efetivamente realizado (recebido/pago).' },
+    { titulo: 'Saldo a pagar', descricao: 'Saldo em aberto no período filtrado pelo vencimento. Em títulos baixados parcialmente, considera somente o saldo restante.' },
+    { titulo: 'Pago em títulos pendentes', descricao: 'Valor pago nos títulos que ainda têm saldo em aberto.' },
+    { titulo: 'Total dos títulos pendentes', descricao: 'Soma do saldo a pagar e do valor pago nesses títulos.' },
   ];
 
   abrirAjuda(): void { this.ajudaAberta.set(true); }
@@ -844,14 +845,14 @@ export class PagarComponent implements OnInit {
       'Empresa': f.nomeEmpresa,
       'Fornecedor': f.nomePessoa,
       'Documento': f.numeroDocumento,
-      'Valor Esperado (R$)': f.valorEsperado,
+      'Saldo a pagar (R$)': f.valorEsperado,
       'Valor Pago (R$)': f.valorPago,
       'Ordem': f.ordem,
       'Origem': f.origem,
       'Forma de Cobrança': f.formaCobranca,
       'Status': f.statusFinanceiro,
       'Data Vencimento': f.dataVencimento,
-      'Data Baixa': f.dataBaixa,
+      'Data Baixa Parcial': f.dataBaixa,
     }));
 
     this.excelExport.exportar(dados, 'pagamento_por_fornecedor');
@@ -862,18 +863,18 @@ export class PagarComponent implements OnInit {
     colTexto('nome_empresa', 'Empresa', { width: 150, pinned: 'left' }),
     colTexto('nome_pessoa', 'Fornecedor', { width: 220, pinned: 'left' }),
     colTexto('numero_documento', 'Documento', { width: 140 }),
-    colMoeda('valor_total', 'Valor a Pagar', { width: 150 }),
+    colMoeda('valor_pendente', 'Saldo a Pagar', { width: 150 }),
     colMoeda('valor_pago', 'Valor Pago', { width: 150 }),
     colTexto('ordem', 'Ordem', { width: 100 }),
     colTexto('origem', 'Origem', { width: 120 }),
     colTexto('descricao_forma_cobranca', 'Cobrança', { width: 140 }),
     colTexto('status_financeiro', 'Status', { width: 120 }),
     colData('data_vencimento', 'Vencimento', { width: 120, sort: 'asc' }),
-    colData('data_baixa', 'Baixa', { width: 120 }),
+    colData('data_baixa', 'Baixa parcial', { width: 120 }),
   ];
 
   protected readonly totaisPagamento: TotalConfig[] = [
-    { campo: 'valor_considerado', label: 'Total a Pagar', valor: valorConsiderado },
+    { campo: 'valor_pendente', label: 'Total a Pagar' },
     { campo: 'valor_pago', label: 'Total Pago' },
   ];
 
