@@ -219,7 +219,7 @@
       <app-data-table [dados]="dados.itens" [colunas]="colunas" [paginacaoInterna]="false" [ordenacaoExterna]="true"
         [totalFiltrado]="dados.total" [totalDisponivel]="dados.total_disponivel"
         [buscaControlada]="true" [textoBusca]="buscaEmEdicao()" (filtrosColunasAlterados)="filtrarColunas($event)"
-        (ordenacaoAlterada)="ordenarTabela($event)"
+        (ordenacaoAlterada)="ordenarTabela($any($event))"
         (buscaAlterada)="buscar($event)" nomeArquivo="chamados" rotulo="chamados" />
       @if (dados.total > 0) {
         <footer class="paginacao" aria-label="Paginação dos chamados">

@@ -435,7 +435,8 @@ export class ChamadosGeralComponent implements OnInit {
     this.carregar(1);
   }
 
-  ordenarTabela(ordenacao: { campo: string; direcao: 'asc' | 'desc' }[]): void {
+  ordenarTabela(ordenacao: { campo: string; direcao: 'asc' | 'desc' }[] | Event): void {
+    if (ordenacao instanceof Event) return;
     const ordem = ordenacao[0];
     if (ordem?.campo === this.ordem?.campo && ordem?.direcao === this.ordem?.direcao) return;
     this.ordem = ordem;

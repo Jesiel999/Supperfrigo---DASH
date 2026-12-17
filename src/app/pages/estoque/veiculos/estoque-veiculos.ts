@@ -116,38 +116,39 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
         </div>
       </section>
 
-      <section class="card grafico-marca-modelo" aria-labelledby="estoque-por-marca-modelo">
+      @for (grupo of agrupamentos(); track grupo.id) {
+      <section class="card" [attr.aria-labelledby]="grupo.id">
         <div class="card-header">
           <div>
-            <h2 id="estoque-por-marca-modelo" class="card-title">Veículos por marca/modelo</h2>
-            <p class="card-sub">Quantidade de veículos e custo total de compra por marca e modelo</p>
+            <h2 [id]="grupo.id" class="card-title">{{ grupo.titulo }}</h2>
           </div>
-          <button type="button" class="btn-export-mini" aria-label="Exportar veículos por marca e modelo em Excel"
-            [disabled]="!gruposMarcaModelo().length || svc.carregandoResumo()" (click)="exportarMarcaModelo()">📊 Excel</button>
+          <button type="button" class="btn-export-mini" [attr.aria-label]="'Exportar ' + grupo.titulo.toLowerCase() + ' em Excel'"
+            [disabled]="!grupo.dados.length || svc.carregandoResumo()" (click)="exportarAgrupamento(grupo)">📊 Excel</button>
         </div>
-        @if (gruposMarcaModelo().length) {
+        @if (grupo.dados.length) {
           <div class="table-wrapper">
-            <table class="resumo-marca-modelo" aria-labelledby="estoque-por-marca-modelo">
-              <thead><tr><th scope="col">Marca/Modelo</th><th scope="col" class="num">Quantidade</th>
+            <table class="resumo-marca-modelo" [attr.aria-labelledby]="grupo.id">
+              <thead><tr><th scope="col">{{ grupo.coluna }}</th><th scope="col" class="num">Quantidade</th>
                 <th scope="col" class="num">Custo total de compra</th></tr></thead>
               <tbody>
-                @for (item of gruposMarcaModelo(); track item.chave) {
+                @for (item of grupo.dados; track item.chave) {
                   <tr><th scope="row">{{ item.nome }}</th><td class="num">{{ quantidade(item.quantidade) }}</td>
                     <td class="num">{{ moeda(item.custo_total) }}</td></tr>
                 }
               </tbody>
-              <tfoot><tr><th scope="row">Total</th><td class="num">{{ quantidade(totaisMarcaModelo().quantidade) }}</td>
-                <td class="num">{{ moeda(totaisMarcaModelo().custo) }}</td></tr></tfoot>
+              <tfoot><tr><th scope="row">Total</th><td class="num">{{ quantidade(totaisAgrupados().quantidade) }}</td>
+                <td class="num">{{ moeda(totaisAgrupados().custo) }}</td></tr></tfoot>
             </table>
           </div>
         } @else if (svc.carregandoResumo()) {
-          <p class="empty" role="status">Carregando veículos por marca/modelo…</p>
+          <p class="empty" role="status">Carregando agrupamento…</p>
         } @else if (svc.erroResumo() || svc.erro()) {
-          <p class="error" role="alert">Não foi possível carregar o agrupamento por marca/modelo.</p>
+          <p class="error" role="alert">Não foi possível carregar o agrupamento.</p>
         } @else {
-          <p class="empty">Sem dados por marca/modelo para os filtros selecionados.</p>
+          <p class="empty">Sem dados para os filtros selecionados.</p>
         }
       </section>
+      }
 
       <section class="card">
         <div class="table-head"><div><h2>Veículos</h2><p>{{ svc.total() }} registros</p></div>
@@ -250,7 +251,7 @@ export class EstoqueVeiculosComponent {
     { icone: '💰', titulo: 'Custo total de compra', descricao: 'Soma do valor de compra dos veículos filtrados. Quando esse valor está ausente, é usado o custo total registrado, que pode incluir despesas.' },
     { icone: '📊', titulo: 'Veículos por situação', descricao: 'Quantidade e participação dos veículos em cada situação do estoque.' },
     { icone: '✅', titulo: 'Veículos por disponibilidade', descricao: 'Quantidade e participação dos veículos em cada classificação de disponibilidade.' },
-    { icone: '🚚', titulo: 'Veículos por marca/modelo', descricao: 'O gráfico e a tabela mostram a quantidade e o custo dos veículos de cada combinação. O botão Excel exporta esse resumo em um arquivo próprio.' },
+    { icone: '🚚', titulo: 'Veículos por marca e por modelo', descricao: 'As tabelas mostram a quantidade e o custo total de compra de cada marca e de cada combinação de marca e modelo. Cada agrupamento pode ser exportado em Excel.' },
     { icone: '🕒', titulo: 'Atualizações', descricao: 'A última atualização mostra a última carga concluída ou a última alteração dos dados, se ainda não houver histórico. A próxima é o horário previsto pelo agendamento.' },
     { icone: '📄', titulo: 'Tabela e exportação', descricao: 'O rodapé soma o custo dos veículos exibidos. O Excel inclui todas as páginas filtradas, os indicadores e os agrupamentos.' },
   ];
@@ -281,31 +282,38 @@ export class EstoqueVeiculosComponent {
 
   protected readonly porSituacao = computed(() => this.ranking(this.svc.resumo()?.por_situacao ?? []));
   protected readonly porDisponibilidade = computed(() => this.ranking(this.svc.resumo()?.por_disponibilidade ?? []));
-  protected readonly gruposMarcaModelo = computed(() => this.agruparMarcaModelo(this.svc.resumo()?.por_marca_modelo));
-  protected readonly totaisMarcaModelo = computed(() => this.gruposMarcaModelo().reduce(
+  protected readonly agrupamentos = computed(() => this.montarAgrupamentos(this.svc.resumo()?.por_marca_modelo));
+  protected readonly totaisAgrupados = computed(() => this.agrupamentos()[0].dados.reduce(
     (total, grupo) => ({
       quantidade: total.quantidade + grupo.quantidade,
       custo: grupo.custo_total == null ? total.custo : (total.custo ?? 0) + grupo.custo_total,
     }), { quantidade: 0, custo: null as number | null },
   ));
-  protected readonly porMarcaModelo = computed(() => {
-    const quantidadeTotal = this.totaisMarcaModelo().quantidade;
-    return this.gruposMarcaModelo().map(({ chave, nome, quantidade, custo_total }) => ({
-      chave,
-      nome,
-      valor: quantidade,
-      percentual: quantidadeTotal ? quantidade * 100 / quantidadeTotal : 0,
-      diasAtrasoMedio: 0,
-      valorMonetarioSecundario: custo_total,
-    }));
-  });
-
-  private agruparMarcaModelo(grupos: EstoqueVeiculosResumo['por_marca_modelo']) {
-    return (grupos ?? []).map(grupo => ({
-      ...grupo,
+  private montarAgrupamentos(grupos: EstoqueVeiculosResumo['por_marca_modelo'] = []) {
+    const modelos = grupos.map(grupo => ({
+      quantidade: grupo.quantidade,
+      custo_total: grupo.custo_total,
       chave: JSON.stringify([grupo.marca, grupo.modelo]),
       nome: formatarMarcaModelo(grupo.marca, grupo.modelo),
     }));
+    const marcas = new Map<string, typeof modelos[number]>();
+    for (const grupo of grupos) {
+      const marca = grupo.marca?.trim() ?? '';
+      const chave = marca.toLocaleLowerCase('pt-BR');
+      const total = marcas.get(chave) ?? { chave, nome: marca || 'Marca não informada', quantidade: 0, custo_total: null };
+      total.quantidade += grupo.quantidade;
+      if (grupo.custo_total != null) {
+        total.custo_total = (total.custo_total ?? 0) + grupo.custo_total;
+      }
+      marcas.set(chave, total);
+    }
+    const porMarca = [...marcas.values()].sort((a, b) => b.quantidade - a.quantidade || a.nome.localeCompare(b.nome, 'pt-BR'));
+    return [
+      { id: 'estoque-por-marca', titulo: 'Veículos por marca', coluna: 'Marca', aba: 'Por marca',
+        arquivo: 'estoque_veiculos_por_marca', dados: porMarca },
+      { id: 'estoque-por-marca-modelo', titulo: 'Veículos por marca/modelo', coluna: 'Marca/Modelo', aba: 'Por marca e modelo',
+        arquivo: 'estoque_veiculos_por_marca_modelo', dados: modelos },
+    ];
   }
 
   private ranking(linhas: Array<{ nome: string; quantidade: number }>): RankingEstoqueItem[] {
@@ -338,16 +346,16 @@ export class EstoqueVeiculosComponent {
     return ativo ? 'Sim' : 'Não';
   }
 
-  private linhasMarcaModelo(grupos: ReturnType<EstoqueVeiculosComponent['agruparMarcaModelo']>) {
-    return grupos.map(item => ({
-      'Marca/Modelo': item.nome,
+  private linhasAgrupamento(grupo: ReturnType<EstoqueVeiculosComponent['montarAgrupamentos']>[number]) {
+    return grupo.dados.map(item => ({
+      [grupo.coluna]: item.nome,
       Quantidade: item.quantidade,
       'Custo total de compra': item.custo_total,
     }));
   }
 
-  protected exportarMarcaModelo(): void {
-    this.excel.exportar(this.linhasMarcaModelo(this.gruposMarcaModelo()), 'estoque_veiculos_por_marca_modelo', 'Por marca e modelo');
+  protected exportarAgrupamento(grupo: ReturnType<EstoqueVeiculosComponent['montarAgrupamentos']>[number]): void {
+    this.excel.exportar(this.linhasAgrupamento(grupo), grupo.arquivo, grupo.aba);
   }
 
   protected async exportar(): Promise<void> {
@@ -386,7 +394,9 @@ export class EstoqueVeiculosComponent {
         { nome: 'Por disponibilidade', dados: resumo.por_disponibilidade.map(item => ({
           Disponibilidade: item.nome, Quantidade: item.quantidade,
         })) },
-        { nome: 'Por marca e modelo', dados: this.linhasMarcaModelo(this.agruparMarcaModelo(resumo.por_marca_modelo)) },
+        ...this.montarAgrupamentos(resumo.por_marca_modelo).map(grupo => ({
+          nome: grupo.aba, dados: this.linhasAgrupamento(grupo),
+        })),
       ] : [];
       this.excel.exportar(linhas, 'estoque_disponivel_veiculos', 'Veículos', abas);
     } catch (erro) {
