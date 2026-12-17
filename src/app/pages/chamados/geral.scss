@@ -52,6 +52,23 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   box-shadow: 0 20px 60px var(--backdrop);
 }
 .help-modal::backdrop { background: var(--backdrop); backdrop-filter: blur(8px); }
+.abertura-modal { width: 620px; }
+.abertura-campos { display: grid; gap: 10px; overflow: auto; padding: 20px 28px; }
+.abertura-campos label { font-weight: 600; }
+.abertura-seletores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 10px; }
+.abertura-seletores label { display: grid; gap: 5px; }
+.abertura-seletores select { min-width: 0; }
+.abertura-seletores select, .abertura-campos textarea {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+}
+.abertura-campos textarea { resize: vertical; }
+.abertura-campos small { color: var(--muted); }
+.abertura-campos .btn-ghost { justify-self: start; }
 .help-conteudo { max-height: 85dvh; display: flex; flex-direction: column; }
 .help-header, .help-footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px 28px; }
 .help-header { align-items: flex-start; border-bottom: 1px solid var(--tint-2); }

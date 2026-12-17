@@ -1,7 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CellClassParams, ColDef } from 'ag-grid-community';
+import { FormsModule } from '@angular/forms';
+import { CellClassParams, ColDef, IRowNode } from 'ag-grid-community';
 import { Subject, Subscription, debounceTime } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { DataTableComponent } from '../../shared/components/data-table/data-table';
@@ -17,6 +18,36 @@ const FILTROS = [
   { chave: 'empresa_solicitante', nome: 'Empresa solicitante', icone: '🏢' },
   { chave: 'etiqueta1', nome: 'Etiqueta 1', icone: '🏷️' },
 ] as const;
+
+interface ReconhecimentoDeVoz {
+  lang: string;
+  continuous: boolean;
+  onresult: ((evento: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+
+interface AberturaChamado {
+  protocolo_coruja: number;
+  status: 'pendente' | 'enviando' | 'enviado' | 'rejeitado' | 'incerto';
+  codigo_sults: string | null;
+}
+
+interface OpcaoAbertura {
+  id: number;
+  nome: string | null;
+}
+
+interface OpcoesAbertura {
+  departamentos: OpcaoAbertura[];
+  assuntos: (OpcaoAbertura & { departamento: number })[];
+  solicitantes: OpcaoAbertura[];
+  responsaveis: (OpcaoAbertura & { departamento: number })[];
+  padrao: { departamento: number | null; assunto: number; solicitante: number; responsavel: number | null };
+}
 type Filtro = typeof FILTROS[number]['chave'];
 
 const PRIORIDADES = [
@@ -83,6 +114,7 @@ const SITUACOES: Record<number, string> = {
   1: 'Novo', 2: 'Concluído', 3: 'Resolvido', 4: 'Em andamento',
   5: 'Aguardando solicitante', 6: 'Aguardando responsável',
 };
+const ORDEM_ALFABETICA = new Intl.Collator('pt-BR', { sensitivity: 'base' });
 
 function filtrosVazios(): Record<Filtro, Set<string | number>> {
   return {
@@ -93,7 +125,7 @@ function filtrosVazios(): Record<Filtro, Set<string | number>> {
 
 @Component({
   selector: 'app-chamados-geral',
-  imports: [DataTableComponent, KpiCardComponent, MultiSelectFilterComponent],
+  imports: [FormsModule, DataTableComponent, KpiCardComponent, MultiSelectFilterComponent],
   templateUrl: './geral.html',
   styleUrl: './geral.scss',
 })
@@ -105,11 +137,169 @@ export class ChamadosGeralComponent implements OnInit {
   private periodo = { inicio: '', fim: '' };
   private busca = '';
   private filtrosColunas = '';
+  private ordemSituacao: 'asc' | 'desc' | '' = '';
+  situacaoTabela: number | null = null;
+  readonly situacoesTabela = Object.entries(SITUACOES)
+    .map(([id, nome]) => ({ id: Number(id), nome }))
+    .sort((a, b) => ORDEM_ALFABETICA.compare(a.nome, b.nome));
   private readonly tabela = viewChild(DataTableComponent);
   readonly filtros = FILTROS;
   readonly painel = signal<Painel | null>(null);
   readonly carregando = signal(false);
   readonly erro = signal('');
+  readonly gravandoVoz = signal(false);
+  readonly enviandoChamado = signal(false);
+  readonly erroAbertura = signal('');
+  readonly abertura = signal<AberturaChamado | null>(null);
+  readonly mensagemChamado = signal('');
+  readonly opcoesAbertura = signal<OpcoesAbertura | null>(null);
+  readonly carregandoOpcoes = signal(false);
+  readonly departamentoChamado = signal<number | null>(null);
+  readonly assuntosChamado = computed(() =>
+    this.opcoesAbertura()?.assuntos.filter(item => item.departamento === this.departamentoChamado()) ?? [],
+  );
+  readonly responsaveisChamado = computed(() =>
+    this.opcoesAbertura()?.responsaveis.filter(item => item.departamento === this.departamentoChamado()) ?? [],
+  );
+  assuntoChamado: number | null = null;
+  solicitanteChamado: number | null = null;
+  responsavelChamado: number | null = null;
+  tituloChamado = '';
+  private referenciaChamado = '';
+  private voz?: ReconhecimentoDeVoz;
+
+  prepararChamado(dialogo: HTMLDialogElement): void {
+    if (!this.referenciaChamado) this.referenciaChamado = crypto.randomUUID();
+    if (!this.abertura() && !this.opcoesAbertura() && !this.carregandoOpcoes()) this.carregarOpcoesAbertura();
+    dialogo.showModal();
+  }
+
+  carregarOpcoesAbertura(): void {
+    this.carregandoOpcoes.set(true);
+    this.erroAbertura.set('');
+    this.http.get<OpcoesAbertura>(`${environment.apiUrl}/api/chamados/abertura/audio/opcoes`)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: opcoes => {
+          this.opcoesAbertura.set(opcoes);
+          this.aplicarPadraoAbertura();
+          this.carregandoOpcoes.set(false);
+        },
+        error: erro => {
+          this.erroAbertura.set(typeof erro.error?.detail === 'string'
+            ? erro.error.detail : 'Não foi possível carregar os dados importados do Sults.');
+          this.carregandoOpcoes.set(false);
+        },
+      });
+  }
+
+  private aplicarPadraoAbertura(): void {
+    const opcoes = this.opcoesAbertura();
+    if (!opcoes) return;
+    const padrao = opcoes.padrao;
+    this.departamentoChamado.set(opcoes.departamentos.some(item => item.id === padrao.departamento)
+      ? padrao.departamento : null);
+    this.assuntoChamado = this.assuntosChamado().some(item => item.id === padrao.assunto) ? padrao.assunto : null;
+    this.solicitanteChamado = opcoes.solicitantes.some(item => item.id === padrao.solicitante) ? padrao.solicitante : null;
+    this.responsavelChamado = this.responsaveisChamado().some(item => item.id === padrao.responsavel)
+      ? padrao.responsavel : null;
+  }
+
+  escolherDepartamento(valor: number | null): void {
+    this.departamentoChamado.set(valor);
+    this.assuntoChamado = null;
+    this.responsavelChamado = null;
+  }
+
+  novoChamado(): void {
+    this.referenciaChamado = crypto.randomUUID();
+    this.tituloChamado = '';
+    this.mensagemChamado.set('');
+    this.abertura.set(null);
+    this.erroAbertura.set('');
+    this.aplicarPadraoAbertura();
+  }
+
+  ditarChamado(): void {
+    if (this.gravandoVoz()) {
+      this.voz?.stop();
+      return;
+    }
+    const navegador = window as Window & {
+      SpeechRecognition?: new () => ReconhecimentoDeVoz;
+      webkitSpeechRecognition?: new () => ReconhecimentoDeVoz;
+    };
+    const Reconhecimento = navegador.SpeechRecognition ?? navegador.webkitSpeechRecognition;
+    this.erroAbertura.set('');
+    if (!Reconhecimento) {
+      this.erroAbertura.set('Este navegador não oferece ditado. Digite o relato no campo de descrição.');
+      return;
+    }
+    const voz = new Reconhecimento();
+    this.voz = voz;
+    voz.lang = 'pt-BR';
+    voz.continuous = true;
+    voz.onresult = evento => {
+      const trecho = Array.from(evento.results).slice(evento.resultIndex)
+        .map(resultado => resultado[0].transcript.trim()).filter(Boolean).join(' ');
+      if (trecho) this.mensagemChamado.update(texto => [texto.trim(), trecho].filter(Boolean).join(' ').slice(0, 6000));
+    };
+    voz.onerror = () => this.erroAbertura.set('Não foi possível transcrever. Confira a permissão do microfone ou digite o relato.');
+    voz.onend = () => this.gravandoVoz.set(false);
+    try {
+      voz.start();
+      this.gravandoVoz.set(true);
+    } catch {
+      this.erroAbertura.set('Não foi possível iniciar o microfone.');
+    }
+  }
+
+  pararDitado(): void {
+    this.voz?.abort();
+    this.gravandoVoz.set(false);
+  }
+
+  enviarChamado(): void {
+    if (this.enviandoChamado() || this.abertura() || this.gravandoVoz()) return;
+    const titulo = this.tituloChamado.trim();
+    const mensagem = this.mensagemChamado().trim();
+    if (titulo.length < 3 || mensagem.length < 3) {
+      this.erroAbertura.set('Informe o título e revise a descrição antes de enviar.');
+      return;
+    }
+    if (!this.departamentoChamado() || !this.assuntoChamado || !this.solicitanteChamado) {
+      this.erroAbertura.set('Selecione departamento, assunto e solicitante.');
+      return;
+    }
+    this.erroAbertura.set('');
+    this.enviandoChamado.set(true);
+    this.http.post<AberturaChamado>(`${environment.apiUrl}/api/chamados/abertura/audio`, {
+      referencia: this.referenciaChamado, titulo, mensagem, departamento: this.departamentoChamado(),
+      assunto: this.assuntoChamado, solicitante: this.solicitanteChamado, responsavel: this.responsavelChamado,
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: item => {
+        this.abertura.set(item);
+        this.enviandoChamado.set(false);
+      },
+      error: erro => {
+        this.erroAbertura.set(typeof erro.error?.detail === 'string' ? erro.error.detail : 'Não foi possível registrar o chamado. Tente novamente.');
+        this.enviandoChamado.set(false);
+      },
+    });
+  }
+
+  consultarChamado(): void {
+    if (this.enviandoChamado()) return;
+    this.enviandoChamado.set(true);
+    this.erroAbertura.set('');
+    this.http.get<AberturaChamado>(`${environment.apiUrl}/api/chamados/abertura/audio/${this.referenciaChamado}`)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: item => { this.abertura.set(item); this.enviandoChamado.set(false); },
+        error: () => {
+          this.erroAbertura.set('Não foi possível consultar o envio.');
+          this.enviandoChamado.set(false);
+        },
+      });
+  }
   readonly pagina = signal(1);
   readonly tamanho = 25;
   readonly buscaEmEdicao = signal('');
@@ -139,13 +329,13 @@ export class ChamadosGeralComponent implements OnInit {
     { icone: '📥', titulo: 'Volume e pendências',
       descricao: 'O período seleciona os chamados pela data de abertura. Pendentes são os chamados novos, em andamento ou aguardando atendimento ou retorno.' },
     { icone: '🏷️', titulo: 'Tipo, prioridade e serviço',
-      descricao: 'O serviço usa o assunto cadastrado no Sults. No ranking de serviços, os dez mais demandados aparecem individualmente.' },
+      descricao: 'O serviço usa o assunto cadastrado no Sults. Padrão é o rótulo para o tipo STANDARD que o Sults informa. A prioridade e o prazo são exibidos em campos próprios.' },
     { icone: '⏱️', titulo: 'Primeira resposta e resolução',
       descricao: 'As médias usam o tempo corrido entre a abertura e a primeira resposta ou resolução registrada. Quando falta a data de resolução, usa-se a data de conclusão.' },
     { icone: '✅', titulo: 'Cumprimento de SLA',
       descricao: 'Considera os chamados resolvidos ou concluídos com prazo calculado. O prazo parte da abertura e usa assunto e prioridade, ou tipo de solicitação e prioridade na TI. A jornada é de segunda a sexta das 08h às 12h e das 13h30 às 18h, e aos sábados das 08h às 12h.' },
     { icone: '⚠️', titulo: 'Chamados atrasados',
-      descricao: 'Inclui chamados pendentes com prazo vencido e chamados atendidos após o prazo. Sem uma regra aplicável, o chamado fica sem prazo de resolução no painel.' },
+      descricao: 'Conta chamados ainda em aberto com prazo vencido. Chamados resolvidos e concluídos entram na apuração de cumprimento de SLA quando têm prazo e data de atendimento.' },
   ];
 
   readonly colunas: ColDef<Chamado>[] = [
@@ -168,13 +358,22 @@ export class ChamadosGeralComponent implements OnInit {
     this.colunaFormatada('prazo', 'Vencimento do SLA', 169, valor => this.data(valor)),
     this.colunaFormatada('fonte_prazo', 'Origem do prazo', 142,
       valor => valor === 'regra_ti' ? 'Tipo e prioridade (TI)' : valor === 'regra' ? 'Assunto e prioridade' : '—'),
-    this.colunaFormatada('situacao', 'Situação', 168, valor => valor ? SITUACOES[valor] ?? '—' : '—'),
+    {
+      ...this.colunaFormatada('situacao', 'Situação', 168, valor => valor ? SITUACOES[valor] ?? '—' : '—'),
+      comparator: (a: number | null, b: number | null, _noA: IRowNode<Chamado>, _noB: IRowNode<Chamado>,
+        decrescente: boolean) => {
+        const nomeA = a === null ? undefined : SITUACOES[a];
+        const nomeB = b === null ? undefined : SITUACOES[b];
+        if (!nomeA || !nomeB) return (Number(!nomeA) - Number(!nomeB)) * (decrescente ? -1 : 1);
+        return ORDEM_ALFABETICA.compare(nomeA, nomeB);
+      },
+    },
     this.colunaFormatada('atendido', 'Atendido em', 146, valor => this.data(valor)),
     {
       ...this.colunaFormatada('atrasado', 'Atraso', 106, valor => valor ? 'Atrasado' : '—'),
       cellStyle: (p: CellClassParams<Chamado>) => p.value ? { color: 'var(--accent)', fontWeight: '600' } : null,
     },
-  ].map(coluna => ({ ...coluna, filter: 'agTextColumnFilter', sortable: false }));
+  ].map(coluna => ({ ...coluna, filter: 'agTextColumnFilter', sortable: coluna.field === 'situacao' }));
 
   private colunaFormatada<K extends keyof Chamado>(
     campo: K, titulo: string, width: number, formatar: (valor: Chamado[K]) => string,
@@ -243,8 +442,22 @@ export class ChamadosGeralComponent implements OnInit {
     this.carregar(1);
   }
 
+  filtrarSituacao(situacao: number | null): void {
+    if (situacao === this.situacaoTabela) return;
+    this.situacaoTabela = situacao;
+    this.carregar(1);
+  }
+
+  ordenarTabela(ordenacao: { campo: string; direcao: 'asc' | 'desc' }[]): void {
+    const ordem = ordenacao.find(coluna => coluna.campo === 'situacao')?.direcao ?? '';
+    if (ordem === this.ordemSituacao) return;
+    this.ordemSituacao = ordem;
+    this.carregar(1);
+  }
+
   limpar() {
     this.filtrosColunas = '';
+    this.situacaoTabela = null;
     this.tabela()?.limparFiltrosColunas();
     this.inicio = '';
     this.fim = '';
@@ -261,6 +474,8 @@ export class ChamadosGeralComponent implements OnInit {
     this.erro.set('');
     this.carregando.set(true);
     let params = new HttpParams().set('pagina', pagina).set('tamanho', this.tamanho);
+    if (this.situacaoTabela !== null) params = params.set('situacao_tabela', this.situacaoTabela);
+    if (this.ordemSituacao) params = params.set('ordem_situacao', this.ordemSituacao);
     for (const { chave } of FILTROS) {
       for (const id of this.selecionados()[chave]) {
         const valor = chave === 'etiqueta1' ? PRIORIDADES.find(prioridade => prioridade.id === id)?.chave : id;
