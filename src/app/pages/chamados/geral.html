@@ -1,6 +1,7 @@
 <section class="page">
   <header class="page-header">
     <h1 class="page-title">Chamados <span>Sults</span></h1>
+    <button type="button" class="btn-filtrar" (click)="prepararChamado(dialogoAbertura)">Abrir chamado</button>
     <div class="header-right">
       @for (filtro of filtros; track filtro.chave) {
         <app-multi-select-filter
@@ -24,6 +25,107 @@
       </form>
     </div>
   </header>
+
+  <dialog #dialogoAbertura class="help-modal abertura-modal" aria-labelledby="titulo-abertura"
+    (close)="pararDitado()">
+    <form class="help-conteudo" (submit)="$event.preventDefault(); enviarChamado()">
+      <header class="help-header">
+        <div>
+          <h2 id="titulo-abertura">Abrir chamado no Sults</h2>
+          <p>Dite o relato pelo microfone ou digite a descrição. Revise o texto antes de enviar.</p>
+        </div>
+        <button type="button" class="close-btn" aria-label="Fechar" (click)="dialogoAbertura.close()">✕</button>
+      </header>
+      <div class="abertura-campos">
+        @if (abertura(); as chamado) {
+          <p role="status">
+            Protocolo Coruja <strong>#{{ chamado.protocolo_coruja }}</strong>.
+            @switch (chamado.status) {
+              @case ('enviado') { Chamado Sults <strong>#{{ chamado.codigo_sults }}</strong> confirmado. }
+              @case ('rejeitado') { O Sults rejeitou o envio. Solicite a revisão da integração. }
+              @case ('incerto') { Envio sem confirmação. Confira no Sults antes de abrir outro chamado. }
+              @default { Aguardando confirmação do Sults. }
+            }
+          </p>
+        } @else {
+          @if (carregandoOpcoes()) {
+            <p role="status">Carregando opções do Sults…</p>
+          } @else if (opcoesAbertura(); as opcoes) {
+            @if (!opcoes.departamentos.length || !opcoes.solicitantes.length) {
+              <p role="status">A empresa configurada ainda não tem departamentos, assuntos ou solicitantes importados.</p>
+            }
+            <div class="abertura-seletores">
+              <label for="abertura-departamento">Departamento
+                <select id="abertura-departamento" name="departamento" required [ngModel]="departamentoChamado()"
+                  (ngModelChange)="escolherDepartamento($event)" [disabled]="enviandoChamado()">
+                  <option [ngValue]="null">Selecione</option>
+                  @for (item of opcoes.departamentos; track item.id) {
+                    <option [ngValue]="item.id">{{ item.nome || 'Departamento #' + item.id }}</option>
+                  }
+                </select>
+              </label>
+              <label for="abertura-assunto">Assunto
+                <select id="abertura-assunto" name="assunto" required [(ngModel)]="assuntoChamado"
+                  [disabled]="!departamentoChamado() || enviandoChamado()">
+                  <option [ngValue]="null">Selecione</option>
+                  @for (item of assuntosChamado(); track item.id) {
+                    <option [ngValue]="item.id">{{ item.nome || 'Assunto #' + item.id }}</option>
+                  }
+                </select>
+              </label>
+              <label for="abertura-solicitante">Solicitante
+                <select id="abertura-solicitante" name="solicitante" required [(ngModel)]="solicitanteChamado"
+                  [disabled]="enviandoChamado()">
+                  <option [ngValue]="null">Selecione</option>
+                  @for (item of opcoes.solicitantes; track item.id) {
+                    <option [ngValue]="item.id">{{ item.nome || 'Solicitante #' + item.id }}</option>
+                  }
+                </select>
+              </label>
+              <label for="abertura-responsavel">Responsável
+                <select id="abertura-responsavel" name="responsavel" [(ngModel)]="responsavelChamado"
+                  [disabled]="!departamentoChamado() || enviandoChamado()">
+                  <option [ngValue]="null">Sem responsável definido</option>
+                  @for (item of responsaveisChamado(); track item.id) {
+                    <option [ngValue]="item.id">{{ item.nome || 'Responsável #' + item.id }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+          } @else {
+            <button type="button" class="btn-ghost" (click)="carregarOpcoesAbertura()">Carregar opções</button>
+          }
+          <label for="abertura-titulo">Título</label>
+          <input #titulo id="abertura-titulo" class="input-date" maxlength="160" minlength="3" required
+            [value]="tituloChamado" (input)="tituloChamado = titulo.value" [disabled]="enviandoChamado()">
+          <label for="abertura-mensagem">Descrição</label>
+          <textarea #mensagem id="abertura-mensagem" rows="6" maxlength="6000" minlength="3" required
+            [value]="mensagemChamado()" (input)="mensagemChamado.set(mensagem.value)" [disabled]="enviandoChamado()"></textarea>
+          <button type="button" class="btn-ghost" (click)="ditarChamado()" [disabled]="enviandoChamado()">
+            {{ gravandoVoz() ? 'Parar ditado' : 'Ditar descrição' }}
+          </button>
+          <small>O serviço de voz do navegador pode processar o áudio. O Coruja recebe somente o texto revisado.</small>
+        }
+        @if (erroAbertura()) { <p role="alert">{{ erroAbertura() }}</p> }
+      </div>
+      <footer class="help-footer">
+        <button type="button" class="btn-ghost" (click)="dialogoAbertura.close()">Fechar</button>
+        @if (abertura(); as chamado) {
+          @if (chamado.status === 'pendente' || chamado.status === 'enviando') {
+            <button type="button" class="btn-filtrar" [disabled]="enviandoChamado()" (click)="consultarChamado()">Consultar situação</button>
+          }
+          @if (chamado.status === 'enviado' || chamado.status === 'rejeitado') {
+            <button type="button" class="btn-filtrar" (click)="novoChamado()">Novo chamado</button>
+          }
+        } @else {
+          <button type="submit" class="btn-filtrar"
+            [disabled]="enviandoChamado() || gravandoVoz() || !departamentoChamado() || !assuntoChamado || !solicitanteChamado">
+            Enviar chamado
+          </button>
+        }
+      </footer>
+    </form>
+  </dialog>
 
   <dialog #dialogoAjuda class="help-modal" aria-labelledby="titulo-ajuda"
     (click)="$event.target === dialogoAjuda && dialogoAjuda.close()">
@@ -114,9 +216,10 @@
         <h2 id="titulo-listagem" class="card-title">Lista de chamados</h2>
         <span>{{ dados.total }} {{ dados.total === 1 ? 'chamado' : 'chamados' }}</span>
       </header>
-      <app-data-table [dados]="dados.itens" [colunas]="colunas" [paginacaoInterna]="false"
+      <app-data-table [dados]="dados.itens" [colunas]="colunas" [paginacaoInterna]="false" [ordenacaoExterna]="true"
         [totalFiltrado]="dados.total" [totalDisponivel]="dados.total_disponivel"
         [buscaControlada]="true" [textoBusca]="buscaEmEdicao()" (filtrosColunasAlterados)="filtrarColunas($event)"
+        (ordenacaoAlterada)="ordenarTabela($event)"
         (buscaAlterada)="buscar($event)" nomeArquivo="chamados" rotulo="chamados" />
       @if (dados.total > 0) {
         <footer class="paginacao" aria-label="Paginação dos chamados">

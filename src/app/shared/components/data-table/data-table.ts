@@ -4,8 +4,10 @@ import {
   FilterChangedEvent,
   GridApi,
   GridReadyEvent,
+  SortChangedEvent,
   ModuleRegistry,
   AllCommunityModule,
+  PostSortRows,
   themeQuartz,
 } from 'ag-grid-community';
 import { AgGridAngular } from 'ag-grid-angular';
@@ -54,12 +56,15 @@ export interface TotalConfig<T = any> {
       [localeText]="localeText"
       [pagination]="paginacaoInterna()"
       [paginationPageSize]="tamanhoPagina()"
+      [suppressMultiSort]="ordenacaoExterna()"
+      [postSortRows]="ordenacaoExterna() ? manterOrdemExterna : undefined"
       [animateRows]="true"
       [rowHeight]="44"
       [headerHeight]="40"
       (gridReady)="onGridReady($event)"
       (modelUpdated)="recalcular()"
       (filterChanged)="onFiltroColunas($event)"
+      (sortChanged)="onOrdenacao($event)"
     />
 
     @if (totais().length) {
@@ -127,13 +132,20 @@ export class DataTableComponent<T = any> {
   readonly gridTheme = themeQuartz.withParams({
     fontFamily: 'Outfit, sans-serif',
     fontSize: 13,
-    backgroundColor: 'var(--table-bg)',
-    foregroundColor: 'var(--table-text)',
-    headerBackgroundColor: 'var(--table-header-bg)',
-    headerTextColor: 'var(--table-header-text)',
-    oddRowBackgroundColor: 'var(--table-row-alt-bg)',
-    borderColor: 'var(--table-border)',
-    rowBorder: { color: 'var(--table-border)', style: 'solid', width: 1 },
+    backgroundColor: 'var(--table-bg, var(--card))',
+    foregroundColor: 'var(--table-text, var(--text))',
+    headerBackgroundColor: 'var(--table-header-bg, var(--surface))',
+    headerTextColor: 'var(--table-header-text, var(--text-strong))',
+    oddRowBackgroundColor: 'var(--table-row-alt-bg, var(--surface))',
+    borderColor: 'var(--table-border, var(--border))',
+    rowBorder: { color: 'var(--table-border, var(--border))', style: 'solid', width: 1 },
+    menuBackgroundColor: 'var(--surface)',
+    menuTextColor: 'var(--text-strong)',
+    menuBorder: { color: 'var(--border-strong)', style: 'solid', width: 1 },
+    inputBackgroundColor: 'var(--card)',
+    inputTextColor: 'var(--text-strong)',
+    inputPlaceholderTextColor: 'var(--text-secondary)',
+    iconButtonColor: 'var(--text-strong)',
   });
 
   readonly dados          = input.required<T[]>();
@@ -152,6 +164,11 @@ export class DataTableComponent<T = any> {
   readonly buscaControlada = input(false);
   readonly textoBusca = input('');
   readonly buscaAlterada = output<string>();
+  readonly ordenacaoExterna = input(false);
+  readonly ordenacaoAlterada = output<{ campo: string; direcao: 'asc' | 'desc' }[]>();
+  readonly manterOrdemExterna: PostSortRows<T> = ({ nodes }) => {
+    nodes.sort((a, b) => a.sourceRowIndex - b.sourceRowIndex);
+  };
 
   readonly qtdFiltrada = signal(0);
   readonly somas = signal<Record<string, number>>({});
@@ -224,6 +241,12 @@ export class DataTableComponent<T = any> {
 
   onFiltroColunas(evento: FilterChangedEvent<T>): void {
     this.filtrosColunasAlterados.emit(evento.api.getFilterModel());
+  }
+
+  onOrdenacao(evento: SortChangedEvent<T>): void {
+    this.ordenacaoAlterada.emit(evento.api.getColumnState().flatMap(coluna =>
+      coluna.sort ? [{ campo: coluna.colId, direcao: coluna.sort }] : [],
+    ));
   }
 
   limparFiltrosColunas(): void {
