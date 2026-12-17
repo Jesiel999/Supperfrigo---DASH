@@ -14,6 +14,7 @@ import { Component } from '@angular/core';
         </header>
         <ol>
           <li><strong>Planejamento anual</strong><p>Em Novo planejamento, escolha a unidade e o exercício e dê um nome ao ciclo.</p></li>
+          <li><strong>Consolidado</strong><p>Abra uma empresa para ver os registros das suas filiais e áreas. Abra um grupo para consultar todas as empresas e suas unidades no mesmo exercício. Use Abrir planejamento de origem para editar os registros da unidade, se tiver permissão.</p></li>
           <li><strong>Retrospectiva e SWOT</strong><p>Registre os resultados do ciclo anterior e os fatores internos e externos que afetam as prioridades.</p></li>
           <li><strong>Objetivos e KPIs</strong><p>Crie os objetivos e cadastre indicadores para acompanhar o resultado medido ou o avanço das ações vinculadas.</p></li>
           <li><strong>5W2H</strong><p>Cadastre a ação no objetivo. Em “Como será feito?”, numere os passos para criar etapas no Kanban.</p>

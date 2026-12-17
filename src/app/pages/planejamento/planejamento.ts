@@ -7,6 +7,7 @@ import { RouterLink } from '@angular/router';
 import { AjudaPlanejamentoComponent } from './ajuda-planejamento';
 import { MetaPeriodosComponent } from './meta-periodos';
 import { CartaoAcaoComponent } from './cartao-acao';
+import { PlanejamentoConsolidado, PlanejamentoConsolidadoComponent } from './consolidado';
 import { HistoricoAcaoComponent } from './historico-acao';
 import { HistoricoProgressoComponent } from './historico-progresso';
 import { prepararImagemPlanejamento } from './imagem-planejamento';
@@ -24,15 +25,15 @@ interface RetrospectiveDraft { tipo: 'falha' | 'sucesso' | 'em_andamento'; descr
 interface RetrospectiveEntry extends RetrospectiveDraft { retrospectiva_id: number; }
 interface Task { tarefa_id: number; nome: string; descricao: string | null; status: string; progresso_pct: number; vencimento: string | null; }
 interface Action { por_que:string; onde:string; quando_inicio:string; responsavel_texto:string; como:string; kpi_id: number | null; acao_id: number; o_que: string; status: string; progresso_pct: number; quando_fim: string; custo_previsto: number; custo_realizado: number; despesa_prevista: number; despesa_realizada: number; tarefas: Task[]; }
-type PlanDetail = Omit<Plan, 'objetivos'> & { metas: Target[]; objetivos: Goal[]; swot: Assessment[]; retrospectiva: RetrospectiveEntry[]; retrospectiva_confirmada: boolean; data_referencia: string };
-type ProgressGroup = 'empresa' | 'filial' | 'responsavel';
+export type PlanDetail = Omit<Plan, 'objetivos'> & { metas: Target[]; objetivos: Goal[]; swot: Assessment[]; retrospectiva: RetrospectiveEntry[]; retrospectiva_confirmada: boolean; data_referencia: string };
+type ProgressGroup = 'grupo' | 'empresa' | 'filial' | 'responsavel';
 type ProgressRow = { label: string; objetivos: number; progresso: number };
 
 @Component({
   selector: 'app-planejamento-anual',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, MetaPeriodosComponent, CartaoAcaoComponent,
-    AjudaPlanejamentoComponent, HistoricoAcaoComponent, HistoricoProgressoComponent,
+    AjudaPlanejamentoComponent, HistoricoAcaoComponent, HistoricoProgressoComponent, PlanejamentoConsolidadoComponent,
     CdkDrag, CdkDragHandle, CdkDropList, CdkDropListGroup],
   styleUrl: './avaliacoes-planejamento.scss',
   template: `
@@ -43,8 +44,10 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
         <div class="page-heading">
           <div><div class="eyebrow">CICLO ESTRATÉGICO</div><h1>Planejamento anual</h1><p>Transforme prioridades em objetivos, indicadores e execução acompanhável.</p></div>
           <div class="detail-actions">
+            <a class="secondary" routerLink="/planejamento-custos"
+              [queryParams]="{ ano: detail?.ano ?? selecaoConsolidado?.ano ?? yearFilter }">Custos do departamento</a>
             <a class="secondary" routerLink="/planejamento-gerencial"
-              [queryParams]="{ ano: detail?.ano ?? yearFilter }">Acompanhamento gerencial</a>
+              [queryParams]="{ ano: detail?.ano ?? selecaoConsolidado?.ano ?? yearFilter }">Acompanhamento gerencial</a>
             <button *ngIf="editableScopes.length" class="primary" (click)="openPlanForm()">＋ Novo planejamento</button>
             <app-ajuda-planejamento />
           </div>
@@ -85,7 +88,8 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
       <div class="card-title">
         <h2>Avanço do planejamento</h2>
         <label>Agrupar por
-          <select [(ngModel)]="progressGroup">
+          <select aria-label="Agrupar avanço por" [(ngModel)]="progressGroup">
+            <option value="grupo">Grupo</option>
             <option value="empresa">Empresa</option>
             <option value="filial">Filial / área</option>
             <option value="responsavel">Responsável</option>
@@ -94,7 +98,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
       </div>
       <div class="progress-report-table">
         <table *ngIf="progressRows as rows">
-          <thead><tr><th scope="col">{{ progressGroup === 'empresa' ? 'Empresa' : progressGroup === 'filial' ? 'Filial / área' : 'Responsável' }}</th><th scope="col">Objetivos</th><th scope="col">Avanço</th></tr></thead>
+          <thead><tr><th scope="col">{{ rotulosProgresso[progressGroup] }}</th><th scope="col">Objetivos</th><th scope="col">Avanço</th></tr></thead>
           <tbody>
             <tr *ngFor="let row of rows">
               <th scope="row">{{ row.label }}</th><td>{{ row.objetivos }}</td>
@@ -105,16 +109,38 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
         </table>
       </div>
     </section>
-    <div class="plan-grid" *ngIf="visiblePlans.length; else empty">
-          <button class="plan-card" *ngFor="let p of visiblePlans" (click)="open(p)">
+    <div class="plan-grid" *ngIf="visiblePlans.length || consolidacoesSemPlano.length; else empty">
+          <button class="plan-card" *ngFor="let p of visiblePlans" (click)="abrirCiclo(p)">
             <div class="plan-top"><span class="plan-year">{{ p.ano }}</span><span class="badge" [class.approved]="p.status==='aprovado'">{{ statusLabel(p.status) }}</span></div>
             <h3>{{ p.titulo }}</h3><p class="scope">⌖ {{ p.escopo_nome }}</p>
             <div class="progress-label"><span>Progresso médio</span><b>{{ p.progresso_pct | number:'1.0-0' }}%</b></div>
             <div class="progress"><span [style.width.%]="p.progresso_pct"></span></div>
-            <div class="plan-foot"><span>{{ p.objetivos }} objetivos</span><span>Abrir ciclo <b>→</b></span></div>
+            <div class="plan-foot"><span>{{ p.objetivos }} objetivos</span><span>{{ temConsolidado(p.escopo_id) ? 'Abrir consolidado' : 'Abrir ciclo' }} <b>→</b></span></div>
+          </button>
+          <button class="plan-card" *ngFor="let item of consolidacoesSemPlano" (click)="abrirConsolidado(item.escopo, item.ano)">
+            <div class="plan-top"><span class="plan-year">{{ item.ano }}</span></div>
+            <h3>{{ item.escopo.nome }}</h3><p class="scope">{{ scopePath(item.escopo) }}</p>
+            <div class="plan-foot"><span>Planejamentos das unidades</span><span>Abrir consolidado <b>→</b></span></div>
           </button>
         </div>
         <ng-template #empty><div class="empty" *ngIf="!loadingScopes && !loadingPlans && !scopeError && !plansError && scopes.length"><div class="empty-icon">↗</div><h3>Nenhum ciclo encontrado</h3><p>Crie um planejamento para começar a organizar metas e objetivos.</p><button *ngIf="editableScopes.length" class="secondary" (click)="openPlanForm()">Criar planejamento</button></div></ng-template>
+
+        @if (selecaoConsolidado; as selecionado) {
+          <section class="detail" aria-label="Planejamento consolidado">
+            <header class="detail-head">
+              <div class="detail-title">
+                <button class="back" type="button" (click)="closeDetail()">← <span>Voltar aos ciclos</span></button>
+                <div class="eyebrow">CICLO {{ selecionado.ano }} <span>·</span> CONSOLIDADO</div>
+                <h2>{{ selecionado.escopo.nome }}</h2>
+              </div>
+            </header>
+            @if (consolidado; as dados) {
+              <app-planejamento-consolidado [consolidado]="dados" (abrirOrigem)="open({ planejamento_id: $event })" />
+            } @else if (!error) {
+              <p role="status">Carregando os planejamentos das unidades…</p>
+            }
+          </section>
+        }
 
         <section class="detail" *ngIf="detail">
       <header class="detail-head">
@@ -125,6 +151,8 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
           <p *ngIf="detailScope?.tipo === 'filial'">Responsáveis da unidade · {{ detailResponsibles }}</p>
         </div>
         <div class="detail-actions">
+          <button *ngIf="detailScope && temConsolidado(detail.escopo_id)" class="secondary" type="button"
+            (click)="abrirConsolidado(detailScope, detail.ano)">Ver consolidado</button>
           <label *ngIf="editableDetail" class="cover-upload">{{ detail.capa ? 'Trocar capa' : 'Adicionar capa' }}<input aria-label="Imagem de capa" type="file" accept="image/jpeg,image/png,image/webp" [disabled]="saving" (change)="uploadCover($event, detail)"></label>
           <button *ngIf="screen==='Objetivos' && editableDetail" class="secondary" type="button" (click)="showTarget=!showTarget">＋ Meta anual</button>
         </div>
@@ -394,7 +422,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
             <h3>Unidades do ciclo</h3>
             <p>Avanço consolidado · {{ detail.progresso_pct | number:'1.0-2' }}%</p>
             <div class="child-plans">
-              <button *ngFor="let child of childPlans" class="secondary" (click)="open(child)">
+              <button *ngFor="let child of childPlans" class="secondary" (click)="abrirCiclo(child)">
                 {{ child.escopo_nome }} · {{ child.progresso_pct | number:'1.0-2' }}%
               </button>
             </div>
@@ -786,6 +814,9 @@ export class PlanejamentoAnualComponent implements OnInit {
   scopeFilter: number | null = null;
   responsibleFilter = '';
   progressGroup: ProgressGroup = 'empresa';
+  readonly rotulosProgresso: Record<ProgressGroup, string> = {
+    grupo: 'Grupo', empresa: 'Empresa', filial: 'Filial / área', responsavel: 'Responsável',
+  };
 
   scopePath(s: Scope): string {
     const parent = this.scopes.find(p => p.escopo_id === s.pai_escopo_id);
@@ -819,45 +850,73 @@ export class PlanejamentoAnualComponent implements OnInit {
   get yearPlans(): Plan[] {
     return this.plans.filter(plan => this.yearFilter === null || plan.ano === this.yearFilter);
   }
+  get consolidacoesSemPlano(): Array<{ escopo: Scope; ano: number }> {
+    if (this.responsibleFilter) return [];
+    const permitidos = new Map(this.matchedScopes().map(escopo => [escopo.escopo_id, escopo]));
+    const existentes = new Set(this.yearPlans.map(plano => `${plano.escopo_id}/${plano.ano}`));
+    const faltantes = new Map<string, { escopo: Scope; ano: number }>();
+    for (const plano of this.yearPlans) {
+      const escopo = permitidos.get(plano.escopo_id);
+      if (!escopo) continue;
+      for (const pai of this.ancestrais(escopo, permitidos)) {
+        const chave = `${pai.escopo_id}/${plano.ano}`;
+        if ((pai.tipo === 'grupo' || pai.tipo === 'empresa') && !existentes.has(chave)) {
+          faltantes.set(chave, { escopo: pai, ano: plano.ano });
+        }
+      }
+    }
+    return [...faltantes.values()].sort((a, b) => b.ano - a.ano ||
+      this.scopePath(a.escopo).localeCompare(this.scopePath(b.escopo), 'pt-BR'));
+  }
   get progressRows(): ProgressRow[] {
-    const totals = new Map<string, { count: number; sum: number }>();
+    const totals = new Map<string | number, { label: string; count: number; sum: number }>();
     const yearPlans = this.yearPlans;
     const scopes = new Map(this.scopes.map(scope => [scope.escopo_id, scope]));
     for (const scope of this.matchedScopes()) {
-      const company = scope.tipo === 'empresa' ? scope : scopes.get(scope.pai_escopo_id ?? 0);
-      let names: string[] = [];
-      if (this.progressGroup === 'empresa' && company?.tipo === 'empresa') {
-        names = [company.nome];
+      let grupos: Array<{ chave: string | number; label: string }> = [];
+      if (this.progressGroup === 'empresa' || this.progressGroup === 'grupo') {
+        const nivel = [scope, ...this.ancestrais(scope, scopes)].find(item => item.tipo === this.progressGroup);
+        if (nivel) grupos = [{ chave: nivel.escopo_id, label: nivel.nome }];
       } else if (this.progressGroup === 'filial' && scope.tipo === 'filial') {
-        names = [scope.nome];
+        grupos = [{ chave: scope.escopo_id, label: scope.nome }];
       } else if (this.progressGroup === 'responsavel' && scope.tipo === 'filial') {
-        names = this.responsibles(scope).filter(name => !this.responsibleFilter || name === this.responsibleFilter);
+        grupos = this.responsibles(scope).filter(name => !this.responsibleFilter || name === this.responsibleFilter)
+          .map(label => ({ chave: label, label }));
       }
       const plans = yearPlans.filter(plan => plan.escopo_id === scope.escopo_id);
-      for (const name of names) {
-        const total = totals.get(name) ?? { count: 0, sum: 0 };
+      for (const { chave, label } of grupos) {
+        const total = totals.get(chave) ?? { label, count: 0, sum: 0 };
         for (const plan of plans) {
           total.count += Number(plan.objetivos_proprios);
           total.sum += Number(plan.soma_propria);
         }
-        totals.set(name, total);
+        totals.set(chave, total);
       }
     }
-    return Array.from(totals, ([label, { count, sum }]) =>
+    return Array.from(totals.values(), ({label, count, sum}) =>
       ({ label, objetivos: count, progresso: count ? sum / count : 0 }))
       .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
   }
   private responsibles(scope: Scope): string[] {
     return scope.responsaveis.length ? scope.responsaveis : ['A definir'];
   }
+  private ancestrais(escopo: Scope, escopos: Map<number, Scope>): Scope[] {
+    const caminho: Scope[] = [];
+    const visitados = new Set<number>([escopo.escopo_id]);
+    let pai = escopos.get(escopo.pai_escopo_id ?? 0);
+    while (pai && !visitados.has(pai.escopo_id)) {
+      caminho.push(pai);
+      visitados.add(pai.escopo_id);
+      pai = escopos.get(pai.pai_escopo_id ?? 0);
+    }
+    return caminho;
+  }
   private matchedScopes(filterResponsible = true): Scope[] {
     const scopes = new Map(this.scopes.map(scope => [scope.escopo_id, scope]));
-    const withinFilter = (scope: Scope): boolean => {
-      if (this.scopeFilter === null || scope.escopo_id === this.scopeFilter) return true;
-      const parent = scopes.get(scope.pai_escopo_id ?? 0);
-      return parent ? withinFilter(parent) : false;
-    };
-    return this.scopes.filter(scope => withinFilter(scope) && (
+    return this.scopes.filter(scope => (
+      this.scopeFilter === null || scope.escopo_id === this.scopeFilter ||
+      this.ancestrais(scope, scopes).some(item => item.escopo_id === this.scopeFilter)
+    ) && (
       !filterResponsible || !this.responsibleFilter ||
       (scope.tipo === 'filial' && this.responsibles(scope).includes(this.responsibleFilter))
     ));
@@ -869,6 +928,8 @@ export class PlanejamentoAnualComponent implements OnInit {
   scopes: Scope[] = [];
   plans: Plan[] = [];
   detail: PlanDetail | null = null;
+  consolidado: PlanejamentoConsolidado | null = null;
+  selecaoConsolidado: { escopo: Scope; ano: number } | null = null;
   get years(): number[] {
     const current = new Date().getFullYear();
     return [...new Set([current, current + 1, current + 2, 2027, ...this.plans.map(plan => plan.ano)])].sort((a, b) => b - a);
@@ -1145,8 +1206,37 @@ export class PlanejamentoAnualComponent implements OnInit {
   closeDetail(): void {
     this.detailRequest++;
     this.detail = null;
+    this.consolidado = null;
+    this.selecaoConsolidado = null;
+  }
+  temConsolidado(escopoId: number): boolean {
+    const escopo = this.scopes.find(item => item.escopo_id === escopoId);
+    return escopo?.tipo === 'grupo' || escopo?.tipo === 'empresa';
+  }
+  abrirCiclo(plano: Plan): void {
+    const escopo = this.scopes.find(item => item.escopo_id === plano.escopo_id);
+    if (escopo && this.temConsolidado(escopo.escopo_id)) this.abrirConsolidado(escopo, plano.ano);
+    else this.open(plano);
+  }
+  abrirConsolidado(escopo: Scope, ano: number): void {
+    this.closeDetail();
+    this.error = '';
+    this.selecaoConsolidado = { escopo, ano };
+    const request = this.detailRequest;
+    this.http.get<PlanejamentoConsolidado>(`${this.base}/consolidado`, { params: { escopo_id: escopo.escopo_id, ano } })
+      .subscribe({
+        next: dados => {
+          if (request !== this.detailRequest) return;
+          this.consolidado = dados;
+          this.cdr.markForCheck();
+        },
+        error: e => { if (request === this.detailRequest) this.handleError(e); },
+      });
   }
   open(plan: Pick<Plan, 'planejamento_id'>): void {
+    this.error = '';
+    this.selecaoConsolidado = null;
+    this.consolidado = null;
     const request = ++this.detailRequest;
     this.http.get<PlanDetail>(`${this.base}/plans/${plan.planejamento_id}`).subscribe({
       next: detail => {
