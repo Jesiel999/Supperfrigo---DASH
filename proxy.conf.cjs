@@ -12,7 +12,7 @@ for (const prefix of ['/home', '/financeiro', '/estoque', '/telemetria', '/plane
       const isPageRequest = ['GET', 'HEAD'].includes(request.method)
         && request.headers.accept?.includes('text/html');
       const path = request.url?.split('?')[0];
-      const isPlanningPage = /^\/planejamento(?:-gerencial)?\/?$/.test(path ?? '');
+      const isPlanningPage = /^\/planejamento(?:-gerencial|-custos)?\/?$/.test(path ?? '');
       return isPageRequest && (prefix !== '/planejamento' || isPlanningPage) ? '/index.html' : undefined;
     },
   };
