@@ -117,6 +117,8 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/gestao-pessoas/agenda').then(m => m.AgendaPessoasComponent) },
       { path: 'reunioes', data: { ...menu('gp_reunioes', 'Reuniões BP', 'Pautas, resumos, decisões e ações.', '🗒️', 'Gestão de Pessoas'), modo: 'reuniao' },
         loadComponent: () => import('./pages/gestao-pessoas/agenda').then(m => m.AgendaPessoasComponent) },
+      { path: 'pdi/:id', data: { ...menu('gp_pdi', 'PDI', 'Plano de desenvolvimento individual.', '🎯', 'Gestão de Pessoas'), tipo: 'pdi' },
+        loadComponent: () => import('./pages/gestao-pessoas/pdi-detail').then(m => m.PdiDetailComponent) },
       { path: 'pdi', data: { ...menu('gp_pdi', 'PDI', 'Planos de desenvolvimento e acompanhamento.', '🎯', 'Gestão de Pessoas'), tipo: 'pdi' },
         loadComponent: () => import('./pages/gestao-pessoas/desenvolvimento').then(m => m.DesenvolvimentoPessoasComponent) },
       { path: 'dho', data: { ...menu('gp_dho', 'DHO', 'Treinamentos, feedback e desenvolvimento.', '🌱', 'Gestão de Pessoas'), tipo: 'dho' },

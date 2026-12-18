@@ -37,6 +37,7 @@ export class AuthService {
     if (partes?.length !== 3 || partes.some(parte => !parte)) return 0;
     try {
       const payload = JSON.parse(atob(partes[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (payload.sessao_sem_limite === true && !Object.hasOwn(payload, 'exp')) return Infinity;
       return typeof payload.exp === 'number' && Number.isFinite(payload.exp) ? payload.exp * 1000 : 0;
     } catch {
       return 0;
@@ -185,7 +186,9 @@ export class AuthService {
     this.cancelarTimerExpiracao();
     const token = this._token();
     if (!token) return;
-    const restante = this.expiraEm() - Date.now();
+    const expiraEm = this.expiraEm();
+    if (expiraEm === Infinity) return;
+    const restante = expiraEm - Date.now();
     if (restante <= 0) {
       this.expirarSessao(token);
       return;
@@ -202,6 +205,7 @@ export class AuthService {
   temPermissao(recurso: RecursoSistema, acao: 'visualizar' | 'criar' | 'editar' | 'excluir' = 'visualizar'): boolean {
     const u = this._usuario();
     if (!u) return false;
+    if (acao === 'visualizar' && ['gp_agenda', 'gp_reunioes', 'gp_pdi', 'gp_dho'].includes(recurso)) return true;
     if (recurso === 'chamados_geral' && acao === 'visualizar' && u.modulos_bi) {
       return u.modulos_bi.includes(recurso);
     }
