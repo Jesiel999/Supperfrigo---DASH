@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { CellClassParams, ColDef } from 'ag-grid-community';
+import { CellClassParams, ColDef, IRowNode } from 'ag-grid-community';
 import { Subject, Subscription, debounceTime } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { DataTableComponent } from '../../shared/components/data-table/data-table';
@@ -358,7 +358,16 @@ export class ChamadosGeralComponent implements OnInit {
     this.colunaFormatada('prazo', 'Vencimento do SLA', 169, valor => this.data(valor)),
     this.colunaFormatada('fonte_prazo', 'Origem do prazo', 142,
       valor => valor === 'regra_ti' ? 'Tipo e prioridade (TI)' : valor === 'regra' ? 'Assunto e prioridade' : '—'),
-    this.colunaFormatada('situacao', 'Situação', 168, valor => valor ? SITUACOES[valor] ?? '—' : '—'),
+    {
+      ...this.colunaFormatada('situacao', 'Situação', 168, valor => valor ? SITUACOES[valor] ?? '—' : '—'),
+      comparator: (a: number | null, b: number | null, _noA: IRowNode<Chamado>, _noB: IRowNode<Chamado>,
+        decrescente: boolean) => {
+        const nomeA = a === null ? undefined : SITUACOES[a];
+        const nomeB = b === null ? undefined : SITUACOES[b];
+        if (!nomeA || !nomeB) return (Number(!nomeA) - Number(!nomeB)) * (decrescente ? -1 : 1);
+        return ORDEM_ALFABETICA.compare(nomeA, nomeB);
+      },
+    },
     this.colunaFormatada('atendido', 'Atendido em', 146, valor => this.data(valor)),
     {
       ...this.colunaFormatada('atrasado', 'Atraso', 106, valor => valor ? 'Atrasado' : '—'),

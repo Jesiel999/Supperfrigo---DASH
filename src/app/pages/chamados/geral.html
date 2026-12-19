@@ -214,7 +214,17 @@
     <section class="card" aria-labelledby="titulo-listagem" [attr.aria-busy]="carregando()">
       <header class="card-header">
         <h2 id="titulo-listagem" class="card-title">Lista de chamados</h2>
-        <span>{{ dados.total }} {{ dados.total === 1 ? 'chamado' : 'chamados' }}</span>
+        <div class="paginacao-acoes">
+          <label for="filtro-situacao">Situação</label>
+          <select id="filtro-situacao" class="input-date" [ngModel]="situacaoTabela"
+            (ngModelChange)="filtrarSituacao($event)">
+            <option [ngValue]="null">Todas</option>
+            @for (situacao of situacoesTabela; track situacao.id) {
+              <option [ngValue]="situacao.id">{{ situacao.nome }}</option>
+            }
+          </select>
+          <span>{{ dados.total }} {{ dados.total === 1 ? 'chamado' : 'chamados' }}</span>
+        </div>
       </header>
       <app-data-table [dados]="dados.itens" [colunas]="colunas" [paginacaoInterna]="false" [ordenacaoExterna]="true"
         [totalFiltrado]="dados.total" [totalDisponivel]="dados.total_disponivel"
