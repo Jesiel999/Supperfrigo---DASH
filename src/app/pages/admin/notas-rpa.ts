@@ -2,13 +2,15 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ColDef } from 'ag-grid-community';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../auth/services/auth.service';
 import { mensagemErroApi } from '../../shared/services/mensagem-erro-api';
+import { DataTableComponent } from '../../shared/components/data-table/data-table';
 import { NotasRpaVinculosComponent } from './notas-rpa-vinculos';
+import { NotasRpaFornecedorComponent, PessoaFornecedor } from './notas-rpa-fornecedor';
+import { categoriasNota, colunaAcoes, correspondeBusca, RegraFornecedor as Regra } from './notas-rpa-cadastro';
 
-const categorias = { veiculo: 'Veículo', pecas: 'Peças', uso_consumo: 'Uso e consumo', credito_debito: 'Crédito/débito' } as const;
-type Regra = { id?: number; nome: string; cnpj: string; categoria: keyof typeof categorias; ativo: boolean | number };
 type Execucao = {
   run_id: string; robo: string; status: string; resultado: string | null; started_at: string;
   duration_ms: number | null; last_stage: string | null; warnings: number | null; errors: number | null;
@@ -49,6 +51,7 @@ const nomesEventos: Record<string, string> = {
   run_started: 'Execução iniciada', run_finished: 'Execução encerrada', run_error: 'Falha na execução',
   stage_started: 'Etapa iniciada', stage_finished: 'Etapa concluída', stage_failed: 'Falha na etapa',
   note_analyzed: 'Nota analisada', manifest_read: 'Página do Manifesto lida', rules_loaded: 'Regras carregadas',
+  manifest_page_changed: 'Página do Manifesto alterada', manifest_pagination_finished: 'Paginação do Manifesto concluída',
   import_tab_opened: 'Rascunho aberto', entry_filled: 'Rascunho preenchido', type_selected: 'Tipo selecionado',
   entry_resumed: 'Rascunho retomado',
   entry_saved: 'Nota gravada no Sances',
@@ -66,7 +69,7 @@ const nomesEventos: Record<string, string> = {
 
 @Component({
   selector: 'app-notas-rpa',
-  imports: [CommonModule, FormsModule, NotasRpaVinculosComponent],
+  imports: [CommonModule, FormsModule, NotasRpaVinculosComponent, NotasRpaFornecedorComponent, DataTableComponent],
   template: `
     <header>
       <h1>Notas Fiscais e RPAs</h1>
@@ -80,11 +83,16 @@ const nomesEventos: Record<string, string> = {
     @if (aviso()) { <p role="status">{{ aviso() }}</p> }
     @if (aba() === 'regras') {
       <section>
-        <h2>Tipo de nota por fornecedor</h2>
-        @if (podeEditar()) {
+        <div class="titulo">
+          <h2>Tipo de nota por fornecedor</h2>
+          @if (podeEditar() && !editandoRegra()) {
+            <button type="button" (click)="limpar(); editandoRegra.set(true)">Nova regra</button>
+          }
+        </div>
+        @if (podeEditar() && editandoRegra()) {
           <form #cadastro="ngForm" (ngSubmit)="salvar()">
-            <label>Fornecedor<input name="nome" [(ngModel)]="regra.nome" maxlength="120" required></label>
-            <label>CNPJ<input name="cnpj" [(ngModel)]="regra.cnpj" maxlength="18" required></label>
+            <app-notas-rpa-fornecedor [documento]="regra.cnpj" [nome]="regra.nome" [bloqueado]="salvando()"
+                                      (escolhido)="selecionarFornecedor($event)" />
             <label>Tipo de nota<select name="categoria" [(ngModel)]="regra.categoria" required>
               <option [ngValue]="null" disabled>Selecione</option>
               @for (tipo of categorias | keyvalue; track tipo.key) {
@@ -92,23 +100,29 @@ const nomesEventos: Record<string, string> = {
               }
             </select></label>
             <label class="ativo"><input type="checkbox" name="ativo" [(ngModel)]="regra.ativo"> Regra ativa</label>
-            <button type="submit" [disabled]="cadastro.invalid || salvando()">{{ regra.id ? 'Salvar alteração' : 'Cadastrar regra' }}</button>
-            @if (regra.id) { <button type="button" (click)="limpar()">Cancelar</button> }
+            <button type="submit" [disabled]="cadastro.invalid || !regra.cnpj || salvando()">{{ regra.id ? 'Salvar alteração' : 'Cadastrar regra' }}</button>
+            <button type="button" [disabled]="salvando()" (click)="limpar(); editandoRegra.set(false)">Cancelar</button>
           </form>
         }
-        <div class="tabela"><table>
-          <thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Tipo de nota</th><th>Situação</th><th></th></tr></thead>
-          <tbody>
-            @for (item of regras(); track item.id) {
-              <tr><td>{{ item.nome }}</td><td>{{ item.cnpj }}</td><td>{{ categorias[item.categoria] }}</td>
-                <td>{{ item.ativo ? 'Ativa' : 'Inativa' }}</td>
-                <td>@if (podeEditar()) { <button type="button" (click)="editar(item)">Editar</button> }</td></tr>
-            } @empty { <tr><td colspan="5">Nenhuma regra cadastrada.</td></tr> }
-          </tbody>
-        </table></div>
+        <div class="filtros-eventos" role="group" aria-label="Filtros de regras">
+          <label>Tipo de nota<select [ngModel]="filtroCategoria()" (ngModelChange)="filtroCategoria.set($event)">
+            <option value="">Todos</option>
+            @for (tipo of categorias | keyvalue; track tipo.key) { <option [value]="tipo.key">{{ tipo.value }}</option> }
+          </select></label>
+          <label>Situação<select [ngModel]="filtroSituacao()" (ngModelChange)="filtroSituacao.set($event)">
+            <option value="">Todas</option><option value="ativa">Ativa</option><option value="inativa">Inativa</option>
+          </select></label>
+          @if (filtroCategoria() || filtroSituacao() || buscaRegras()) {
+            <button type="button" (click)="filtroCategoria.set(''); filtroSituacao.set(''); buscaRegras.set('')">Limpar filtros</button>
+          }
+        </div>
+        <app-data-table [dados]="regrasFiltradas()" [colunas]="colunasRegras()" [totalDisponivel]="regras().length"
+                        [buscaControlada]="true" [textoBusca]="buscaRegras()" (buscaAlterada)="buscaRegras.set($event)"
+                        [tamanhoPagina]="20" [altura]="400" rotulo="regras" />
       </section>
     } @else if (aba() === 'vinculos') {
-      <section><app-notas-rpa-vinculos [podeEditar]="podeEditar()" /></section>
+      <section><app-notas-rpa-vinculos [podeEditar]="podeEditar()" [fornecedores]="regras()"
+                                     [fornecedorInicial]="fornecedorVinculo()" /></section>
     } @else {
       <section>
         <div class="titulo"><h2>Execuções recentes</h2><button type="button" (click)="atualizarLogs()">Atualizar</button></div>
@@ -213,11 +227,35 @@ export class NotasRpaComponent {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly base = `${environment.apiUrl}/api/notas`;
-  readonly categorias = categorias;
+  readonly categorias = categoriasNota;
   readonly niveis = niveis;
   readonly etapas = etapas;
   readonly aba = signal<'regras' | 'vinculos' | 'logs'>('regras');
   readonly regras = signal<Regra[]>([]);
+  readonly filtroCategoria = signal('');
+  readonly filtroSituacao = signal('');
+  readonly buscaRegras = signal('');
+  readonly editandoRegra = signal(false);
+  readonly fornecedorVinculo = signal<Regra | null>(null);
+  readonly regrasFiltradas = computed(() => this.regras().filter(item =>
+    (!this.filtroCategoria() || item.categoria === this.filtroCategoria()) &&
+    (!this.filtroSituacao() || !!item.ativo === (this.filtroSituacao() === 'ativa')) &&
+    correspondeBusca(this.buscaRegras(), [item.nome, item.cnpj, categoriasNota[item.categoria]]),
+  ));
+  readonly colunasRegras = computed<ColDef<Regra>[]>(() => {
+    const colunas: ColDef<Regra>[] = [
+      { field: 'nome', headerName: 'Fornecedor', flex: 1, minWidth: 150 },
+      { field: 'cnpj', headerName: 'CPF/CNPJ', width: 150 },
+      { headerName: 'Cadastro de Pessoas', width: 155, valueGetter: ({ data }) => data?.pessoa_id ? 'Vinculado' : 'Não localizado' },
+      { headerName: 'Tipo de nota', width: 145, valueGetter: ({ data }) => data && categoriasNota[data.categoria] },
+      { headerName: 'Situação', width: 105, valueGetter: ({ data }) => data?.ativo ? 'Ativa' : 'Inativa' },
+    ];
+    if (!this.podeEditar()) return colunas;
+    return [...colunas, colunaAcoes<Regra>([
+      { texto: 'Editar', executar: item => this.editar(item) },
+      { texto: 'Vincular produto', executar: item => this.vincularProduto(item) },
+    ])];
+  });
   readonly execucoes = signal<Execucao[]>([]);
   readonly eventos = signal<Evento[]>([]);
   readonly selecionada = signal('');
@@ -244,14 +282,30 @@ export class NotasRpaComponent {
   }
 
   trocarAba(aba: 'regras' | 'vinculos' | 'logs') {
+    if (this.salvando()) return;
     this.erro.set('');
     this.aviso.set('');
+    if (aba !== 'vinculos') this.fornecedorVinculo.set(null);
     this.aba.set(aba);
     if (aba === 'logs') this.atualizarLogs();
     else if (aba === 'regras') this.carregarRegras();
   }
 
-  editar(item: Regra) { this.regra = { ...item, ativo: !!item.ativo }; }
+  editar(item: Regra) {
+    if (this.salvando()) return;
+    this.regra = { ...item, ativo: !!item.ativo };
+    this.editandoRegra.set(true);
+  }
+
+  vincularProduto(item: Regra) {
+    if (this.salvando()) return;
+    this.fornecedorVinculo.set(item);
+    this.trocarAba('vinculos');
+  }
+  selecionarFornecedor(pessoa: PessoaFornecedor | null) {
+    this.regra = { ...this.regra, nome: pessoa?.nome ?? '', cnpj: pessoa?.documento ?? '', pessoa_id: pessoa?.id };
+  }
+
   limpar() { this.regra = { nome: '', cnpj: '', categoria: null, ativo: true }; }
 
   resultado(execucao: Execucao) {
@@ -275,8 +329,9 @@ export class NotasRpaComponent {
   }
 
   salvar() {
-    if (this.salvando() || !this.regra.categoria) return;
-    const { id, ...regra } = this.regra;
+    if (this.salvando() || !this.regra.categoria || !this.regra.cnpj) return;
+    const { id, cnpj, categoria, ativo } = this.regra;
+    const regra = { cnpj, categoria, ativo };
     this.erro.set('');
     this.aviso.set('');
     this.salvando.set(true);
@@ -285,6 +340,7 @@ export class NotasRpaComponent {
       next: () => {
         this.salvando.set(false);
         this.limpar();
+        this.editandoRegra.set(false);
         this.aviso.set('Regra salva.');
         this.carregarRegras();
       },

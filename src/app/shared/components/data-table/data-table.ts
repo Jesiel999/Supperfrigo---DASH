@@ -27,6 +27,7 @@ export interface TotalConfig<T = any> {
   standalone: true,
   imports: [AgGridAngular],
   template: `
+    @if (mostrarToolbar()) {
     <div class="toolbar">
       <div class="busca-wrap">
         <span class="busca-icon">🔍</span>
@@ -44,6 +45,7 @@ export interface TotalConfig<T = any> {
         <span class="count">{{ totalFiltrado() ?? qtdFiltrada() }} de {{ totalDisponivel() ?? dados().length }} {{ rotulo() }}</span>
       }
     </div>
+    }
 
     <ag-grid-angular
       class="ag-grid-table"
@@ -157,6 +159,7 @@ export class DataTableComponent<T = any> {
   readonly tamanhoPagina  = input(50);
   readonly paginacaoInterna = input(true);
   readonly mostrarContagem = input(true);
+  readonly mostrarToolbar = input(true);
   readonly totalFiltrado = input<number>();
   readonly totalDisponivel = input<number>();
   readonly filtrosColunasAlterados = output<Record<string, unknown>>();
