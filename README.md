@@ -1,264 +1,176 @@
-# 📊 BI Dashboard PWA
+# CORUJA — Frontend
 
-Aplicação **Progressive Web App (PWA)** desenvolvida em **Angular**, com arquitetura baseada em **Programação Orientada a Objetos (OO)**, destinada à visualização de indicadores estratégicos, análises financeiras e dashboards corporativos.
+Frontend do CORUJA para BI, finanças, estoque, telemetria, chamados, planejamento estratégico, gestão de pessoas e administração.
 
----
+O frontend principal está em `DASH/`: Angular standalone com carregamento lazy das páginas. Existe também um frontend independente em `PLANEJAMENTO/DASH/`, usado pelo módulo de planejamento quando executado isoladamente.
 
-# 📌 Objetivo
+## Sumário
 
-Disponibilizar uma plataforma moderna para acompanhamento de indicadores dos negócios do grupo em tempo real, oferecendo uma experiência semelhante a aplicativos nativos através das tecnologias PWA.
+- [Visão geral](#visão-geral)
+- [Tecnologias](#tecnologias)
+- [Executar localmente](#executar-localmente)
+- [Configuração da API](#configuração-da-api)
+- [Arquitetura](#arquitetura)
+- [Módulos e rotas](#módulos-e-rotas)
+- [Autenticação e autorização](#autenticação-e-autorização)
+- [Comunicação com a API](#comunicação-com-a-api)
+- [Componentes compartilhados](#componentes-compartilhados)
+- [PWA e tema](#pwa-e-tema)
+- [Build e publicação](#build-e-publicação)
+- [Convenções e solução de problemas](#convenções-e-solução-de-problemas)
 
----
+## Visão geral
 
-# 🚀 Tecnologias Utilizadas
+O `DASH` entrega uma interface corporativa autenticada e multi-tenant. Após o login, a Home mostra os módulos permitidos; cada área usa páginas, services e contratos TypeScript próprios.
 
-### Front-end
-
-* Angular
-* TypeScript
-* HTML5
-* CSS3
-
-### Bibliotecas Angular
-
-* @angular/animations |	Animações nativas do Angular | Instalada
-* @angular/common |	Pipes, diretivas (NgIf, NgFor, CurrencyPipe, etc.) | Angular
-* @angular/compiler | Compilador do Angular | Angular
-* @angular/core | Núcleo do Angular |  Angular
-* @angular/forms | Formulários (Template e Reactive Forms) |  Angular
-* @angular/platform-browser | Renderização no navegador |  Angular
-* @angular/router | Sistema de rotas |  Angular
-* ag-grid-angular | Integração do AG Grid com Angular |  Biblioteca
-* ag-grid-community | Motor do AG Grid |  Biblioteca
-* rxjs | Programação reativa (Observables) |  Biblioteca
-* tslib | Funções auxiliares do TypeScript |  Dependência técnica
-* xlsx | Leitura e geração de arquivos Excel |  Biblioteca
-* zone.js | Detecção de mudanças do Angular |  Dependência do Angular
- 
-### Arquitetura
-
-* Programação Orientada a Objetos (OO)
-* Standalone Components
-* Signals
-* Computed Signals
-* Services
-* Dependency Injection
-* Lazy Loading
-* Componentização
-
-### PWA
-
-* Angular Service Worker
-* Manifest
-* Offline Cache
-* Instalação como aplicativo
-
-### Visualização de Dados
-
-* Gráficos
-* KPIs
-* Cards
-* Tabelas Responsivas
-
----
-
-# 🏛 Arquitetura
-
-A aplicação segue uma arquitetura em camadas visando facilitar manutenção, escalabilidade e reutilização de código.
-
+```text
+Login → JWT → AuthService/guards → Shell (sidebar/topbar)
+     → página lazy → service HTTP → API CORUJA → dados do tenant
 ```
 
-```
+## Tecnologias
 
----
+- Angular 21, TypeScript 5.9, RxJS 7.8 e componentes standalone.
+- Angular Signals/Computed Signals e Angular CDK.
+- AG Grid para tabelas e XLSX para exportação Excel.
+- SCSS/CSS responsivo, tema claro/escuro e manifest PWA.
 
-# 📁 Estrutura do Projeto
+## Executar localmente
 
-```
-src/
-│
-├── app/
-│   ├── auth/
-│   ├── pages/
-│   ├── layout/
-│   ├── services/
-│   └── shared/
-│
-├── assets/
-│   └── icons/
-|
-└── environments/
-```
-
----
-
-# 🎯 Funcionalidades
-
-* Dashboard Executivo
-* Indicadores Financeiros
-* KPIs em Tempo Real
-* Ranking
-* Gráficos Interativos
-* Filtros Dinâmicos
-* Responsividade
-* Instalação como Aplicativo (PWA)
-* Funcionamento Offline
-* Atualização Automática dos Dados
-
----
-
-# 📊 Indicadores
-
-A aplicação suporta dashboards para diversos indicadores, como:
-
-* Inadimplência
-* PMR
-* PMP
-* Fluxo de Caixa
-* DRE
-* Maiores Devedores
-* Faturamento
-* Contas a Receber
-* Contas a Pagar
-
----
-
-# 🔄 Fluxo da Aplicação
-
-```
-Usuário
-    │
-    ▼
-Componentes Angular
-    │
-    ▼
-Services
-    │
-    ▼
-API REST
-    │
-    ▼
-Banco de Dados
-```
-
----
-
-# 🧩 Padrões Utilizados
-
-* Programação Orientada a Objetos (OO)
-* SOLID
-* Componentização
-* Injeção de Dependência
-* Single Responsibility Principle
-* Reutilização de Componentes
-* Encapsulamento
-* Separação de Responsabilidades
-
----
-
-# 📱 Progressive Web App
-
-Recursos implementados:
-
-* Instalação como aplicativo
-* Atualização automática
-
----
-
-# ⚙️ Instalação
-
-## Clonar o projeto
+Requisitos: Node.js compatível com Angular 21 e npm.
 
 ```bash
-git clone https://github.com/seu-repositorio.git
-```
-
-## Instalação pwa
-
-```bash
-ng add @angular/pwa --project=nome do projeto
-```
-
-## Acessar a pasta
-
-```bash
-cd projeto
-```
-
-## Instalar dependências
-
-```bash
+cd DASH
 npm install
+npm start
 ```
 
-## Executar
+A aplicação fica em `http://localhost:4200`. Comandos disponíveis:
 
 ```bash
-ng serve
+npm start       # desenvolvimento
+npm run build   # build
+npm run watch   # build incremental
 ```
 
-A aplicação estará disponível em:
+## Configuração da API
 
+Os ambientes ficam em `src/environments/`. `apiUrl` está vazio, então o frontend usa URLs relativas. O proxy em `proxy.conf.cjs`/`proxy.conf.json` encaminha as chamadas ao backend.
+
+Para usar uma API local em outro endereço:
+
+```powershell
+$env:CORUJA_DASH_API_TARGET = "http://127.0.0.1:8000"
+npm start
 ```
-http://localhost:4200
+
+O proxy também contém o bypass de navegação para `index.html`; respostas JSON da API não devem receber fallback SPA.
+
+## Arquitetura
+
+```text
+DASH/
+├── public/                  # manifest e arquivos públicos
+├── src/
+│   ├── environments/        # configuração por ambiente
+│   ├── assets/              # ícones e recursos estáticos
+│   └── app/
+│       ├── auth/            # login, sessão, guards e interceptor JWT
+│       ├── layout/          # shell, sidebar e topbar
+│       ├── pages/           # telas por domínio
+│       └── shared/
+│           ├── components/  # tabelas, gráficos, filtros e cards
+│           ├── config/      # tema e cores
+│           ├── formaters/   # formatação de valores
+│           ├── models/      # contratos TypeScript da API
+│           └── services/    # acesso à API e estado compartilhado
 ```
 
----
+As páginas usam `loadComponent` e são carregadas sob demanda. `ShellComponent` fornece a estrutura comum das áreas internas; `Shell-sfiltro` é usado nas áreas com filtro global específico.
 
-# 🏗 Build para Produção
+## Módulos e rotas
+
+| Módulo | Rotas principais | Responsabilidade |
+|---|---|---|
+| Acesso | `/` | Login e sessão |
+| Home | `/home` | Avisos, atalhos e visão inicial |
+| Telemetria | `/telemetria/frota` | Acompanhamento da frota |
+| Planejamento | `/planejamento`, `/planejamento-custos`, `/planejamento-gerencial` | Planos, metas, KPIs, ações, custos e visão gerencial |
+| Financeiro | `/financeiro/inadimplencia`, `/cobrancas`, `/dre`, `/fcp`, `/pmp`, `/pmr`, `/credito`, `/fluxo_caixa`, `/aging_report`, `/receber`, `/pagar` | Indicadores e operações financeiras |
+| Estoque | `/estoque/pecas`, `/estoque/veiculos` | Estoque de peças e veículos |
+| Chamados | `/chamados/geral` | Solicitações e acompanhamento |
+| Gestão de pessoas | `/gestao-pessoas/agenda`, `/reunioes`, `/pdi`, `/dho`, `/recrutamento`, `/transicao` | Agenda, reuniões e desenvolvimento |
+| Administração | `/admin/usuarios`, `/permissoes`, `/notas-rpa`, `/equipamentos`, `/chips`, `/cadastroAuxiliares`, `/colaboradores`, `/cadastroEmpresa`, `/cadastroAvisos`, `/termo` | Cadastros, permissões, ativos e termos |
+
+As rotas de negócio usam `authGuard`; as controladas por módulo usam também `permissaoGuard(...)`. O `**` redireciona para `/home`.
+
+### Frontend standalone de Planejamento
+
+`PLANEJAMENTO/DASH` tem entrypoint próprio, `public/config.js` e API base configurável. Implementa escopos, planos, objetivos, KPIs, metas trimestrais, ações, tarefas, retrospectivas, SWOT, histórico e capa do plano.
 
 ```bash
-ng build --configuration production
+cd PLANEJAMENTO/DASH
+npm install
+npm start
 ```
 
----
+O módulo dentro do `DASH` é a integração principal do portal; o standalone é útil para desenvolvimento ou implantação isolada.
 
-# 🧪 Executar Testes
+## Autenticação e autorização
+
+`AuthService` envia login para `/auth/login`, valida o token em `/auth/me`, persiste sessão, permite troca de tenant em `/auth/trocar-tenant` e expira automaticamente JWT vencido. O interceptor anexa `Authorization: Bearer <token>`.
+
+Chaves usadas no `localStorage`: `ff_token`, `ff_usuario`, `ff_tenant_id`, `ff_empresas_selecionadas` e `ff_empresas_selecionadas_global`. Não versionar tokens, senhas ou dados reais.
+
+`permissaoGuard` consulta as permissões do usuário. O menu da Home é formado pelos metadados `data.menu` em `auth/menu-rota.ts` e nas rotas.
+
+## Comunicação com a API
+
+`ApiService` concentra chamadas transversais; services por domínio concentram chamadas específicas; os contratos ficam em `shared/models`.
+
+- `auth/services/auth.service.ts`: login, JWT, tenant e permissões.
+- `shared/services/api.service.ts`: usuários, permissões, financeiro, estoque, avisos e termos.
+- `empresas.service.ts`/`empresa-filter.service.ts`: empresas e filtro global.
+- `pessoa-filter.service.ts`: filtro de pessoas.
+- `excel-export.service.ts`: exportação XLSX.
+- `menu.service.ts`/`menu-state.service.ts`: menu e navegação.
+- `financeiro/*`, `estoque/*` e `admin/*`: services dos respectivos domínios.
+
+Novas telas devem consumir services, atualizar o model TypeScript correspondente e tratar estados de carregamento, vazio e erro.
+
+## Componentes compartilhados
+
+- `data-table` e `tables`: tabelas, colunas e formatação.
+- `kpi-card`: indicadores resumidos.
+- `line-chart`, `line-bar`, `donut-chart`: gráficos.
+- `pessoa-filter` e `multi-select-filter`: filtros.
+- `theme-toggle`: alternância de tema.
+
+Reutilize `shared/formaters/value-formaters.ts` e os formatadores de tabela para datas, moeda, percentuais e valores.
+
+## PWA e tema
+
+Manifest e ícones ficam em `public/` e `src/assets/icons/`; o tema global fica em `src/styles.scss`, `theme.service.ts` e `dashboard-colors.ts`. Para validar instalação como PWA, sirva o build por HTTPS (ou localhost) e confira manifest, ícones e atualização do cache.
+
+## Build e publicação
 
 ```bash
-ng test
+cd DASH
+npm ci
+npm run build
 ```
 
----
+O resultado vai para `dist/`. `deploy/` contém configuração nginx/Podman. O servidor deve ter fallback para `index.html`, preservar o header `Authorization` e encaminhar os prefixos da API.
 
-# 📦 Gerar PWA
+Checklist: confirmar API/proxy; gerar build; validar login, tenant, permissões, exportação e navegação direta em rota interna; revisar cache/PWA.
 
-```bash
-npx pwa-asset-generator public/favicon-592x592.png src\assets\icons --icon-only --favicon --background "#0b0f1a"
-```
+## Convenções e solução de problemas
 
-```bash
-ng build --configuration production
-```
-
-Os arquivos serão gerados na pasta:
-
-```
-dist/
-```
-
----
-
-# 🌐 Integração
-
-A aplicação consome dados através de APIs REST responsáveis por fornecer informações utilizadas na construção dos dashboards.
-
----
-
-# 🔒 Segurança
-
-* Interceptors HTTP
-* Tratamento Global de Erros
-* Controle de Sessão
-* Autenticação baseada em Token
-* Proteção de Rotas
-
----
-
-# 📈 Performance
-
-* Standalone Components
-* Signals
-* Computed Signals
-* Change Detection otimizada
-* Build otimizado para produção
+- Prefira standalone, lazy loading e componentes compartilhados.
+- Mantenha autorização em guards/services; a interface não é barreira de segurança.
+- Não duplique base URLs nem edite `dist/`, `.angular/` ou `node_modules/`.
+- Se houver 404, confira backend, `CORUJA_DASH_API_TARGET` e `proxy.conf.json`.
+- Se voltar ao login, verifique `ff_token`, `ff_usuario`, validade do JWT e `/auth/me`.
+- Se o menu não aparecer, confirme `data: menu(...)` e a permissão retornada.
+- Se alterações não aparecerem, limpe `.angular/cache` e o cache da PWA.
+- Em erro de dependências, use Node compatível e reinstale com `npm ci`.
