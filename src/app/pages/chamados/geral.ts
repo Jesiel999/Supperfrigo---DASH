@@ -138,8 +138,14 @@ export class ChamadosGeralComponent implements OnInit {
   private periodo = { inicio: '', fim: '' };
   private busca = '';
   private filtrosColunas = '';
+<<<<<<< HEAD
   private ordem: { campo: string; direcao: 'asc' | 'desc' } | undefined;
   private readonly opcoesSituacao = Object.entries(SITUACOES)
+=======
+  private ordemSituacao: 'asc' | 'desc' | '' = '';
+  situacaoTabela: number | null = null;
+  readonly situacoesTabela = Object.entries(SITUACOES)
+>>>>>>> 36d5488dbd1a19183d111cd37efbd106ed97ec4a
     .map(([id, nome]) => ({ id: Number(id), nome }))
     .sort((a, b) => ORDEM_ALFABETICA.compare(a.nome, b.nome));
   private readonly tabela = viewChild(DataTableComponent);
@@ -358,13 +364,26 @@ export class ChamadosGeralComponent implements OnInit {
     this.colunaFormatada('prazo', 'Vencimento do SLA', 169, valor => this.data(valor)),
     this.colunaFormatada('fonte_prazo', 'Origem do prazo', 142,
       valor => valor === 'regra_ti' ? 'Tipo e prioridade (TI)' : valor === 'regra' ? 'Assunto e prioridade' : '—'),
-    this.colunaFormatada('situacao', 'Situação', 168, valor => valor ? SITUACOES[valor] ?? '—' : '—'),
+    {
+      ...this.colunaFormatada('situacao', 'Situação', 168, valor => valor ? SITUACOES[valor] ?? '—' : '—'),
+      comparator: (a: number | null, b: number | null, _noA: IRowNode<Chamado>, _noB: IRowNode<Chamado>,
+        decrescente: boolean) => {
+        const nomeA = a === null ? undefined : SITUACOES[a];
+        const nomeB = b === null ? undefined : SITUACOES[b];
+        if (!nomeA || !nomeB) return (Number(!nomeA) - Number(!nomeB)) * (decrescente ? -1 : 1);
+        return ORDEM_ALFABETICA.compare(nomeA, nomeB);
+      },
+    },
     this.colunaFormatada('atendido', 'Atendido em', 146, valor => this.data(valor)),
     {
       ...this.colunaFormatada('atrasado', 'Atraso', 106, valor => valor ? 'Atrasado' : '—'),
       cellStyle: (p: CellClassParams<Chamado>) => p.value ? { color: 'var(--accent)', fontWeight: '600' } : null,
     },
+<<<<<<< HEAD
   ].map(coluna => ({ ...coluna, filter: 'agTextColumnFilter', sortable: true }));
+=======
+  ].map(coluna => ({ ...coluna, filter: 'agTextColumnFilter', sortable: coluna.field === 'situacao' }));
+>>>>>>> 36d5488dbd1a19183d111cd37efbd106ed97ec4a
 
   private colunaFormatada<K extends keyof Chamado>(
     campo: K, titulo: string, width: number, formatar: (valor: Chamado[K]) => string,
@@ -435,16 +454,30 @@ export class ChamadosGeralComponent implements OnInit {
     this.carregar(1);
   }
 
+<<<<<<< HEAD
   ordenarTabela(ordenacao: { campo: string; direcao: 'asc' | 'desc' }[] | Event): void {
     if (ordenacao instanceof Event) return;
     const ordem = ordenacao[0];
     if (ordem?.campo === this.ordem?.campo && ordem?.direcao === this.ordem?.direcao) return;
     this.ordem = ordem;
+=======
+  filtrarSituacao(situacao: number | null): void {
+    if (situacao === this.situacaoTabela) return;
+    this.situacaoTabela = situacao;
+    this.carregar(1);
+  }
+
+  ordenarTabela(ordenacao: { campo: string; direcao: 'asc' | 'desc' }[]): void {
+    const ordem = ordenacao.find(coluna => coluna.campo === 'situacao')?.direcao ?? '';
+    if (ordem === this.ordemSituacao) return;
+    this.ordemSituacao = ordem;
+>>>>>>> 36d5488dbd1a19183d111cd37efbd106ed97ec4a
     this.carregar(1);
   }
 
   limpar() {
     this.filtrosColunas = '';
+    this.situacaoTabela = null;
     this.tabela()?.limparFiltrosColunas();
     this.inicio = '';
     this.fim = '';
@@ -461,7 +494,12 @@ export class ChamadosGeralComponent implements OnInit {
     this.erro.set('');
     this.carregando.set(true);
     let params = new HttpParams().set('pagina', pagina).set('tamanho', this.tamanho);
+<<<<<<< HEAD
     if (this.ordem) params = params.set('ordenar_por', this.ordem.campo).set('direcao', this.ordem.direcao);
+=======
+    if (this.situacaoTabela !== null) params = params.set('situacao_tabela', this.situacaoTabela);
+    if (this.ordemSituacao) params = params.set('ordem_situacao', this.ordemSituacao);
+>>>>>>> 36d5488dbd1a19183d111cd37efbd106ed97ec4a
     for (const { chave } of FILTROS) {
       for (const id of this.selecionados()[chave]) {
         const valor = chave === 'etiqueta1' ? PRIORIDADES.find(prioridade => prioridade.id === id)?.chave : id;
