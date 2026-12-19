@@ -7,7 +7,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import { ThemeToggleComponent } from '../shared/components/theme-toggle/theme-toggle';
 import { HomeService, ORDEM_CATEGORIAS } from '../shared/services/admin/home.service';
-import { ItemHome } from '../shared/models/admin/home.models';
+import { ItemHome, StatusIntegracao } from '../shared/models/admin/home.models';
 
 @Component({
   selector: 'app-home',
@@ -109,18 +109,32 @@ import { ItemHome } from '../shared/models/admin/home.models';
           </article>
 
           <article class="widget">
-            <header class="widget-topo"><h3>🔌 Status das integrações</h3></header>
+            <header class="widget-topo">
+              <h3>🔌 Status das integrações</h3>
+              <button type="button" class="link" [disabled]="home.carregandoIntegracoes()"
+                      (click)="home.carregarIntegracoes()">
+                {{ home.carregandoIntegracoes() ? 'Consultando…' : 'Atualizar' }}
+              </button>
+            </header>
+            @if (home.erroIntegracoes()) {
+              <p class="vazio" role="status">Não foi possível consultar o status das integrações.</p>
+            }
             @if (home.integracoes().length) {
               <ul class="integracoes">
-                @for (i of home.integracoes(); track i.nome) {
+                @for (i of home.integracoes(); track i.id) {
                   <li>
-                    <span class="ponto" [class]="'ponto ponto-' + i.status" [title]="rotuloStatus(i.status)"></span>
-                    <span class="int-nome">{{ i.nome }}</span>
-                    <span class="int-hora">{{ i.atualizadoEm ? formatarDataHora(i.atualizadoEm) : '—' }}</span>
+                    <span class="ponto" [class]="'ponto ponto-' + i.status" aria-hidden="true"></span>
+                    <span class="int-nome">{{ i.nome }}@if (i.tenant) { <small> · {{ i.tenant }}</small> }</span>
+                    <span class="int-hora">
+                      {{ rotuloStatus(i.status) }}
+                      @if (i.atualizadoEm) {
+                        <small>Último sucesso {{ formatarDataHora(i.atualizadoEm) }}</small>
+                      }
+                    </span>
                   </li>
                 }
               </ul>
-            } @else {
+            } @else if (!home.erroIntegracoes() && !home.carregandoIntegracoes()) {
               <p class="vazio">Sem informações de sincronização.</p>
             }
           </article>
@@ -218,9 +232,10 @@ import { ItemHome } from '../shared/models/admin/home.models';
     .ponto{width:9px;height:9px;border-radius:50%;flex-shrink:0;background:var(--muted)}
     .ponto-ok{background:var(--pos)}
     .ponto-atrasado{background:var(--warn)}
-    .ponto-erro{background:var(--neg)}
+    .ponto-erro,.ponto-falha{background:var(--neg)}
     .int-nome{flex:1;color:var(--text)}
-    .int-hora{color:var(--muted);font-size:11px}
+    .int-hora{color:var(--muted);font-size:11px;text-align:right}
+    .int-hora small{display:block;font-size:inherit}
 
     @media (max-width:640px){.home{padding:14px}.busca{min-width:0;width:100%}.hero-titulo{font-size:22px}}
   `],
@@ -235,8 +250,10 @@ export class HomeComponent implements OnInit {
     interval(5 * 60_000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.home.carregarIntegracoes());
   }
 
-  protected rotuloStatus(status: 'ok' | 'atrasado' | 'erro'): string {
-    return status === 'ok' ? 'Em dia' : status === 'atrasado' ? 'Atrasado' : 'Sem atualização';
+  protected rotuloStatus(status: StatusIntegracao['status']): string {
+    return {
+      ok: 'Em dia', atrasado: 'Atrasado', erro: 'Sem atualização', falha: 'Falha na sincronização',
+    }[status];
   }
   private readonly router = inject(Router);
 

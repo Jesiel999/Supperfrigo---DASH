@@ -3,6 +3,7 @@
 // e filtra pelo mesmo controle de permissão do sistema (AuthService.temPermissao).
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router, Route } from '@angular/router';
+import { finalize } from 'rxjs';
 import { AuthService } from '../../../auth/services/auth.service';
 import { ApiService } from '../api.service';
 import { MenuRota } from '../../../auth/menu-rota';
@@ -45,6 +46,8 @@ export class HomeService {
   readonly resumoChamados = signal<ResumoChamados | null>(null);
   readonly avisos = signal<Aviso[]>([]);
   readonly integracoes = signal<StatusIntegracao[]>([]);
+  readonly carregandoIntegracoes = signal(false);
+  readonly erroIntegracoes = signal(false);
 
   /** Avisos + status das integrações (a Home chama ao abrir). */
   carregarWidgets(): void {
@@ -56,9 +59,14 @@ export class HomeService {
   }
 
   carregarIntegracoes(): void {
-    this.api.getStatusIntegracoes().subscribe({
-      next: r => this.integracoes.set(r.data ?? []),
-      error: () => this.integracoes.set([]),
+    if (this.carregandoIntegracoes()) return;
+    this.carregandoIntegracoes.set(true);
+    this.api.getStatusIntegracoes().pipe(finalize(() => this.carregandoIntegracoes.set(false))).subscribe({
+      next: r => {
+        this.integracoes.set(r.data ?? []);
+        this.erroIntegracoes.set(false);
+      },
+      error: () => this.erroIntegracoes.set(true),
     });
   }
 

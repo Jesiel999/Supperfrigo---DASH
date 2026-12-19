@@ -23,9 +23,11 @@ export interface Aviso {
     tag?: 'Importante' | 'Novidade' | 'Manutenção'; 
 }
 export interface StatusIntegracao { 
-    nome: string; 
-    status: 'ok' | 'atrasado' | 'erro'; 
-    atualizadoEm?: string; 
+    id: string;
+    nome: string;
+    tenant: string | null;
+    status: 'ok' | 'atrasado' | 'erro' | 'falha';
+    atualizadoEm: string | null;
 }
 export interface ItemHome extends MenuRota {
   id: string;          
