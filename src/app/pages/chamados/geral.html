@@ -84,8 +84,8 @@
               </label>
               <label for="abertura-responsavel">Responsável
                 <select id="abertura-responsavel" name="responsavel" [(ngModel)]="responsavelChamado"
-                  [disabled]="!departamentoChamado() || enviandoChamado()">
-                  <option [ngValue]="null">Sem responsável definido</option>
+                  required [disabled]="!departamentoChamado() || enviandoChamado()">
+                  <option [ngValue]="null">Selecione</option>
                   @for (item of responsaveisChamado(); track item.id) {
                     <option [ngValue]="item.id">{{ item.nome || 'Responsável #' + item.id }}</option>
                   }
@@ -119,7 +119,7 @@
           }
         } @else {
           <button type="submit" class="btn-filtrar"
-            [disabled]="enviandoChamado() || gravandoVoz() || !departamentoChamado() || !assuntoChamado || !solicitanteChamado">
+            [disabled]="enviandoChamado() || gravandoVoz() || !departamentoChamado() || !assuntoChamado || !solicitanteChamado || !responsavelChamado">
             Enviar chamado
           </button>
         }

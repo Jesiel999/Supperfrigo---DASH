@@ -268,8 +268,8 @@ export class ChamadosGeralComponent implements OnInit {
       this.erroAbertura.set('Informe o título e revise a descrição antes de enviar.');
       return;
     }
-    if (!this.departamentoChamado() || !this.assuntoChamado || !this.solicitanteChamado) {
-      this.erroAbertura.set('Selecione departamento, assunto e solicitante.');
+    if (!this.departamentoChamado() || !this.assuntoChamado || !this.solicitanteChamado || !this.responsavelChamado) {
+      this.erroAbertura.set('Selecione departamento, assunto, solicitante e responsável.');
       return;
     }
     this.erroAbertura.set('');
