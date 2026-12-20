@@ -145,8 +145,7 @@ export class SidebarComponent {
   protected readonly menuState = inject(MenuStateService);
 
   // ── Controla qual aplicação está expandida — só uma por vez ────
-  readonly aplicacaoAberta = signal<string | null>(null);
-
+  readonly aplicacaoAberta = signal<string | null>(null); 
   toggleAplicacao(slug: string) {
     this.aplicacaoAberta.update(atual => (atual === slug ? null : slug));
   }

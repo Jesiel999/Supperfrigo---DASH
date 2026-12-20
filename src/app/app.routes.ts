@@ -142,6 +142,8 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/admin/usuarios/usuarios').then(m => m.AdminUsuariosComponent) },
       { path: 'permissoes', canActivate: [permissaoGuard('permissoes')], data: menu('permissoes', 'Permissões', 'Acessos por perfil e por usuário.', '🔐'),
         loadComponent: () => import('./pages/admin/permissoes/permissoes').then(m => m.AdminPermissoesComponent) },
+      { path: 'tokens-tecnicos',
+        loadComponent: () => import('./pages/admin/tokens-tecnicos').then(m => m.TokensTecnicosComponent) },
       { path: 'notas-rpa', canActivate: [permissaoGuard('notas_rpa')], data: menu('notas_rpa', 'Notas Fiscais e RPAs', 'Regras por fornecedor e acompanhamento dos robôs.', '📄'),
         loadComponent: () => import('./pages/admin/notas-rpa').then(m => m.NotasRpaComponent) },
       { path: 'equipamentos', canActivate: [permissaoGuard('equipamentos')], data: menu('equipamentos', 'Equipamentos', 'Gestão de equipamentos e ativos.', '💻'),
