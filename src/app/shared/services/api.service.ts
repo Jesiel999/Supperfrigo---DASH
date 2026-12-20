@@ -66,6 +66,8 @@ import {
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiUrl;
+  getPosVenda() { return this.http.get<{total:number;data:any[]}>(`${this.base}/pos_venda/atual`); }
+  getPosVendaResumo() { return this.http.get<{resumo:any;por_tipo:any[];por_situacao:any[]}>(`${this.base}/pos_venda/resumo`); }
  
   // ─── USUÁRIOS ─────────────────────────────────────────────────────────
   

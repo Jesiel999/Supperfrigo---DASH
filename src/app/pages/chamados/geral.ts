@@ -142,6 +142,8 @@ export class ChamadosGeralComponent implements OnInit {
   private readonly opcoesSituacao = Object.entries(SITUACOES)
     .map(([id, nome]) => ({ id: Number(id), nome }))
     .sort((a, b) => ORDEM_ALFABETICA.compare(a.nome, b.nome));
+  readonly situacoesTabela = [{ id: null, nome: 'Todas' }, ...this.opcoesSituacao];
+  situacaoTabela: number | null = null;
   private readonly tabela = viewChild(DataTableComponent);
   readonly filtros = FILTROS;
   readonly painel = signal<Painel | null>(null);
@@ -442,6 +444,11 @@ export class ChamadosGeralComponent implements OnInit {
     if (this.filtrosColunas === serializado) return;
     this.filtrosColunas = serializado;
     this.carregar(1);
+  }
+
+  filtrarSituacao(valor: number | null) {
+    this.situacaoTabela = valor;
+    this.filtrarColunas(valor === null ? {} : { situacao: SITUACOES[valor] ?? valor });
   }
 
   ordenarTabela(ordenacao: { campo: string; direcao: 'asc' | 'desc' }[] | Event): void {
