@@ -856,7 +856,8 @@ export class PagarComponent implements OnInit {
   ];
 
   protected readonly totaisPagamento: TotalConfig[] = [
-    { campo: 'valor_pendente', label: 'Total a Pagar' },
+    { campo: 'quantidade_titulos', label: 'Quantidade de títulos', tipo: 'numero', valor: () => 1 },
+    { campo: 'valor_pendente', label: 'Valor total dos títulos' },
   ];
 
 }

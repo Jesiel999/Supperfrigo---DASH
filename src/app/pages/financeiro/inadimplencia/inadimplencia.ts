@@ -6,7 +6,7 @@ import { KpiCardInvertComponent } from '../../../shared/components/kpi-card-inve
 import { DonutChartComponent }        from '../../../shared/components/donut-chart/donut-chart';
 import { DonutChartEmpComponent }        from '../../../shared/components/donut-chart-emp/donut-chart';
 import { TopDevedoresBarComponent }   from '../../../shared/components/line-bar/line-bar';
-import { DataTableComponent }         from '../../../shared/components/data-table/data-table';
+import { DataTableComponent, TotalConfig } from '../../../shared/components/data-table/data-table';
 import { MultiSelectFilterComponent } from '../../../shared/components/multi-select-filter/pessoa_filter';
 import { ExcelExportService } from '../../../shared/services/excel-export.service';
 import { HelpItem } from '../../../shared/models/config.models';
@@ -303,6 +303,9 @@ import { InadimplenciaColumnProvider } from '../../../shared/components/tables/i
         <app-data-table
           [dados]="svc.clientesFiltrados()"
           [colunas]="colunas"
+          [totais]="totaisInadimplencia"
+          nomeArquivo="inadimplencia"
+          rotulo="títulos"
         />
       </div>
     </div>
@@ -642,6 +645,11 @@ export class InadimplenciaComponent implements OnInit {
   private readonly colunasProvider = new InadimplenciaColumnProvider();
   protected readonly colunas = this.colunasProvider.getColunas();
   protected readonly nomeArquivo = this.colunasProvider.getNomeArquivoExport();
+
+  protected readonly totaisInadimplencia: TotalConfig[] = [
+    { campo: 'quantidade_titulos', label: 'Quantidade de títulos', tipo: 'numero', valor: () => 1 },
+    { campo: 'valor_total', label: 'Valor total dos títulos' },
+  ];
 
   onGranularidadeChange(v: string): void {
     this.svc.setGranularidadeGrafico(v as 'dia' | 'mes');
