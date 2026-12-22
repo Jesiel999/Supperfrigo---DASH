@@ -19,6 +19,8 @@ interface CamposCobranca {
   grupo: string;
   empresa: string;
   fornecedor: string;
+  tipo_fornecedor: string | null;
+  canal_cobranca: string | null;
   cnpj: string | null;
   dia_vencimento: number | null;
   email_cobranca: string | null;
@@ -30,9 +32,12 @@ interface CamposCobranca {
 
 interface Cobranca extends CamposCobranca {
   custo_id: number;
+  titulo_pai_id: number;
+  eh_titulo_pai: boolean | number;
   competencia: string;
   vencimento: string | null;
   versao: number;
+  recorrente: boolean | number;
 }
 
 interface Mes {
@@ -44,7 +49,7 @@ interface Mes {
 }
 
 type Consulta = { cobrancas: Cobranca[]; meses: Mes[] };
-type Rascunho = CamposCobranca & { mes: number; repetir_ate_dezembro: boolean };
+type Rascunho = CamposCobranca & { mes: number; repetir_ate_dezembro: boolean; recorrente: boolean };
 
 const meses = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -93,16 +98,23 @@ const normalizar = (texto: string) =>
         <label>Grupo de custo<input name="grupo" [(ngModel)]="rascunho.grupo" required maxlength="100" placeholder="Ex. Sistemas"></label>
         <label>Empresa<input name="empresa" [(ngModel)]="rascunho.empresa" required maxlength="160"></label>
         <label>Fornecedor<input name="fornecedor" [(ngModel)]="rascunho.fornecedor" required maxlength="180"></label>
+        <label>Tipo de fornecedor<input name="tipo_fornecedor" [(ngModel)]="rascunho.tipo_fornecedor" maxlength="100" placeholder="Ex. Sistema, Telecom, Site"></label>
         <label>CNPJ da cobrança<input name="cnpj" [(ngModel)]="rascunho.cnpj" maxlength="18"></label>
         <label>Dia do vencimento<input name="dia" type="number" [(ngModel)]="rascunho.dia_vencimento" min="1" max="31" step="1"></label>
+        <label>Onde a cobrança chega<select name="canal_cobranca" [(ngModel)]="rascunho.canal_cobranca">
+          <option value="E-MAIL">E-MAIL</option><option value="PORTAL DO FORNECEDOR">PORTAL DO FORNECEDOR</option>
+          <option value="WHATSAPP">WHATSAPP</option><option value="OUTRO">OUTRO</option>
+        </select></label>
         <label>E-mail de cobrança<input name="email" type="email" email [(ngModel)]="rascunho.email_cobranca" maxlength="254"></label>
         <label>Descrição da cobrança<input name="descricao" [(ngModel)]="rascunho.descricao" required maxlength="200"></label>
         <label>Valor previsto (R$)<input name="previsto" type="number" [(ngModel)]="rascunho.previsto" required min="0" step="0.01"></label>
         <label>Valor realizado (R$)<input name="realizado" type="number" [(ngModel)]="rascunho.realizado" min="0" step="0.01" placeholder="Aguardando lançamento"></label>
         <label class="largura-total">Observações da cobrança<textarea name="observacao" [(ngModel)]="rascunho.observacao" maxlength="2000" rows="3"></textarea></label>
-        @if (!editando && rascunho.mes < 12) {
-          <label class="checkbox largura-total"><input type="checkbox" name="repetir" [(ngModel)]="rascunho.repetir_ate_dezembro">
-            Repetir o valor previsto nos meses seguintes até dezembro</label>
+        @if (!editando) {
+          <label class="checkbox largura-total"><input type="checkbox" name="recorrente" [(ngModel)]="rascunho.recorrente">
+            Título pai recorrente: gerar títulos mensais até dezembro</label>
+        } @else if (rascunho.recorrente) {
+          <p class="largura-total aviso-pai">Este é um título pai recorrente. Alterações de fornecedor, observação, vencimento, empresa, tipo e valor serão replicadas aos títulos gerados.</p>
         }
         <div class="acoes largura-total">
           <button type="submit" class="principal" [disabled]="form.invalid || salvando()">Salvar cobrança</button>
@@ -148,6 +160,23 @@ const normalizar = (texto: string) =>
         <div class="filtros listagem">
           <label>Buscar cobrança<input type="search" [ngModel]="busca()" (ngModelChange)="busca.set($event)"
             placeholder="Fornecedor, empresa, CNPJ ou descrição"></label>
+          <label>Data de vencimento<input type="date" [ngModel]="filtroVencimento()" (ngModelChange)="filtroVencimento.set($event)"></label>
+          <label>Tipo de fornecedor<select [ngModel]="filtroTipoFornecedor()" (ngModelChange)="filtroTipoFornecedor.set($event)">
+            <option value="">Todos os tipos</option>
+            @for (tipo of tiposFornecedores(); track tipo) { <option [value]="tipo">{{ tipo }}</option> }
+          </select></label>
+          <label>Empresa<select [ngModel]="filtroEmpresa()" (ngModelChange)="filtroEmpresa.set($event)">
+            <option value="">Todas as empresas</option>
+            @for (empresa of empresasFiltro(); track empresa) { <option [value]="empresa">{{ empresa }}</option> }
+          </select></label>
+          <label>Fornecedor<select [ngModel]="filtroFornecedor()" (ngModelChange)="filtroFornecedor.set($event)">
+            <option value="">Todos os fornecedores</option>
+            @for (fornecedor of fornecedoresFiltro(); track fornecedor) { <option [value]="fornecedor">{{ fornecedor }}</option> }
+          </select></label>
+          <label>Grupo de custo<select [ngModel]="filtroGrupo()" (ngModelChange)="filtroGrupo.set($event)">
+            <option value="">Todos os grupos</option>
+            @for (grupo of gruposFiltro(); track grupo) { <option [value]="grupo">{{ grupo }}</option> }
+          </select></label>
           <label>Mês da listagem<select aria-label="Mês da listagem" [ngModel]="filtroMes()" (ngModelChange)="filtroMes.set($event)">
             <option [ngValue]="0">Todos os meses</option>
             @for (mes of meses; track $index) { <option [ngValue]="$index + 1">{{ mes }}</option> }
@@ -156,7 +185,7 @@ const normalizar = (texto: string) =>
         <div class="rolagem">
           <table>
             <thead><tr>
-              <th scope="col">Competência</th><th scope="col">Grupo / empresa</th><th scope="col">Cobrança</th>
+              <th scope="col">Competência</th><th scope="col">Grupo / empresa</th><th scope="col">Cobrança</th><th scope="col">Tipo</th>
               <th scope="col">Vencimento</th><th scope="col" class="numero">Previsto</th>
               <th scope="col" class="numero">Realizado</th><th scope="col" class="numero" title="Realizado menos previsto">Diferença</th>
               @if (editavel()) { <th scope="col">Ações</th> }
@@ -170,6 +199,7 @@ const normalizar = (texto: string) =>
                     @if (c.email_cobranca) { <small>{{ c.email_cobranca }}</small> }
                     @if (c.observacao) { <details><summary>Observações</summary><p>{{ c.observacao }}</p></details> }
                   </td>
+                  <td>{{ c.tipo_fornecedor || '—' }}<small>@if (c.eh_titulo_pai) { Título pai } @else { ↳ Gerado do pai }</small></td>
                   <td>{{ (c.vencimento | date:'dd/MM/yyyy') ?? '—' }}</td>
                   <td class="numero">{{ c.previsto | currency:'BRL' }}</td>
                   <td class="numero">{{ (c.realizado | currency:'BRL') ?? '—' }}</td>
@@ -185,7 +215,7 @@ const normalizar = (texto: string) =>
                         </div>
                       } @else {
                         <div class="acoes">
-                          <button type="button" [disabled]="salvando()" (click)="editar(c)">Editar</button>
+                          <button type="button" [disabled]="salvando()" (click)="editarPai(c)">Editar pai</button>
                           <button type="button" [disabled]="salvando()" (click)="confirmando.set(c.custo_id)">Excluir</button>
                         </div>
                       }
@@ -193,7 +223,7 @@ const normalizar = (texto: string) =>
                   }
                 </tr>
               } @empty {
-                <tr><td [attr.colspan]="editavel() ? 8 : 7">Nenhuma cobrança encontrada.</td></tr>
+                <tr><td [attr.colspan]="editavel() ? 9 : 8">Nenhuma cobrança encontrada.</td></tr>
               }
             </tbody>
           </table>
@@ -237,6 +267,7 @@ const normalizar = (texto: string) =>
     details p { white-space:pre-wrap; overflow-wrap:anywhere; }
     summary { cursor:pointer; }
     .erro,.acima { color:var(--neg,#b91c1c); }
+    .aviso-pai { grid-column:1 / -1; padding:10px 12px; border-left:3px solid var(--info,#2563eb); background:color-mix(in srgb, var(--info,#2563eb) 10%, transparent); }
   `],
 })
 export class CustosDepartamentoComponent {
@@ -261,6 +292,11 @@ export class CustosDepartamentoComponent {
   readonly carregando = signal(true);
   readonly salvando = signal(false);
   readonly busca = signal('');
+  readonly filtroVencimento = signal('');
+  readonly filtroTipoFornecedor = signal('');
+  readonly filtroEmpresa = signal('');
+  readonly filtroFornecedor = signal('');
+  readonly filtroGrupo = signal('');
   readonly filtroMes = signal(0);
   readonly confirmando = signal<number | null>(null);
   rascunho: Rascunho | null = null;
@@ -292,16 +328,35 @@ export class CustosDepartamentoComponent {
     }
     return { previsto: centavosPrevistos / 100, realizado: lancadas ? centavosRealizados / 100 : null, pendentes };
   });
+  readonly tiposFornecedores = computed(() => this.opcoesUnicas(c => c.tipo_fornecedor));
+  readonly empresasFiltro = computed(() => this.opcoesUnicas(c => c.empresa));
+  readonly fornecedoresFiltro = computed(() => this.opcoesUnicas(c => c.fornecedor));
+  readonly gruposFiltro = computed(() => this.opcoesUnicas(c => c.grupo));
   readonly filtradas = computed(() => {
     const busca = normalizar(this.busca());
+    const vencimento = this.filtroVencimento();
+    const tipo = this.filtroTipoFornecedor();
+    const empresa = this.filtroEmpresa();
+    const fornecedor = this.filtroFornecedor();
+    const grupo = this.filtroGrupo();
     const mes = this.filtroMes();
     return (this.consulta()?.cobrancas ?? []).filter(c => {
       if (mes && Number(c.competencia.slice(5, 7)) !== mes) return false;
+      if (vencimento && (c.vencimento ?? '').slice(0, 10) !== vencimento) return false;
+      if (tipo && c.tipo_fornecedor !== tipo) return false;
+      if (empresa && c.empresa !== empresa) return false;
+      if (fornecedor && c.fornecedor !== fornecedor) return false;
+      if (grupo && c.grupo !== grupo) return false;
       const campos = [c.grupo, c.empresa, c.fornecedor, c.cnpj ?? '', this.formatarCnpj(c.cnpj ?? ''),
         c.email_cobranca ?? '', c.descricao, c.observacao ?? ''];
       return !busca || normalizar(campos.join(' ')).includes(busca);
     });
   });
+
+  private opcoesUnicas(seletor: (c: Cobranca) => string | null) {
+    return [...new Set((this.consulta()?.cobrancas ?? []).map(seletor).filter((v): v is string => !!v && !!v.trim()))]
+      .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }
 
   constructor() {
     this.http.get<Escopo[]>(`${this.base}/scopes`).subscribe({
@@ -341,6 +396,11 @@ export class CustosDepartamentoComponent {
     this.fecharFormulario();
     this.confirmando.set(null);
     this.filtroMes.set(0);
+    this.filtroVencimento.set('');
+    this.filtroTipoFornecedor.set('');
+    this.filtroEmpresa.set('');
+    this.filtroFornecedor.set('');
+    this.filtroGrupo.set('');
     this.aviso.set('');
     this.carregar();
   }
@@ -373,7 +433,8 @@ export class CustosDepartamentoComponent {
     this.rascunho = {
       mes: this.filtroMes() || (this.ano() === this.agora.getFullYear() ? this.agora.getMonth() + 1 : 1),
       grupo: '', empresa: '', fornecedor: '', cnpj: null, dia_vencimento: null, email_cobranca: null,
-      descricao: '', observacao: null, previsto: null, realizado: null, repetir_ate_dezembro: false,
+      tipo_fornecedor: null, canal_cobranca: 'E-MAIL', descricao: '', observacao: null, previsto: null, realizado: null,
+      recorrente: false, repetir_ate_dezembro: false,
     };
     this.mostrarEditor();
   }
@@ -381,9 +442,21 @@ export class CustosDepartamentoComponent {
   editar(cobranca: Cobranca) {
     if (!this.editavel()) return;
     this.editando = cobranca;
-    const { custo_id, competencia, vencimento, versao, ...campos } = cobranca;
-    this.rascunho = { ...campos, mes: Number(competencia.slice(5, 7)), repetir_ate_dezembro: false };
+    const { custo_id, titulo_pai_id, eh_titulo_pai, competencia, vencimento, versao, ...campos } = cobranca;
+    this.rascunho = {
+      ...campos,
+      mes: Number(competencia.slice(5, 7)),
+      recorrente: Boolean(cobranca.recorrente),
+      repetir_ate_dezembro: false,
+    };
     this.mostrarEditor();
+  }
+
+  editarPai(cobranca: Cobranca) {
+    const pai = cobranca.eh_titulo_pai
+      ? cobranca
+      : (this.consulta()?.cobrancas ?? []).find(item => item.custo_id === cobranca.titulo_pai_id);
+    if (pai) this.editar(pai);
   }
 
   private mostrarEditor() {
@@ -399,7 +472,12 @@ export class CustosDepartamentoComponent {
     const escopo = this.escopoId();
     if (!this.rascunho || !escopo || !this.editavel() || this.salvando()) return;
     const { mes, repetir_ate_dezembro, ...dados } = this.rascunho;
-    const campos = { ...dados, escopo_id: escopo, email_cobranca: dados.email_cobranca?.trim() || null };
+    const campos = {
+      ...dados,
+      escopo_id: escopo,
+      email_cobranca: dados.email_cobranca?.trim() || null,
+      observacao: this.observacaoEstruturada(dados),
+    };
     const edicao = this.editando;
     this.erro.set('');
     this.aviso.set('');
@@ -416,6 +494,14 @@ export class CustosDepartamentoComponent {
       },
       error: e => this.erro.set(mensagemErroApi(e, 'Não foi possível salvar a cobrança.')),
     });
+  }
+
+  private observacaoEstruturada(dados: CamposCobranca) {
+    const canal = `${dados.canal_cobranca || 'CANAL NÃO INFORMADO'}${dados.email_cobranca ? ` - ${dados.email_cobranca.trim()}` : ''}`;
+    const vencimento = dados.dia_vencimento ? `DIA ${dados.dia_vencimento}` : 'DATA NÃO INFORMADA';
+    const observacao = (dados.observacao || '').trim();
+    const descricao = observacao.includes('|') ? observacao.split('|').slice(2).join('|').trim() : observacao;
+    return `${canal} | ${vencimento} | ${descricao || dados.descricao.trim()}`;
   }
 
   excluir(cobranca: Cobranca) {
