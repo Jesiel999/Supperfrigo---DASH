@@ -30,7 +30,7 @@ export const routes: Routes = [
   {
     path: 'planejamento',
     canActivate: [authGuard],
-    loadComponent: () => import('./layout/shell/shell').then(m => m.ShellComponent),
+    loadComponent: () => import('./layout/shell/shell-sfiltro').then(m => m.ShellComponent),
     children: [
       { path: '', pathMatch: 'full', canActivate: [permissaoGuard('planejamento_anual')],
         data: menu('planejamento_anual', 'Planejamento Anual', 'Objetivos, KPIs, ações e acompanhamento estratégico por ciclo.', '🧭', 'Estratégia'),
@@ -40,7 +40,7 @@ export const routes: Routes = [
   {
     path: 'planejamento-custos',
     canActivate: [authGuard],
-    loadComponent: () => import('./layout/shell/shell').then(m => m.ShellComponent),
+    loadComponent: () => import('./layout/shell/shell-sfiltro').then(m => m.ShellComponent),
     children: [
       { path: '', canActivate: [permissaoGuard('planejamento_anual')],
         loadComponent: () => import('./pages/planejamento/custos-departamento').then(m => m.CustosDepartamentoComponent) },
@@ -49,7 +49,7 @@ export const routes: Routes = [
   {
     path: 'planejamento-gerencial',
     canActivate: [authGuard],
-    loadComponent: () => import('./layout/shell/shell').then(m => m.ShellComponent),
+    loadComponent: () => import('./layout/shell/shell-sfiltro').then(m => m.ShellComponent),
     children: [
       { path: '', canActivate: [permissaoGuard('planejamento_gerencial')],
         loadComponent: () => import('./pages/planejamento/gerencial').then(m => m.PlanejamentoGerencialComponent) },

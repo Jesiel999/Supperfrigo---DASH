@@ -7,7 +7,7 @@ import { TopDevedoresBarComponent } from '../../../shared/components/line-bar/li
 import { LineChartComponent } from '../../../shared/components/line-chart/line-chart';
 import { ExcelExportService } from '../../../shared/services/excel-export.service';
 import { TaxaRecebimentoColumnProvider } from '../../../shared/components/tables/pagar_receber/column-providers';
-import { DataTableComponent } from '../../../shared/components/data-table/data-table';
+import { DataTableComponent, TotalConfig } from '../../../shared/components/data-table/data-table';
 import { MultiSelectFilterComponent } from '../../../shared/components/multi-select-filter/pessoa_filter';
 
 @Component({
@@ -179,7 +179,10 @@ import { MultiSelectFilterComponent } from '../../../shared/components/multi-sel
           <div class="table-wrapper">
             <app-data-table
               [dados]="svc.recebimentoFiltrado()"
-              [colunas]="colunasRecebimento"]
+              [colunas]="colunasRecebimento"
+              [totais]="totaisRecebimento"
+              nomeArquivo="receber"
+              rotulo="títulos"
             />
           </div>
         </div>
@@ -794,6 +797,11 @@ export class ReceberComponent implements OnInit {
   private readonly recebimentoColunasProvider = new TaxaRecebimentoColumnProvider();
 
   protected readonly colunasRecebimento = this.recebimentoColunasProvider.getColunas();
+
+  protected readonly totaisRecebimento: TotalConfig[] = [
+    { campo: 'quantidade_titulos', label: 'Quantidade de títulos', tipo: 'numero', valor: () => 1 },
+    { campo: 'valor_pendente', label: 'Valor total dos títulos' },
+  ];
 
   protected readonly svc = inject(ReceberService);
   private readonly excelExport = inject(ExcelExportService);

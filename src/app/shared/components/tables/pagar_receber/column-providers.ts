@@ -14,6 +14,8 @@ export class TaxaRecebimentoColumnProvider implements TableColumnProvider<TaxaAp
         cellRenderer: CellFormatters.nomeDestaqueCellRenderer<TaxaApiItem>(),
       },
       { field: 'numero_documento', headerName: 'Documento', width: 170 },
+      { field: 'origem', headerName: 'Origem', width: 130 },
+      { field: 'descricao_forma_cobranca', headerName: 'Cobrança', width: 150 },
       {
         field: 'valor_pendente', headerName: 'Saldo a Receber', width: 150, type: 'numericColumn',
         valueFormatter: CellFormatters.currencyValueFormatter<TaxaApiItem>(),
