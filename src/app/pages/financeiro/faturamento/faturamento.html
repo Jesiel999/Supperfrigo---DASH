@@ -1,0 +1,178 @@
+<main class="oficina" aria-labelledby="titulo-oficina">
+  <header class="cabecalho">
+    <div>
+      <p class="contexto">FINANCEIRO / PÓS-VENDA</p>
+      <h1 id="titulo-oficina">Gerencial da <span>oficina</span></h1>
+      <p>Acompanhe a carteira de ordens, o faturamento e as comissões registradas.</p>
+    </div>
+    <button type="button" class="botao neutro" (click)="carregar()">Atualizar</button>
+  </header>
+
+  <form class="painel filtros" (submit)="$event.preventDefault(); carregar()">
+    <label>De
+      <input type="date" name="inicio" [value]="inicio()" [max]="fim()" required
+        (input)="inicio.set($any($event.target).value)" />
+    </label>
+    <label>Até
+      <input type="date" name="fim" [value]="fim()" [min]="inicio()" required
+        (input)="fim.set($any($event.target).value)" />
+    </label>
+    <label>Agrupar gráfico
+      <select name="granularidade" [value]="granularidade()" (change)="granularidade.set($any($event.target).value)">
+        <option value="">Automático</option>
+        <option value="dia">Por dia</option>
+        <option value="mes">Por mês</option>
+      </select>
+    </label>
+    <div class="acoes">
+      <button type="submit" class="botao aplicar">Aplicar filtros</button>
+      <button type="button" class="botao neutro" (click)="restaurarPeriodo(); carregar()">Restaurar</button>
+    </div>
+  </form>
+
+  <section [attr.aria-busy]="carregando()">
+    @if (carregando()) {
+      <p class="painel aviso" role="status">Consultando o pós-venda…</p>
+    }
+    @if (erro()) {
+      <div class="painel aviso erro" role="alert">{{ erro() }}</div>
+    }
+    @if (semEmpresas() && !carregando() && !erro()) {
+      <p class="painel aviso" role="status">Nenhuma empresa selecionada. Escolha as empresas na barra superior para consultar o pós-venda.</p>
+    }
+    @if (dado(); as d) {
+      <p class="periodo">Período de faturamento e comissões: <strong>{{ rotuloData(d.periodo.inicio, 'dia') }} a {{ rotuloData(d.periodo.fim, 'dia') }}</strong></p>
+      <div class="indicadores">
+        <div>
+          <app-kpi-card label="OS em aberto" [value]="d.resumo.os_abertas" icon="🔧" variant="warning" [isCurrency]="false" [showDelta]="false" />
+          <small>Posição atual, independente do período</small>
+        </div>
+        <div>
+          <app-kpi-card label="Faturamento líquido" [value]="d.resumo.faturamento" icon="💰" variant="success" currencyDigits="1.2-2" [showDelta]="false" />
+          <small>Peças + serviços faturados</small>
+        </div>
+        <div>
+          <app-kpi-card label="Faturamento de peças" [value]="d.resumo.pecas" icon="🔩" variant="warning" currencyDigits="1.2-2" [showDelta]="false" />
+          <small>Valores líquidos</small>
+        </div>
+        <div>
+          <app-kpi-card label="Faturamento de serviços" [value]="d.resumo.servicos" icon="🛠️" variant="info" currencyDigits="1.2-2" [showDelta]="false" />
+          <small>Valores líquidos</small>
+        </div>
+        <div>
+          <app-kpi-card label="Documentos faturados" [value]="d.resumo.documentos_faturados" icon="🧾" variant="info" [isCurrency]="false" [showDelta]="false" />
+          <small>Com data no período</small>
+        </div>
+      </div>
+
+      @if (d.resumo.faturados_sem_data || d.resumo.os_status_indefinido) {
+        <aside class="painel aviso qualidade" aria-label="Qualidade dos dados">
+          @if (d.resumo.faturados_sem_data) {
+            <p><strong>{{ quantidade(d.resumo.faturados_sem_data) }}</strong> documento(s) faturado(s) sem data de faturamento não entram no total do período nem no gráfico.</p>
+          }
+          @if (d.resumo.os_status_indefinido) {
+            <p><strong>{{ quantidade(d.resumo.os_status_indefinido) }}</strong> OS com situação não classificada não entram na contagem de abertas.</p>
+          }
+        </aside>
+      }
+
+      <article class="painel bloco">
+        <header class="bloco-titulo">
+          <div><h2>Evolução do faturamento</h2><p>Valores líquidos por {{ d.periodo.granularidade === 'mes' ? 'mês' : 'dia' }} da primeira nota de cada documento faturado.</p></div>
+        </header>
+        @if (!d.resumo.documentos_faturados) {
+          <p class="vazio">Nenhum documento faturado com data no período selecionado.</p>
+        } @else {
+          @if (temMovimento()) {
+            <div class="area-grafico" role="group" aria-label="Gráfico de faturamento de peças e serviços">
+              <app-line-chart [series]="series()" [eixoNumerico]="true" />
+            </div>
+          } @else {
+            <p class="vazio">O faturamento líquido do período é zero.</p>
+          }
+          <details class="dados-grafico">
+            <summary>Ver valores do gráfico</summary>
+            <div class="rolagem">
+              <table>
+                <thead><tr><th scope="col">Período</th><th scope="col" class="numero">Peças</th><th scope="col" class="numero">Serviços</th></tr></thead>
+                <tbody>
+                  @for (p of d.serie; track p.data) {
+                    <tr><th scope="row">{{ rotuloData(p.data, d.periodo.granularidade) }}</th><td class="numero">{{ moeda(p.pecas) }}</td><td class="numero">{{ moeda(p.servicos) }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </details>
+        }
+      </article>
+
+      <section class="comissoes" aria-labelledby="titulo-comissoes">
+        <header class="subtitulo">
+          <h2 id="titulo-comissoes">Comissões registradas</h2>
+          <p>Valores registrados nas OS faturadas do período. Não representam pagamentos ou percentuais estimados.</p>
+        </header>
+        @if (d.comissoes.acesso === 'restrito') {
+          <p class="painel aviso">Comissões disponíveis apenas para administradores.</p>
+        } @else {
+        @if (d.comissoes.acesso === 'parcial') {
+          <p class="painel aviso">A seção de comissões considera apenas as empresas em que seu acesso administrativo se aplica.</p>
+        }
+        <div class="duas-colunas">
+          @for (t of tabelas(); track t.chave) {
+            <article class="painel bloco">
+              <h3>{{ t.titulo }}</h3>
+              @if (!t.linhas.length) {
+                <p class="vazio">Sem comissão registrada para este grupo no período.</p>
+              } @else {
+                <div class="rolagem">
+                  <table>
+                    <thead><tr><th scope="col">{{ t.coluna }}</th><th scope="col" class="numero">Peças</th><th scope="col" class="numero">Serviços</th><th scope="col" class="numero">Total</th></tr></thead>
+                    <tbody>
+                      @for (c of t.linhas; track c.tenant_id + ':' + c.id) {
+                        <tr>
+                          <th scope="row">{{ profissional(c) }}</th><td class="numero">{{ moeda(c.pecas) }}</td>
+                          <td class="numero">{{ moeda(c.servicos) }}</td><td class="numero destaque">{{ moeda(c.total) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </article>
+          }
+        </div>
+        }
+      </section>
+
+      <article class="painel bloco">
+        <header class="bloco-titulo">
+          <div><h2>Ordens de serviço em aberto</h2><p>Carteira atual das empresas selecionadas na barra superior. O período não é aplicado aqui.</p></div>
+        </header>
+        @if (!d.ordens_abertas.length) {
+          <p class="vazio">Nenhuma ordem de serviço em aberto para os filtros de empresa.</p>
+        } @else {
+          @if (d.resumo.os_abertas > d.ordens_abertas.length) {
+            <p class="amostra">Exibindo {{ quantidade(d.ordens_abertas.length) }} de {{ quantidade(d.resumo.os_abertas) }} OS em aberto.</p>
+          }
+          <div class="rolagem">
+            <table>
+              <thead>
+                <tr><th scope="col">OS</th><th scope="col">Empresa</th><th scope="col">Situação</th><th scope="col">Entrada</th><th scope="col">Consultor</th></tr>
+              </thead>
+              <tbody>
+                @for (o of d.ordens_abertas; track o.tenant_id + ':' + o.id_empresa + ':' + o.tipo + ':' + o.codigo) {
+                  <tr>
+                    <th scope="row">{{ o.numero ?? o.codigo }}</th><td>{{ empresaNome(o.id_empresa) }}</td>
+                    <td><span class="situacao">{{ o.situacao || 'Em aberto' }}</span></td>
+                    <td>{{ o.data_entrada ? rotuloData(o.data_entrada, 'dia') : 'Não informada' }}</td>
+                    <td>{{ o.consultor_id != null ? 'Código ' + o.consultor_id : 'Não identificado' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </article>
+    }
+  </section>
+</main>

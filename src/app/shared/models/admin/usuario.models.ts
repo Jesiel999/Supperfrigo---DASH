@@ -158,7 +158,7 @@ export interface EscopoPlanejamentoUsuario {
 
 export type RecursoSistema =
   | 'gp_agenda' | 'gp_reunioes' | 'gp_pdi' | 'gp_dho' | 'gp_recrutamento' | 'gp_transicao'
-  | 'notas_rpa'
+  | 'notas_rpa' | 'pos_venda'
   | 'inadimplencia'           | 'dre'                     |   'pmp'             |   'pmr'                   |   'colaboradores'
   | 'aging'                   | 'cobrancas'               |   'receber'         |   'frota'                 |   'cadastroEmpresa'
   | 'pagar'                   | 'fluxo_caixa'             |   'usuarios'        |   'equipamentos'          |   'cadastroSimples'

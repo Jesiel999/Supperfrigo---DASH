@@ -60,7 +60,7 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./layout/shell/shell').then(m => m.ShellComponent),
     children: [
-      { path: 'faturamento', canActivate: [authGuard], data: menu('receber', 'Faturamento Pós-venda', 'Dashboards de faturamento das ordens de serviço e balcão.', '📈'), loadComponent: () => import('./pages/financeiro/faturamento/faturamento').then(m => m.FaturamentoComponent) },
+      { path: 'faturamento', canActivate: [permissaoGuard('pos_venda')], data: menu('pos_venda', 'Faturamento Pós-venda', 'Carteira da oficina, faturamento de peças e serviços e comissões registradas.', '📈'), loadComponent: () => import('./pages/financeiro/faturamento/faturamento').then(m => m.FaturamentoComponent) },
       { path: 'inadimplencia', canActivate: [permissaoGuard('inadimplencia')], data: menu('inadimplencia', 'Inadimplência', 'Títulos vencidos e não pagos, por cliente.', '⏰'),
         loadComponent: () => import('./pages/financeiro/inadimplencia/inadimplencia').then(m => m.InadimplenciaComponent) },
       { path: 'cobrancas', canActivate: [permissaoGuard('cobrancas')], data: menu('cobrancas', 'Cobranças', 'Acompanhamento das ações de cobrança.', '📞'),

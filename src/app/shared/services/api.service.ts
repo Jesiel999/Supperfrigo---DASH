@@ -1,3 +1,4 @@
+import type { PosVendaGerencial, PosVendaGerencialFiltros } from '../models/financeiro/pos-venda.models';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -67,6 +68,13 @@ export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiUrl;
   getPosVenda() { return this.http.get<{total:number;data:any[]}>(`${this.base}/pos_venda/atual`); }
+  getPosVendaGerencial(filtros: PosVendaGerencialFiltros) {
+    let params = new HttpParams().set('inicio', filtros.inicio).set('fim', filtros.fim);
+    for (const id of filtros.id_empresa ?? []) params = params.append('id_empresa', id);
+    if (filtros.sem_empresas) params = params.set('sem_empresas', 'true');
+    if (filtros.granularidade) params = params.set('granularidade', filtros.granularidade);
+    return this.http.get<PosVendaGerencial>(`${this.base}/pos_venda/gerencial`, { params });
+  }
   getPosVendaResumo() { return this.http.get<{resumo:any;por_tipo:any[];por_situacao:any[]}>(`${this.base}/pos_venda/resumo`); }
  
   // ─── USUÁRIOS ─────────────────────────────────────────────────────────
