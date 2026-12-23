@@ -1,0 +1,277 @@
+<div class="dashboard-bi oficina">
+  <header class="page-header">
+    <div>
+      <h1>{{ area()==='gerencial' ? 'Oficina' : atual()?.[1] }}</h1>
+      <p class="page-sub">{{ area()==='gerencial' ? 'Visão gerencial' : 'Oficina' }} · Horário de Brasília</p>
+    </div>
+    <form class="periodo-picker" (ngSubmit)="aplicar()">
+      <label>De<input class="input-date" type="date" name="inicio" [(ngModel)]="form['inicio']" required /></label>
+      <label>Até<input class="input-date" type="date" name="fim" [(ngModel)]="form['fim']" required /></label>
+      <button class="btn-ghost" type="button" [attr.aria-expanded]="avancado()" (click)="avancado.set(!avancado())">
+        Filtros @if(resumoFiltros()) { ({{resumoFiltros()}}) } <app-icon name="down" />
+      </button>
+      <button class="btn-filtrar" type="submit">Aplicar</button>
+      <button type="button" class="btn-ghost" (click)="limpar()">Limpar</button>
+      <button type="button" class="btn-ghost" aria-label="Atualizar dados" title="Atualizar dados" (click)="atualizar()"><app-icon name="refresh"/></button>
+    </form>
+  </header>
+  @if (avancado() || area()==='ordens') {
+    <form class="card filtros" (ngSubmit)="aplicar()">
+      <label>Nº da OS<input type="search" inputmode="numeric" pattern="[0-9]+" class="stock-filter" name="numero" placeholder="Número" [(ngModel)]="form['numero_os']"/></label>
+      <label>Cliente<input type="search" class="stock-filter" name="cliente" maxlength="120" placeholder="Nome ou código" [(ngModel)]="form['cliente']"/></label>
+      <label>Placa<input type="search" class="stock-filter" name="placa" maxlength="24" placeholder="ABC1D23" [(ngModel)]="form['placa']"/></label>
+      @if(avancado()) {
+        <label>Situação<select class="select-mini" name="situacao" [(ngModel)]="form['situacao']">
+          <option value="">Todas</option><option value="1">Aberta</option><option value="2">Cancelada</option>
+          <option value="3">Fechada</option><option value="4">Aguardando liberação</option><option value="5">Reservada</option>
+        </select></label>
+        <label>Consultor<input type="search" class="stock-filter" name="consultor" maxlength="100" placeholder="Nome ou código" [(ngModel)]="form['nome_consultor']"/></label>
+        <label>Tipo da OS<input class="stock-filter" name="tipo" inputmode="numeric" pattern="[0-9]+" placeholder="Código" [(ngModel)]="form['tipo_os']"/></label>
+        <label>Atendimento<select class="select-mini" name="atendimento" [(ngModel)]="form['atendimento']">
+          <option value="">Todos</option><option value="os">OS</option><option value="orcamento">Orçamento</option>
+        </select></label>
+      }
+      <button class="btn-filtrar" type="submit"><app-icon name="search"/>Consultar</button>
+    </form>
+  }
+  @if (foco(); as g) {
+    <button class="btn-ghost chip" (click)="foco.set(null)">{{nome(g,true)}} · Tenant {{g.tenant_id}} <app-icon name="close"/></button>
+  }
+  @if(erroForm()){<p role="alert" class="stock-error">{{erroForm()}}</p>}
+  @if(parametros()['sem_empresas']){<p class="card">Selecione uma empresa na barra superior para consultar a oficina.</p>}
+  @if(erro()){<p class="card stock-error" role="alert">{{erro()}} <button class="btn-ghost" (click)="atualizar()">Tentar novamente</button></p>}
+  @if(!painel() && !erro() && area()!=='ordens'){<p class="card stock-loading" role="status">Consultando indicadores…</p>}
+
+  @if(painel(); as d){
+    @let m = d.atual;
+    @if(!m['total'] && !m['fechadas'] && !m['canceladas'] && !m['reabertas'] && !m['orcamentos']){
+      <p class="card vazio" role="status">Nenhum movimento encontrado para estes filtros. Confira o período e as empresas selecionadas.</p>
+    }
+    @if(m['sem_valor'] || m['sem_tipo']){
+      <p class="qualidade" role="status">Dados incompletos · {{m['sem_valor']}} fechamento(s) sem valor e {{m['sem_tipo']}} entrada(s) sem classificação de atendimento.</p>
+    }
+    @if(area()==='gerencial'||area()==='operacional'||area()==='financeiro'){
+      <section class="kpi-grid" aria-label="Indicadores principais">
+        @for(k of cards(); track k){
+          @let meta=medidas[k];
+          <div class="kpi" [title]="meta[1]" tabindex="0">
+            <app-kpi-card [label]="meta[0]" [icon]="meta[2]" [variant]="meta[3]" [value]="m[k]"
+              [textoValor]="formato(k,m[k])" [showDelta]="false"/>
+            <div class="comparacao">
+              @let delta=d.variacao[k];
+              @if(delta!==null){
+                <b [class.bom]="delta!==0 && (k==='atrasadas'||k==='pendentes'||k==='horas_atraso'||k==='liberacao'?delta<0:delta>0)"
+                   [class.ruim]="delta!==0 && (k==='atrasadas'||k==='pendentes'||k==='horas_atraso'||k==='liberacao'?delta>0:delta<0)">
+                  {{delta>0?'+':''}}{{formato('pct_delta',delta)}}</b>
+              } @else {<b>Sem base</b>}
+              <span>Anterior {{formato(k,d.anterior[k])}}</span>
+            </div>
+          </div>
+        }
+      </section>
+      <p class="nota">Comparação com {{formato('dia',d.inicio_anterior)}} a {{formato('dia',d.fim_anterior)}} · Posição em {{formato('dia',d.agora)}}</p>
+    }
+    @if(area()==='gerencial'||area()==='operacional'){
+      <section class="charts-row resumo">
+        <article class="card">
+          <div class="card-header"><div><h2>Fluxo da oficina</h2><p class="card-sub">Entradas e fechamentos pelas respectivas datas</p></div></div>
+          @if(d.serie.length===1){
+            <div class="linha"><span>Recebidas</span><b>{{m['total']}}</b></div>
+            <div class="linha"><span>Fechadas</span><b>{{m['fechadas']}}</b></div>
+          } @else if(m['total'] || m['fechadas']){<app-line-chart [series]="volumes()" [eixoNumerico]="true"/>}
+          @else {<p class="vazio">Sem entradas ou fechamentos.</p>}
+        </article>
+        <article class="card">
+          <div class="card-header"><div><h2>Situação das entradas</h2><p class="card-sub">Estado atual das {{m['total']}} OS recebidas</p></div></div>
+          <div class="faixa" aria-hidden="true">
+            @for(s of situacoes; track s[0]){<i [style.background]="'var(--'+s[3]+')'" [style.width.%]="m[s[2]]||0"></i>}
+          </div>
+          @for(s of situacoes; track s[0]){
+            @if(m[s[0]] || $index<4){
+              <div class="linha"><i [style.background]="'var(--'+s[3]+')'"></i><span>{{s[1]}}</span><b>{{m[s[0]]}}</b><small>{{formato(s[2],m[s[2]])}}</small></div>
+            }
+          }
+        </article>
+      </section>
+    }
+    @if(area()==='gerencial' || area()==='alertas'){
+      <article class="card">
+        <div class="card-header">
+          <div><h2>{{area()==='gerencial'?'Pontos de atenção':'Alertas do período'}}</h2>
+            <p class="card-sub">Escolha um alerta para consultar as ordens relacionadas.</p></div>
+          @if(area()==='gerencial'){<a class="link" routerLink="/oficina/alertas">Ver alertas <app-icon name="arrow"/></a>}
+        </div>
+        <div class="avisos">
+          @for(a of avisos(); track a.k){
+            @if(area()==='alertas' || $index<4){
+              <button (click)="verAlerta(a.k)" [disabled]="!a.n">
+                <b [class.ruim]="a.n && a.k==='atrasadas'">{{a.n}}</b>
+                <span>{{a.nome}}<small>{{a.regra}}</small></span><app-icon name="right"/>
+              </button>
+            }
+          }
+        </div>
+        @if(area()==='alertas'){
+          <p class="card-sub">{{d.crescimento?'Aumento expressivo':'Comparação de pendências'}} · {{m['pendentes']}} atuais e {{d.anterior['pendentes']}} anteriores ({{formato('pct_var',d.variacao['pendentes'])}}). Limite de alta {{d.limites['crescimento_pct']}}%. A comparação usa o estado atual das entradas de cada período.</p>
+        }
+      </article>
+    }
+    @if(area()==='operacional'){
+      <article class="card">
+        <div class="card-header"><div><h2>Prazos de entrega</h2><p class="card-sub">Pendentes por entrada · Próximas entregas em até {{d.limites['horas_proximas']}} h</p></div></div>
+        <div class="avisos">
+          @for(k of prazos; track k){
+            <button (click)="verAlerta(k)" [disabled]="!m[k]"><b [class.ruim]="k==='atrasadas'">{{m[k]}}</b><span>{{rotulo[k]}}</span><app-icon name="right"/></button>
+          }
+        </div>
+      </article>
+    }
+    @if(area()==='financeiro'){
+      <p class="nota">OS efetivamente fechadas pela data de fechamento. Valores da capa, sem orçamentos. Peças e serviços podem não somar o total informado.</p>
+      <div class="charts-row">
+        @let intervalo=d.meses.length>1?'mensal':'diário';
+        @if(evolucao().length>1){
+          <article class="card"><h2>Faturamento {{intervalo}}</h2><app-line-chart [series]="receita()"/></article>
+          <article class="card"><h2>Ticket médio {{intervalo}}</h2><app-line-chart [series]="ticket()"/></article>
+        }
+        <article class="card"><h2>Peças e serviços</h2><p class="card-sub">{{formato('pct_pecas',m['pct_pecas'])}} em peças · {{formato('pct_servicos',m['pct_servicos'])}} em serviços</p>
+          @if(evolucao().length>1){<app-line-chart [series]="mix()"/>}
+        </article>
+        <article class="card"><h2>Descontos concedidos</h2><strong class="destaque">{{formato('descontos',m['descontos'])}}</strong>
+          <p class="card-sub">Anterior {{formato('descontos',d.anterior['descontos'])}} · Variação {{formato('pct_var',d.variacao['descontos'])}}</p>
+          <div class="linha"><span>OS fechadas</span><b>{{m['fechadas']}}</b></div>
+          <div class="linha"><span>Tempo médio de fechamento</span><b>{{formato('horas_fechamento',m['horas_fechamento'])}}</b></div>
+        </article>
+        @for(emp of [true,false]; track emp){
+          @let dados=(emp?d.empresas:d.consultores) || [];
+          <article class="card">
+            <div class="card-header"><h2>{{emp?'Faturamento por empresa':'Consultores por faturamento'}}</h2>
+              <a class="link" [routerLink]="emp?'/oficina/empresas':'/oficina/consultores'">Ver todos</a>
+            </div>
+            @for(g of dados.slice(0,8); track $index){
+              <button class="barra" (click)="selecionar(g,emp)"><span>{{nome(g,emp)}}</span><b>{{formato('faturamento',g['faturamento'])}}</b>
+                <progress [max]="dados[0]['faturamento']||1" [value]="g['faturamento']||0"></progress></button>
+            } @empty {<p class="vazio">Sem resultados.</p>}
+          </article>
+        }
+      </div>
+    }
+    @if(area()==='gerencial'){
+      <div class="card-header sem-margem"><div><h2>Indicadores do período</h2><p class="card-sub">Atual, anterior e variação relativa. Consulte a definição de cada linha pelo ícone de informação.</p></div></div>
+      <section class="comparativos">
+        @for(bloco of secoes; track bloco.nome){
+          <article class="card">
+            <h3>{{bloco.nome}}</h3>
+            <div class="mini cab"><span>Indicador</span><span>Atual</span><span>Anterior</span><span>Var.</span></div>
+            @for(k of bloco.chaves; track k){
+              <div class="mini">
+                <span>{{medidas[k][0]}} <button class="info" [attr.aria-label]="medidas[k][1]" [attr.data-tip]="medidas[k][1]">i</button></span>
+                <b>{{formato(k,m[k])}}</b><span>{{formato(k,d.anterior[k])}}</span><span>{{(d.variacao[k]||0)>0?'+':''}}{{formato('pct_var',d.variacao[k])}}</span>
+              </div>
+            }
+          </article>
+        }
+      </section>
+    }
+    @if(area()==='empresas'||area()==='consultores'){
+      @let emp=area()==='empresas';
+      <article class="card">
+        <div class="card-header"><div><h2>{{emp?'Empresas':'Ranking de consultores'}}</h2>
+          <p class="card-sub">{{emp?'Selecione uma empresa para abrir seus indicadores.':'Selecione um consultor para ver suas OS. Considere complexidade, volume e período ao comparar resultados.'}}</p></div>
+          <button class="btn-export-mini" (click)="exportarGrupos()" [disabled]="!grupos().length">Exportar Excel</button>
+        </div>
+        <div class="tabela" tabindex="0">
+          <table><thead><tr><th>{{emp?'Empresa':'Consultor'}}</th>
+            @for(k of rankingCols();track k){<th><button (click)="ordenarGrupo(k)" [title]="medidas[k][1]">{{medidas[k][0]}} {{ordemGrupo()===k?(ascGrupo()?'↑':'↓'):'↕'}}</button></th>}
+          </tr></thead><tbody>
+            @for(g of grupos(); track $index){
+              <tr (click)="selecionar(g,emp)">
+                <td><button class="link">{{nome(g,emp)}}</button><small>Tenant {{g.tenant_id}} · {{g.codigo??'Sem código'}}</small></td>
+                @for(k of rankingCols();track k){<td>{{formato(k,g[k])}}</td>}
+              </tr>
+            } @empty {<tr><td colspan="12">Sem registros.</td></tr>}
+          </tbody></table>
+        </div>
+        <p class="card-sub">Recebidas e pendências por entrada. Fechadas e valores por fechamento. Canceladas por cancelamento.</p>
+      </article>
+    }
+  }
+
+  @if(lista()){
+    <article class="card">
+      <div class="card-header">
+        <div><h2>{{area()==='operacional'?'OS pendentes':'Ordens de Serviço'}}</h2>
+          <p class="card-sub">{{pagina()?.total??'—'}} {{pagina()?.total===1?'registro':'registros'}} · Clique em uma linha para ver os detalhes.</p>
+        </div>
+        <div class="acoes">
+          @if(alerta() || pessoa()){
+            <button class="btn-ghost chip" (click)="limparRecorte()">{{alerta()?rotulo[alerta()]:nome(pessoa()!)}} <app-icon name="close"/></button>
+          }
+          @if(area()==='ordens' && !alerta()){
+            <select aria-label="Data de referência" class="select-mini" [value]="refData()" (change)="refData.set($any($event.target).value);numero.set(1)">
+              <option value="entrada">Entrada</option><option value="fechamento">Fechamento</option>
+              <option value="cancelamento">Cancelamento</option><option value="alteracao">Alteração</option>
+              <option value="reabertura">Reabertura</option><option value="movimento">Qualquer movimento</option>
+            </select>
+          } @else {<small>Por {{pagina()?.referencia||'entrada'}}</small>}
+          <button class="btn-export-mini" (click)="exportar()" [disabled]="exportando() || !pagina()?.total">{{exportando()?'Exportando…':'Exportar CSV'}}</button>
+        </div>
+      </div>
+      @if(pessoa() && !filtro()['atendimento']){<p class="card-sub">Somente OS do consultor selecionado. Escolha uma data de referência para restringir os movimentos.</p>}
+      @if(erroCsv()){<p class="stock-error" role="alert">A exportação falhou. Tente novamente.</p>}
+      @if(erroLista()){<p class="stock-error" role="alert">{{erroLista()}}</p>}
+      @else if(pagina(); as pag){
+        <div class="tabela ordens" tabindex="0"><table><thead><tr>
+          @for(c of colunas; track c[0]){
+            <th><button (click)="ordenar(c[0])">{{c[1]}} {{ordem()===c[0]?(direcao()==='asc'?'↑':'↓'):'↕'}}</button></th>
+          }
+        </tr></thead><tbody>
+          @for(os of pag.data; track $index){
+            <tr (click)="abrir(os)">
+              @for(c of colunas; track c[0]){
+                <td [class.ruim]="!!os.atrasada && c[0]==='previsao_entrega'">
+                  @switch(c[0]){
+                    @case('numero_os'){<button class="link">{{os.numero_os??os.codigo_os}}</button>@if(os.orcamento){<small>Orçamento</small>}}
+                    @case('situacao'){<span class="selo" [attr.data-status]="os.codigo_situacao">{{os.situacao||'Não informada'}}</span>}
+                    @default { {{celula(os,c[0])}} }
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {<tr><td colspan="15">Nenhuma ordem encontrada.</td></tr>}
+        </tbody></table></div>
+        <div class="stock-pagination">
+          <select class="select-mini" aria-label="Ordens por página" [ngModel]="limite()" (ngModelChange)="limite.set($event); numero.set(1)">
+            @for(n of [10,25,50,100]; track n){<option [ngValue]="n">{{n}} por página</option>}
+          </select>
+          <button class="btn-ghost" [disabled]="pag.pagina<=1" (click)="numero.set(pag.pagina-1)">Anterior</button>
+          <span>{{pag.pagina}} de {{pag.paginas}}</span>
+          <button class="btn-ghost" [disabled]="pag.pagina>=pag.paginas" (click)="numero.set(pag.pagina+1)">Próxima</button>
+        </div>
+      } @else {<p class="stock-loading" role="status">Buscando ordens…</p>}
+    </article>
+  }
+
+  <dialog #dialog class="help-modal" aria-label="Detalhes da ordem de serviço">
+    <header class="help-header">
+      <div><h2>{{detalhe()?.orcamento?'Orçamento':'Ordem de serviço'}} {{detalhe()?.numero_os??detalhe()?.codigo_os}}</h2>
+        @if(detalhe();as os){<span class="selo" [attr.data-status]="os.codigo_situacao">{{os.situacao||'Não informada'}}</span>}
+      </div>
+      <button type="button" class="close-btn" aria-label="Fechar" (click)="dialog.close()"><app-icon name="close"/></button>
+    </header>
+    <div class="help-body">
+      @if(detalhe(); as os){
+        @for(grupo of detalhes; track grupo.titulo){
+          <article class="help-card"><h3>{{grupo.titulo}}</h3>
+            @for(c of grupo.campos;track c[0]){
+              <div class="linha"><span>{{c[1]}}</span><b>{{c[0]==='documento_mascarado' && !os[c[0]]?'Protegido ou ausente':celula(os,c[0])}}</b></div>
+            }
+            @if(grupo.titulo==='Veículo'){
+              @for(v of os.veiculos_adicionais;track $index){<div class="linha"><span>Adicional {{v.codigo_veiculo}}</span><b>{{v.placa||'—'}}</b></div>}
+            }
+          </article>
+        }
+      } @else {<p role="status">{{erroDetalhe()||'Consultando ordem…'}}</p>}
+    </div>
+  </dialog>
+</div>

@@ -56,6 +56,18 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'oficina',
+    data: { comFiltro: true },
+    canActivate: [authGuard, permissaoGuard('oficina')],
+    loadComponent: () => import('./layout/shell/shell').then(m => m.ShellComponent),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'gerencial',
+        data: menu('oficina', 'Oficina', 'Ordens de serviço, prazos, faturamento e desempenho da oficina.', '🔧') },
+      { path: ':area', canActivate: [permissaoGuard('oficina')],
+        loadComponent: () => import('./pages/oficina/oficina').then(m => m.OficinaComponent) },
+    ],
+  },
+  {
     path: 'financeiro',
     canActivate: [authGuard],
     loadComponent: () => import('./layout/shell/shell').then(m => m.ShellComponent),

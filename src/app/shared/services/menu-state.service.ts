@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../auth/services/auth.service';
 import { MenuService } from '../services/menu.service';
 import { SistemaMenu } from '../models/admin/usuario.models';
+import { AREAS_OFICINA } from '../models/oficina.models';
 
 @Injectable({ providedIn: 'root' })
 export class MenuStateService {
@@ -40,7 +41,17 @@ export class MenuStateService {
       if (logado && !this._carregado) {
         this._carregado = true;
         this.menuService.obterMenu().subscribe({
-          next: (r) => this._sistemas.set(r.sistemas),
+          next: (r) => {
+            // Uma permissão de leitura para as sete visões da mesma operação.
+            for (const sistema of r.sistemas) {
+              for (const app of sistema.aplicacoes) {
+                app.modulos = app.modulos.flatMap(m => m.codigo === 'oficina'
+                  ? AREAS_OFICINA.map(([id, nome]) => ({ codigo: 'oficina_' + id, nome, rota: '/oficina/' + id }))
+                  : [m]);
+              }
+            }
+            this._sistemas.set(r.sistemas);
+          },
           error: (e) => {
             console.error('Erro ao carregar menu:', e);
             this._carregado = false;

@@ -1,4 +1,5 @@
 import type { PosVendaGerencial, PosVendaGerencialFiltros } from '../models/financeiro/pos-venda.models';
+import type { OrdemOficina, PaginaOficina, PainelOficina, ParametrosOficina } from '../models/oficina.models';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -67,6 +68,19 @@ import {
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiUrl;
+  private readonly oficina = this.base + '/pos_venda/oficina';
+  getPainelOficina(params: ParametrosOficina) {
+    return this.http.get<PainelOficina>(this.oficina + '/gerencial', { params });
+  }
+  getOrdensOficina(params: ParametrosOficina) {
+    return this.http.get<PaginaOficina>(this.oficina + '/ordens', { params });
+  }
+  getCsvOficina(params: ParametrosOficina) {
+    return this.http.get(this.oficina + '/ordens', { params: { ...params, csv: true }, responseType: 'blob' });
+  }
+  getOrdemOficina(os: OrdemOficina) {
+    return this.http.get<OrdemOficina>([this.oficina, 'ordens', os.tenant_id, os.id_empresa, os.codigo_os].join('/'));
+  }
   getPosVenda() { return this.http.get<{total:number;data:any[]}>(`${this.base}/pos_venda/atual`); }
   getPosVendaGerencial(filtros: PosVendaGerencialFiltros) {
     let params = new HttpParams().set('inicio', filtros.inicio).set('fim', filtros.fim);

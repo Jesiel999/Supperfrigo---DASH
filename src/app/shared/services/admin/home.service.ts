@@ -16,6 +16,7 @@ const CATEGORIAS: Record<string, string> = {
   planejamento: 'Planejamento',
   'gestao-pessoas': 'Gestão de Pessoas',
   financeiro: 'Financeiro',
+  oficina: 'Oficina',
   estoque: 'Estoque',
   telemetria: 'Telemetria',
   admin: 'Administração',
