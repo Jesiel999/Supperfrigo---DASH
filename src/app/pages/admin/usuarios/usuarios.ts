@@ -416,8 +416,6 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
   styles: [`
     .page{display:flex;flex-direction:column;gap:20px}
     .page-header{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px}
-    .page-title{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;letter-spacing:-.5px}
-    .page-title span{background:linear-gradient(90deg,var(--accent),var(--info));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
     .page-sub{color:var(--muted);font-size:13px;margin-top:4px}
     .btn-primary{background:var(--accent);border:none;border-radius:8px;color:var(--accent-contrast);font-size:12.5px;font-weight:600;font-family:'Outfit',sans-serif;padding:9px 18px;cursor:pointer;transition:opacity .2s}
     .btn-primary:hover{opacity:.88}
@@ -432,7 +430,6 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
 
     .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px}
     .card-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px}
-    .card-title{font-family:'Syne',sans-serif;font-weight:700;font-size:15px}
     .filters{display:flex;gap:8px;flex-wrap:wrap}
     .input-f{background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:12px;font-family:'Outfit',sans-serif;padding:6px 12px;outline:none;width:190px}
     .sel-f{background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:12px;font-family:'Outfit',sans-serif;padding:6px 10px;outline:none}
@@ -515,7 +512,6 @@ interface PerfilOpcao { id: number; nome: string; cor: string; }
     .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px}
     .modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;width:100%;max-width:560px;max-height:90vh;overflow-y:auto;box-shadow:0 24px 80px rgba(0,0,0,.6)}
     .modal-header{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--border)}
-    .modal-title{font-family:'Syne',sans-serif;font-size:17px;font-weight:700}
     .modal-close{background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:0}
     .modal-body{padding:20px 24px;display:flex;flex-direction:column;gap:0}
     .tenant-body{display:flex;flex-direction:column;gap:12px}

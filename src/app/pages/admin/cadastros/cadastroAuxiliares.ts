@@ -46,8 +46,6 @@ const ABAS: AbaCadastro[] = [
   `,
   styles: [`
     .page { display: flex; flex-direction: column; gap: 20px; padding: 20px; }
-    .page-title { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 800; margin: 0; }
-    .page-title span { background: linear-gradient(90deg, #38BDF8, #38BDF8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
     .page-sub { color: var(--muted); font-size: 13px; margin-top: 5px; }
 
     .tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--border); }

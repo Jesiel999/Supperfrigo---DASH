@@ -14,7 +14,7 @@ interface DonutSegment extends FaixaAtraso {
       <svg class="donut-svg" width="120" height="120" viewBox="0 0 120 120">
 
         <circle cx="60" cy="60" r="42" fill="none"
-                stroke="rgba(255,255,255,.05)" stroke-width="20"/>
+                stroke="var(--tint-3)" stroke-width="20"/>
 
         @for (seg of segments(); track seg.label) {
           <circle cx="60" cy="60" r="42" fill="none"
@@ -31,7 +31,7 @@ interface DonutSegment extends FaixaAtraso {
           text-anchor="middle"
           font-size="14"
           font-weight="700"
-          font-family="Syne"
+          font-family="Outfit"
           class="donut-value"
         >
           {{ totalClientes() }}
@@ -41,7 +41,7 @@ interface DonutSegment extends FaixaAtraso {
           x="60"
           y="68"
           text-anchor="middle"
-          font-size="8"
+          font-size="10"
           font-family="Outfit"
           class="donut-label"
         >
@@ -56,39 +56,35 @@ interface DonutSegment extends FaixaAtraso {
               <span class="dot" [style.background]="seg.cor"></span>
               {{ seg.label }}
             </div>
-            <span class="pct" [style.color]="seg.cor">{{ seg.percentual }}%</span>
+            <span class="pct">{{ seg.percentual }}%</span>
           </div>
+        } @empty {
+          <span class="empty">Sem dados para exibir.</span>
         }
       </div>
     </div>
   `,
   styles: [`
-    .donut-wrap {
-      display: flex; align-items: center; gap: 24px; padding: 8px 0;
-    }
-    .donut-value {
-      fill: var(--text-primary, #ffffff);
-    }
-
-    .donut-label {
-      fill: var(--text-secondary, #94a3b8);
-    }
-    .donut-svg { flex-shrink: 0; }
-    .donut-legend { flex: 1; }
+    :host { display: block; min-width: 0; }
+    .donut-wrap { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 16px; }
+    .donut-value { fill: var(--text-strong); }
+    .donut-label { fill: var(--muted); }
+    .donut-svg { flex: none; }
+    .donut-legend { flex: 1 1 165px; min-width: 0; font-size: 13px; }
     .legend-row {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 7px 0; border-bottom: 1px solid var(--border);
-      font-size: 12.5px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 8px 0; border-bottom: 1px solid var(--border);
     }
     .legend-row:last-child { border-bottom: none; }
-    .legend-label { display: flex; align-items: center; gap: 8px; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-    .pct { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; }
+    .legend-label { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+    .pct { font: 500 13px var(--font-number); color: var(--text-strong); }
+    .empty { color: var(--muted); }
   `],
 })
 export class DonutChartComponent {
   readonly faixas         = input.required<FaixaAtraso[]>();
-  readonly totalClientes  = input<number>(47);
+  readonly totalClientes  = input<number>(0);
 
   private readonly circumference = 2 * Math.PI * 42;
 

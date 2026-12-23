@@ -27,10 +27,7 @@ export class TaxaRecebimentoColumnProvider implements TableColumnProvider<TaxaAp
       },
       {
         field: 'status_financeiro', headerName: 'Status', width: 130,
-        cellRenderer: CellFormatters.statusBadgeCellRenderer<TaxaApiItem>({
-          'EM ABERTO': 'background:rgba(100,116,139,.15);color:#cbd5e1;border:1px solid rgba(100,116,139,.3)',
-          VENCIDO: 'background:rgba(244,63,94,.15);color:#f43f5e;border:1px solid rgba(244,63,94,.3)',
-        }),
+        cellRenderer: CellFormatters.statusBadgeCellRenderer<TaxaApiItem>(),
       },
     ];
   }

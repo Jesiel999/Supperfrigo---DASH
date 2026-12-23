@@ -11,6 +11,7 @@ import {
   themeQuartz,
 } from 'ag-grid-community';
 import { AgGridAngular } from 'ag-grid-angular';
+import { IconComponent } from '../icon/icon';
 import { fmtMoeda } from './table-helpers';
 
 ModuleRegistry.registerModules([AllCommunityModule]);
@@ -25,15 +26,15 @@ export interface TotalConfig<T = any> {
 @Component({
   selector: 'app-data-table',
   standalone: true,
-  imports: [AgGridAngular],
+  imports: [AgGridAngular, IconComponent],
   template: `
     @if (mostrarToolbar()) {
     <div class="toolbar">
       <div class="busca-wrap">
-        <span class="busca-icon">🔍</span>
+        <app-icon name="search" />
         <input
           class="input-busca"
-          type="text"
+          type="search"
           placeholder="Buscar em todos os campos…"
           aria-label="Buscar na tabela"
           [value]="buscaControlada() ? textoBusca() : quickFilter"
@@ -42,7 +43,7 @@ export interface TotalConfig<T = any> {
       </div>
 
       @if (mostrarContagem()) {
-        <span class="count">{{ totalFiltrado() ?? qtdFiltrada() }} de {{ totalDisponivel() ?? dados().length }} {{ rotulo() }}</span>
+        <span class="count" role="status">{{ totalFiltrado() ?? qtdFiltrada() }} de {{ totalDisponivel() ?? dados().length }} {{ rotulo() }}</span>
       }
     </div>
     }
@@ -81,52 +82,33 @@ export interface TotalConfig<T = any> {
     }
   `,
   styles: [`
-    :host { display: block; color: var(--text); }
-
-    .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-
+    :host { display: block; min-width: 0; color: var(--table-text); container-type: inline-size; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
     .busca-wrap {
-      flex: 1; display: flex; align-items: center; gap: 6px;
-      background: var(--table-header-bg);
-      border: 1px solid var(--table-border);
-      border-radius: 8px; padding: 0 10px;
+      flex: 1 1 240px; display: flex; align-items: center; gap: 8px;
+      background: var(--table-header-bg); color: var(--table-muted);
+      border: 1px solid var(--control-border); border-radius: var(--radius-control); padding: 0 10px;
+      min-width: 0; min-height: var(--control-h);
     }
-    .busca-icon { font-size: 13px; color: var(--table-muted); }
+    .busca-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
     .input-busca {
-      flex: 1; background: transparent; border: none; outline: none;
-      color: var(--table-text); font-size: 12.5px;
-      font-family: 'Outfit', sans-serif; padding: 7px 0;
+      flex: 1; min-width: 0; background: transparent; border: none; outline: none;
+      color: var(--table-text); font: 14px var(--font-ui); padding: 8px 0;
     }
-    .input-busca::placeholder { color: var(--table-muted); }
-    .count { font-size: 11.5px; white-space: nowrap; color: var(--table-muted); }
-
-    .btn-export {
-      background: var(--table-header-bg);
-      border: 1px solid var(--table-border);
-      color: var(--table-text); font-size: 12px;
-      font-family: 'Outfit', sans-serif;
-      padding: 6px 12px; border-radius: 8px; cursor: pointer;
-    }
-    .btn-export:hover { border-color: var(--accent); }
-
-    .totais { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+    .input-busca::placeholder { color: var(--table-muted); opacity: 1; }
+    .count { font-size: 13px; color: var(--table-muted); font-variant-numeric: tabular-nums; }
+    .totais { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
     .total-item {
-      display: flex; align-items: center; gap: 10px;
-      background: var(--table-header-bg);
-      border: 1px solid var(--table-border);
-      border-radius: 8px; padding: 8px 16px;
+      display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+      background: var(--table-header-bg); border: 1px solid var(--table-border);
+      border-radius: var(--radius-control); padding: 10px 14px; min-width: 0; overflow-wrap: anywhere;
     }
-    .total-label {
-      font-size: 11.5px; text-transform: uppercase;
-      letter-spacing: .5px; color: var(--table-muted);
-    }
-    .total-valor {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 14px; color: var(--table-text);
-    }
-
-    .ag-grid-table {
-      width: 100%;
+    .total-label { font-size: 13px; color: var(--table-muted); }
+    .total-valor { font: 600 14px var(--font-number); color: var(--table-text); }
+    .ag-grid-table { width: 100%; }
+    @container (max-width: 520px) {
+      .total-item { flex: 1 1 100%; justify-content: space-between; }
+      .input-busca { font-size: 16px; }
     }
   `],
 })
@@ -134,6 +116,10 @@ export class DataTableComponent<T = any> {
   readonly gridTheme = themeQuartz.withParams({
     fontFamily: 'Outfit, sans-serif',
     fontSize: 13,
+    accentColor: 'var(--accent)',
+    rowHoverColor: 'var(--tint-2)',
+    headerFontWeight: 600,
+    wrapperBorderRadius: 8,
     backgroundColor: 'var(--table-bg, var(--card))',
     foregroundColor: 'var(--table-text, var(--text))',
     headerBackgroundColor: 'var(--table-header-bg, var(--surface))',
@@ -224,6 +210,7 @@ export class DataTableComponent<T = any> {
     page: 'Página',
     to: 'até',
     of: 'de',
+    pageSizeSelectorLabel: 'Linhas por página',
     next: 'Próxima',
     last: 'Última',
     first: 'Primeira',

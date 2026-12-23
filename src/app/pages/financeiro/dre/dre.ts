@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, HostListener, OnInit, inject, signal } from '@angular/core';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { DashboardHelpComponent } from '../../../shared/components/dashboard-help/dashboard-help';
+import { ChangeDetectionStrategy, Component, HostListener, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { DreService } from '../../../shared/services/financeiro/dre.service';
 import { HelpItem } from '../../../shared/models/config.models';
@@ -12,9 +14,9 @@ import { ExcelExportService } from '../../../shared/services/excel-export.servic
   selector: 'app-dre',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, KpiCardComponent, LineChartComponent, MultiSelectFilterComponent],
+  imports: [CdkTrapFocus, DashboardHelpComponent, CommonModule, KpiCardComponent, LineChartComponent, MultiSelectFilterComponent],
   template: `
-    <div class="page">
+    <div class="page dashboard-bi">
       <!-- Header -->
       <div class="page-header">
         <div>
@@ -36,50 +38,20 @@ import { ExcelExportService } from '../../../shared/services/excel-export.servic
             (toggleTodasEvt)="svc.toggleTodasPessoas()"
           />
           <div class="periodo-picker">
-            <input type="date" class="input-date" [value]="svc.dataInicio()" (change)="onDataInicio($any($event.target).value)" />
+            <input type="date" aria-label="Data inicial" class="input-date" [value]="svc.dataInicio()" (change)="onDataInicio($any($event.target).value)" />
             <span class="sep">→</span>
-            <input type="date" class="input-date" [value]="svc.dataFim()" (change)="onDataFim($any($event.target).value)" />
+            <input type="date" aria-label="Data final" class="input-date" [value]="svc.dataFim()" (change)="onDataFim($any($event.target).value)" />
             <label class="check" title="Inclui títulos ainda não baixados (a receber / a pagar em aberto)">
               <input type="checkbox" [checked]="svc.incluirAbertos()" [disabled]="svc.carregando()"
                      (change)="svc.setIncluirAbertos($any($event.target).checked)" />
               Incluir títulos em aberto
             </label>
             <button class="btn-filtrar" [disabled]="svc.carregando()" (click)="recarregar()">Filtrar</button>
-            <button class="icon-btn" [disabled]="svc.carregando()" (click)="recarregar()" title="Atualizar">↻</button>
-            <button class="help-btn" (click)="abrirAjuda()" title="Ajuda do Dashboard"><span>?</span></button>
-
-            @if (ajudaAberta()) {
-              <div class="help-backdrop" (click)="fecharAjuda()">
-                <div class="help-modal" (click)="$event.stopPropagation()">
-                  <div class="help-header">
-                    <div>
-                      <div class="help-badge">📑 Análise DRE</div>
-                      <h2>Como interpretar a DRE</h2>
-                      <p>Entenda como navegar e ler a Demonstração do Resultado do Exercício.</p>
-                    </div>
-                    <button class="close-btn" (click)="fecharAjuda()">✕</button>
-                  </div>
-                  <div class="help-body">
-                    @for (item of ajuda; track item.titulo) {
-                      <div class="help-card">
-                        <div class="help-icon">{{ iconeAjuda(item.titulo) }}</div>
-                        <div>
-                          <h4>{{ item.titulo }}</h4>
-                          <p>{{ item.descricao }}</p>
-                        </div>
-                      </div>
-                    }
-                  </div>
-                  <div class="help-footer">
-                    <div class="footer-info">
-                      <strong>Dica</strong>
-                      <span>Todos os valores respeitam o período e as empresas selecionadas.</span>
-                    </div>
-                    <button class="btn-entendi" (click)="fecharAjuda()">Entendi</button>
-                  </div>
-                </div>
-              </div>
-            }
+            <button class="icon-btn" aria-label="Atualizar" [disabled]="svc.carregando()" (click)="recarregar()" title="Atualizar">↻</button>
+            <app-dashboard-help [itens]="ajuda" painel="Análise DRE" rotulo="Ajuda do Dashboard"
+              titulo="Como interpretar a DRE"
+              descricao="Entenda como navegar e ler a Demonstração do Resultado do Exercício."
+              dica="Todos os valores respeitam o período e as empresas selecionadas." />
           </div>
         </div>
       </div>
@@ -88,19 +60,19 @@ import { ExcelExportService } from '../../../shared/services/excel-export.servic
       <div class="kpi-grid">
         <app-kpi-card label="Receita Bruta" icon="💰" variant="success"
           [value]="svc.kpis().receitas" [delta]="svc.kpis().variacaoReceitas"
-          valueColor="#34D399" [isCurrency]="true" />
+          valueColor="var(--pos)" [isCurrency]="true" />
         <app-kpi-card label="Custos" icon="🏭" variant="danger"
           [value]="svc.kpis().custos" [delta]="svc.kpis().variacaoCustos"
-          valueColor="#fb923c" [isCurrency]="true" />
+          valueColor="var(--chart-orange)" [isCurrency]="true" />
         <app-kpi-card label="Despesas" icon="🧾" variant="danger"
           [value]="svc.kpis().despesas" [delta]="svc.kpis().variacaoDespesas"
-          valueColor="#f43F5E" [isCurrency]="true" />
+          valueColor="var(--neg)" [isCurrency]="true" />
         <app-kpi-card label="Resultado Operacional" icon="📊" variant="info"
           [value]="svc.kpis().resultadoOperacional" [delta]="svc.kpis().variacaoResultadoOperacional"
-          valueColor="#38BDF8" [isCurrency]="true" />
+          valueColor="var(--info)" [isCurrency]="true" />
         <app-kpi-card label="Resultado Líquido" icon="🏁" variant="info"
           [value]="svc.kpis().resultadoLiquido" [delta]="svc.kpis().variacaoResultadoLiquido"
-          [valueColor]="svc.kpis().resultadoLiquido < 0 ? '#f43F5E' : '#34D399'" [isCurrency]="true" />
+          [valueColor]="svc.kpis().resultadoLiquido < 0 ? 'var(--neg)' : 'var(--pos)'" [isCurrency]="true" />
       </div>
 
       <!-- DRE hierárquica (elemento principal) -->
@@ -117,7 +89,7 @@ import { ExcelExportService } from '../../../shared/services/excel-export.servic
             </label>
             <button class="btn-ghost" (click)="svc.expandirTudo()">Expandir tudo</button>
             <button class="btn-ghost" (click)="svc.recolherTudo()">Recolher tudo</button>
-            <button class="btn-export-mini" [disabled]="!svc.linhas().length" (click)="exportarDre()">📊 Excel</button>
+            <button class="btn-export-mini" [disabled]="!svc.linhas().length" (click)="exportarDre()">Exportar Excel</button>
           </div>
         </div>
 
@@ -229,7 +201,7 @@ import { ExcelExportService } from '../../../shared/services/excel-export.servic
     <!-- Drawer: títulos que compõem a conta -->
     @if (svc.contaSelecionada(); as conta) {
       <div class="drawer-backdrop" (click)="svc.fecharDetalhe()">
-        <aside class="drawer" (click)="$event.stopPropagation()" role="dialog" aria-label="Títulos da conta">
+        <aside class="drawer" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" aria-modal="true" (click)="$event.stopPropagation()" role="dialog" aria-label="Títulos da conta">
           <div class="drawer-header">
             <div>
               <div class="drawer-code">{{ conta.classificacao }}</div>
@@ -239,8 +211,8 @@ import { ExcelExportService } from '../../../shared/services/excel-export.servic
               </div>
             </div>
             <div class="drawer-actions">
-              <button class="btn-export-mini" [disabled]="!svc.totalTitulos()" (click)="exportarTitulos()">📊 Excel</button>
-              <button class="close-btn" (click)="svc.fecharDetalhe()">✕</button>
+              <button class="btn-export-mini" [disabled]="!svc.totalTitulos()" (click)="exportarTitulos()">Exportar Excel</button>
+              <button class="close-btn" cdkFocusInitial aria-label="Fechar detalhes" (click)="svc.fecharDetalhe()">✕</button>
             </div>
           </div>
 
@@ -317,64 +289,17 @@ import { ExcelExportService } from '../../../shared/services/excel-export.servic
     }
   `,
   styles: [`
-    /* ── Ajuda (mesmo padrão do ReceberComponent) ── */
-    .help-backdrop{position:fixed;inset:0;background:var(--backdrop);backdrop-filter:blur(8px);display:flex;justify-content:center;align-items:center;z-index:9999;animation:fadeIn .2s ease}
-    .help-modal{width:850px;max-width:95vw;max-height:85vh;overflow:hidden;background:var(--modal-bg);border:1px solid var(--tint-3);border-radius:22px;display:flex;flex-direction:column;box-shadow:0 20px 60px var(--backdrop);animation:modalIn .25s ease}
-    .help-header{padding:28px 30px;border-bottom:1px solid var(--tint-2);display:flex;justify-content:space-between;align-items:flex-start}
-    .help-badge{display:inline-flex;background:var(--accent-soft);color:var(--accent);padding:5px 12px;border-radius:50px;font-size:12px;margin-bottom:14px}
-    .help-header h2{font-size:28px;font-family:'Syne';margin-bottom:8px}
-    .help-header p{color:var(--muted);line-height:1.6;max-width:600px}
-    .close-btn{width:40px;height:40px;border-radius:50%;border:none;background:var(--tint-2);color:var(--text-strong);cursor:pointer;transition:.2s}
-    .close-btn:hover{background:var(--accent);transform:rotate(90deg)}
-    .help-body{flex:1;overflow:auto;padding:26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px}
-    .help-card{display:flex;gap:18px;background:var(--modal-card);border:1px solid var(--tint-1);border-radius:16px;padding:20px;transition:.25s}
-    .help-card:hover{transform:translateY(-4px);border-color:var(--accent);box-shadow:0 10px 25px rgba(244,63,94,.12)}
-    .help-icon{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);font-size:24px;flex-shrink:0}
-    .help-card h4{margin:0 0 8px;font-size:15px;color:var(--text-strong)}
-    .help-card p{margin:0;color:var(--muted);line-height:1.6;font-size:13px}
-    .help-footer{padding:20px 28px;border-top:1px solid var(--tint-2);display:flex;justify-content:space-between;align-items:center}
-    .footer-info{display:flex;flex-direction:column;gap:5px}
-    .footer-info strong{color:var(--text-strong)}
-    .footer-info span{color:var(--muted);font-size:13px}
-    .btn-entendi{background:var(--accent);color:var(--accent-contrast);border:none;padding:10px 24px;border-radius:10px;font-weight:600;cursor:pointer;transition:.2s}
-    .btn-entendi:hover{background:var(--accent-hover)}
-    @keyframes modalIn{from{opacity:0;transform:translateY(20px) scale(.95)}to{opacity:1;transform:none}}
-    @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-
-    /* ── Layout ── */
-    .page{display:flex;flex-direction:column;gap:24px;padding:20px}
-    .page-header{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:10px}
-    .page-title{font-family:'Syne',sans-serif;font-size:24px;font-weight:800;letter-spacing:-.5px;line-height:1.1;margin:0}
-    .page-title span{background:linear-gradient(90deg,#38BDF8,#38BDF8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-    .page-sub{color:var(--muted);font-size:13px;margin-top:5px}
-    .header-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-    .periodo-picker{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-    .input-date{background:var(--tint-2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:12px;font-family:'Outfit',sans-serif;padding:5px 10px;outline:none;color-scheme:var(--color-scheme)}
-    .sep{color:var(--muted);font-size:12px}
-    .btn-filtrar{background:rgba(244,63,94,.14);border:1px solid rgba(244,63,94,.3);color:var(--accent);font-size:12px;font-family:'Outfit',sans-serif;font-weight:500;padding:5px 14px;border-radius:8px;cursor:pointer;transition:background .2s}
-    .btn-filtrar:hover:not(:disabled){background:rgba(244,63,94,.25)}
-    button:disabled{opacity:.5;cursor:not-allowed}
     .icon-btn{width:34px;height:34px;border-radius:50%;border:1px solid var(--border);background:var(--tint-1);color:var(--muted);cursor:pointer;transition:.2s;font-weight:700;font-size:15px}
     .icon-btn:hover:not(:disabled){background:var(--accent);color:var(--accent-contrast);border-color:var(--accent)}
-    .kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-    .charts-row{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
-    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px;margin-bottom:20px;min-width:0}
-    .card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px}
-    .card-title{font-family:'Syne',sans-serif;font-weight:700;font-size:15px;letter-spacing:-.3px;margin:0}
-    .card-sub{font-size:11.5px;color:var(--muted);margin:2px 0 0}
     .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
     .check{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer}
-    .btn-ghost{background:var(--tint-1);border:1px solid var(--border);color:var(--text);font-size:11px;padding:5px 12px;border-radius:6px;cursor:pointer;font-family:'Outfit',sans-serif}
-    .btn-ghost:hover:not(:disabled){background:var(--tint-3)}
-    .btn-export-mini{background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.3);color:var(--accent);font-size:11px;padding:5px 12px;border-radius:6px;cursor:pointer;font-family:'Outfit',sans-serif;font-weight:500;transition:background .2s}
-    .btn-export-mini:hover:not(:disabled){background:rgba(244,63,94,.22)}
     .btn-link{background:none;border:none;color:var(--info);font-size:11px;cursor:pointer;font-family:'Outfit',sans-serif;text-decoration:underline}
 
     /* ── Tabelas ── */
     .table-wrapper{overflow-x:auto;}
     .dre-table{width:100%;border-collapse:collapse;font-size:12px;min-width:720px;}
     .dre-table thead{background:var(--tint-1);border-bottom:1px solid var(--border);}
-    .dre-table th{padding:12px;text-align:center;font-weight:600;color:var(--muted);text-transform:uppercase;font-size:10px;letter-spacing:.5px;white-space:nowrap;}
+    .dre-table th{padding:12px;text-align:center;font-weight:600;color:var(--muted);text-transform:uppercase;font-size:11px;letter-spacing:.5px;white-space:nowrap;}
     .dre-table td{padding:10px 12px;color:var(--text);text-align:left;vertical-align:middle;}
     .dre-table td.num{text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;}
     .center{text-align:center;}
@@ -387,7 +312,7 @@ import { ExcelExportService } from '../../../shared/services/excel-export.servic
     .row-analitica{cursor:pointer;}
     .row-grupo .cell-conta{font-weight:600;}
     .row-analitica .cell-conta{font-weight:400;}
-    .row-ativa{background:rgba(56,189,248,.08)!important;}
+    .row-ativa{background:color-mix(in srgb,var(--info) 8%,transparent)!important;}
     .row-resultado{background:var(--tint-2);border-top:1px solid var(--border);border-bottom:2px solid var(--border);}
     .row-resultado td{font-weight:700;}
     .cell-class{white-space:nowrap;text-align:left;}
@@ -398,8 +323,8 @@ import { ExcelExportService } from '../../../shared/services/excel-export.servic
     .chev{background:none;border:none;color:var(--muted);cursor:pointer;width:18px;padding:0;font-size:10px;}
     .chev:hover{color:var(--text);}
     .chev-spacer{display:inline-block;width:18px;}
-    .tag{background:rgba(100,116,139,.2);color:var(--text);padding:3px 8px;border-radius:4px;font-size:10px;font-weight:500;}
-    .tag-analitica{background:rgba(56,189,248,.15);color:var(--info);}
+    .tag{background:var(--tint-3);color:var(--text);padding:3px 8px;border-radius:4px;font-size:10px;font-weight:500;}
+    .tag-analitica{background:color-mix(in srgb,var(--info) 10%,transparent);color:var(--info);}
     .titulos td{white-space:nowrap;}
     .titulos td:nth-child(1),
     .titulos td:nth-child(2),
@@ -422,31 +347,20 @@ import { ExcelExportService } from '../../../shared/services/excel-export.servic
     @keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
 
     /* ── Drawer ── */
-    .drawer-backdrop{position:fixed;inset:0;background:var(--backdrop);backdrop-filter:blur(3px);z-index:99999;display:flex;justify-content:flex-end;animation:fadeIn .15s ease}
+    .drawer-backdrop{position:fixed;inset:0;background:var(--backdrop);backdrop-filter:blur(3px);z-index:99999;display:flex;justify-content:flex-end;}
     .drawer{width:min(1000px,96vw);height:100%;background:var(--modal-bg);border-left:1px solid var(--tint-3);display:flex;flex-direction:column;box-shadow:-20px 0 60px var(--shadow-color);animation:drawerIn .22s ease}
     @keyframes drawerIn{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
-    .drawer-header{padding:22px 26px;border-bottom:1px solid var(--tint-2);display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+    .drawer-header{padding:var(--panel-gap) var(--page-gutter);border-bottom:1px solid var(--tint-2);display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
     .drawer-code{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-    .drawer-title{font-family:'Syne',sans-serif;font-size:20px;margin:4px 0}
     .drawer-valor{font-size:22px;font-weight:700}
     .drawer-actions{display:flex;align-items:center;gap:10px}
-    .drawer-body{flex:1;overflow:auto;padding:22px 26px;display:flex;flex-direction:column;gap:16px}
-    .drawer-sub{font-size:13px;color:var(--muted);margin:0;font-weight:600}
+    .drawer-body{flex:1;overflow:auto;padding:var(--panel-gap) var(--page-gutter);display:flex;flex-direction:column;gap:16px}
     .pager{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px}
     .pager-btns{display:flex;gap:8px}
     .drawer-totais{display:flex;gap:32px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--border);font-size:13px}
     .drawer-totais div{display:flex;flex-direction:column;gap:2px}
 
     /* ── Responsivo ── */
-    @media (max-width:1100px){
-      .kpi-grid{grid-template-columns:repeat(2,1fr)}
-      .charts-row{grid-template-columns:1fr}
-    }
-    @media (max-width:768px){
-      .kpi-grid{grid-template-columns:1fr}
-      .page-header{flex-direction:column}
-      .page{padding:12px}
-    }
   `],
 })
 export class DreComponent implements OnInit {
@@ -455,7 +369,6 @@ export class DreComponent implements OnInit {
 
   protected readonly skeletonRows = [1, 2, 3, 4, 5, 6];
 
-  readonly ajudaAberta = signal(false);
 
   readonly ajuda: HelpItem[] = [
     { titulo: 'O que é a DRE', descricao: 'Demonstração do Resultado do Exercício: mostra como as receitas, custos e despesas do período formam o resultado da empresa.' },
@@ -471,32 +384,13 @@ export class DreComponent implements OnInit {
   @HostListener('document:keydown.escape')
   onEsc(): void {
     if (this.svc.contaSelecionada()) this.svc.fecharDetalhe();
-    else if (this.ajudaAberta()) this.fecharAjuda();
   }
 
-  abrirAjuda(): void {
-    this.ajudaAberta.set(true);
-  }
-
-  fecharAjuda(): void {
-    this.ajudaAberta.set(false);
-  }
 
   ngOnInit(): void {
     this.svc.carregar();
   }
 
-  iconeAjuda(titulo: string): string {
-    if (titulo.startsWith('Títulos')) return '⏳';
-    if (titulo.startsWith('O que')) return '📑';
-    if (titulo.startsWith('Conta')) return '🧩';
-    if (titulo.startsWith('Expandir')) return '🌲';
-    if (titulo.startsWith('Consultar')) return '🔎';
-    if (titulo.startsWith('Filtros')) return '🎛️';
-    if (titulo.startsWith('Interpretar')) return '📊';
-    if (titulo.startsWith('%')) return '📈';
-    return 'ℹ️';
-  }
 
   onDataInicio(v: string): void { this.svc.dataInicio.set(v); }
   onDataFim(v: string): void { this.svc.dataFim.set(v); }

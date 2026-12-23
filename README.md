@@ -144,13 +144,34 @@ Novas telas devem consumir services, atualizar o model TypeScript correspondente
 - `kpi-card`: indicadores resumidos.
 - `line-chart`, `line-bar`, `donut-chart`: gráficos.
 - `pessoa-filter` e `multi-select-filter`: filtros.
-- `theme-toggle`: alternância de tema.
+- `theme-toggle` permite escolher Claro, Sistema ou Escuro no login e no cabeçalho.
+- `icon` renderiza ícones de traço com a cor do elemento pai. Botões que contêm apenas um ícone precisam de um nome acessível.
+- `dashboard-help` exibe a descrição e os indicadores de cada painel em uma janela de ajuda com navegação por teclado.
 
 Reutilize `shared/formaters/value-formaters.ts` e os formatadores de tabela para datas, moeda, percentuais e valores.
 
 ## PWA e tema
 
-Manifest e ícones ficam em `public/` e `src/assets/icons/`; o tema global fica em `src/styles.scss`, `theme.service.ts` e `dashboard-colors.ts`. Para validar instalação como PWA, sirva o build por HTTPS (ou localhost) e confira manifest, ícones e atualização do cache.
+O `ThemeService` lê a preferência `app-tema` no navegador e aplica `data-theme` no elemento HTML. No modo Sistema, acompanha as alterações de tema do dispositivo. As cores, fontes, alturas e medidas globais ficam em [styles.scss](src/styles.scss). Gráficos SVG e células do AG Grid aceitam referências CSS como `var(--info)` e `var(--pos)` e acompanham a alternância sem reconstruir os dados.
+
+Os painéis com a classe `dashboard-bi` compartilham [a grade, os filtros e os cartões](src/app/shared/_dashboard.scss). O shell já aplica a margem interna `--page-gutter`. Use `--panel-gap` entre os blocos. Abaixo de 901 px, o menu lateral abre sobre o conteúdo.
+
+Para verificar uma tela, alterne os temas, teste a navegação com Tab e Escape e confira uma largura de 320 px com valores monetários longos. Nas tabelas largas, a rolagem horizontal deve ficar na própria tabela. Nos gráficos de linha, as setas consultam os pontos e as teclas Home e End vão ao primeiro e ao último valor.
+
+O manifesto e os ícones da PWA ficam em `public/`. Para testar a instalação, sirva o build por HTTPS ou localhost e confira manifesto, ícones e atualização do cache.
+
+### Títulos
+
+A [escala tipográfica](src/app/shared/_typography.scss) usa a família `--font-heading` e os tokens `--heading-*` de [styles.scss](src/styles.scss). Escolha o nível de título pela estrutura do conteúdo. Mantenha os espaçamentos de cada tela no componente.
+
+| Uso | Marcação | Token |
+| --- | --- | --- |
+| Página | Um `h1` por tela. Um `span` direto recebe a cor de destaque do tema. | `--heading-page` |
+| Janela ou painel lateral | `h2` em `.modal-header` ou `.help-header`, `h2.modal-title` ou `h2.drawer-title` | `--heading-dialog` |
+| Seção | `h2` | `--heading-section` |
+| Cartão ou subseção | `h2.card-title` ou `h3` | `--heading-card` |
+| Item | `h4`, `.help-card h3` ou `.heading-item` para o nome de um atalho | `--heading-item` |
+| Níveis menores | `h5`, `h6` ou `h3.drawer-sub` | `--heading-compact` |
 
 ## Build e publicação
 

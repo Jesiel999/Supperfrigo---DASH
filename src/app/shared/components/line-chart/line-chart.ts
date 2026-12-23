@@ -1,4 +1,4 @@
-import { Component, input, computed, signal } from '@angular/core';
+import { afterNextRender, Component, DestroyRef, ElementRef, inject, input, computed, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LOCALE_ID } from '@angular/core';
 import { SerieLinha } from '../../models/graficos.models';
@@ -16,6 +16,7 @@ interface PontoHover {
   formatador: 'currency' | 'number' | 'percent';
 }
 
+const EIXO_FINANCEIRO = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
 const EIXO_NUMERICO = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 2 });
 
 @Component({
@@ -61,27 +62,33 @@ const EIXO_NUMERICO = new Intl.NumberFormat('pt-BR', { notation: 'compact', maxi
       </div>
     }
 
-    <div class="chart-wrap">
+    <div class="chart-wrap" #grafico>
+      @if (!temPontos() || !visiveis().length) {
+        <p class="empty" role="status">{{ visiveis().length || !selecionadas().length
+          ? 'Sem dados para o período selecionado.' : 'Selecione uma série na legenda para exibir o gráfico.' }}</p>
+      } @else {
       <svg
         class="chart-svg"
-        [attr.viewBox]="viewBox"
+        [attr.viewBox]="viewBox()" role="group" tabindex="0"
+        aria-label="Evolução no período. Use as setas esquerda e direita para consultar os valores."
+        (keydown)="navegar($event)" (blur)="onMouseLeave()"
         preserveAspectRatio="none"
-        (mousemove)="onMouseMove($event)"
-        (mouseleave)="onMouseLeave()"
+        (pointermove)="onMouseMove($event)" (pointerdown)="onMouseMove($event)"
+        (mouseleave)="onMouseLeave()" (pointercancel)="onMouseLeave()"
       >
         @for (gridY of gridLines(); track $index) {
           <line [attr.x1]="paddingLeft" [attr.y1]="gridY.y"
-                [attr.x2]="width - paddingRight" [attr.y2]="gridY.y"
+                [attr.x2]="width() - paddingRight" [attr.y2]="gridY.y"
                 class="grid-line" stroke-width="1"/>
           <text [attr.x]="paddingLeft - 4" [attr.y]="gridY.y + 3"
-                class="axis-text" font-size="9" font-family="JetBrains Mono"
+                class="axis-text" font-size="11" font-family="JetBrains Mono"
                 text-anchor="end">{{ gridY.label }}</text>
         }
 
         <!-- Linha do zero, destacada, só aparece quando há valores negativos -->
         @if (minVal() < 0) {
           <line [attr.x1]="paddingLeft" [attr.y1]="zeroY()"
-                [attr.x2]="width - paddingRight" [attr.y2]="zeroY()"
+                [attr.x2]="width() - paddingRight" [attr.y2]="zeroY()"
                 class="zero-line" stroke-width="1" stroke-dasharray="4,4"/>
         }
 
@@ -118,15 +125,11 @@ const EIXO_NUMERICO = new Intl.NumberFormat('pt-BR', { notation: 'compact', maxi
           }
         }
 
-        @if (visiveis().length === 0) {
-          <text [attr.x]="width / 2" [attr.y]="height / 2" class="axis-text" font-size="12"
-                text-anchor="middle">Todas as séries foram removidas — clique na legenda para exibir</text>
-        }
 
         @for (p of labelPoints(); track $index) {
           <text [attr.x]="p.x" [attr.y]="height - 4"
-                class="axis-text" font-size="9" font-family="JetBrains Mono"
-                text-anchor="middle">{{ p.label }}</text>
+                class="axis-text" font-size="11" font-family="JetBrains Mono"
+                [attr.text-anchor]="p.ultimo ? 'end' : 'middle'">{{ p.label }}</text>
         }
 
         @if (hoverIndex() !== null) {
@@ -139,10 +142,11 @@ const EIXO_NUMERICO = new Intl.NumberFormat('pt-BR', { notation: 'compact', maxi
           }
         }
       </svg>
+      }
     </div>
 
     @if (hoverPontos().length) {
-      <div class="tooltip" [class.tooltip--left]="tooltipSide() === 'left'"
+      <div class="tooltip" role="status"
           [style.left.px]="tooltip().x" [style.top.px]="tooltip().y">
         <div class="title">{{ formatarData(hoverData()) }}</div>
         @for (h of hoverPontos(); track h.serieId) {
@@ -155,47 +159,52 @@ const EIXO_NUMERICO = new Intl.NumberFormat('pt-BR', { notation: 'compact', maxi
     }
   `,
   styles: [`
+    :host { display: block; min-width: 0; }
+    .empty { display: grid; place-items: center; height: 100%; font-size: 14px; color: var(--muted); text-align: center; }
     .chart-wrap { position: relative; width: 100%; height: 200px; }
     .chart-svg  { width: 100%; height: 100%; overflow: visible; }
     .hit { cursor: pointer; pointer-events: stroke; }
     .toolbar-series { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
     .nota-series { font-size: 11px; color: var(--muted); }
-    .grid-line { stroke: var(--chart-grid, rgba(255,255,255,.06)); }
-    .zero-line { stroke: var(--chart-zero, rgba(255,255,255,.18)); }
-    .axis-text { fill: var(--chart-axis, #64748b); }
-    .dot-ring { stroke: var(--chart-dot-ring, #0b0f1a); }
+    .grid-line { stroke: var(--chart-grid); }
+    .zero-line { stroke: var(--chart-zero); }
+    .axis-text { fill: var(--chart-axis); }
+    .dot-ring { stroke: var(--chart-dot-ring); }
 
     /* legenda fora da área do gráfico, quebra linha e é clicável */
     .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 10px; }
     .legend-item {
       display: inline-flex; align-items: center; gap: 6px; min-width: 0;
-      font-size: 11px; color: var(--muted, #94a3b8); overflow-wrap: anywhere; text-align: left;
+      font-size: 13px; min-height: 32px; color: var(--text); overflow-wrap: anywhere; text-align: left;
       background: transparent; border: 1px solid transparent; border-radius: 6px;
       padding: 2px 6px; cursor: pointer; font-family: inherit;
       transition: background .15s, opacity .15s;
     }
     .legend-item:hover { background: var(--tint-2); }
-    .legend-item.off { opacity: .4; text-decoration: line-through; }
+    .legend-item.off { color: var(--muted); text-decoration: line-through; }
+    .legend-item.off .legend-dot { opacity: .45; }
     .legend-dot  { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
 
     .tooltip {
       position: fixed;
       transform: translate(0, -50%);
-      background: rgba(15, 23, 42, 0.95);
-      border: 1px solid rgba(255,255,255,0.08);
+      width: min(250px, calc(100vw - 16px));
+      max-height: calc(100dvh - 16px);
       padding: 10px 12px;
-      border-radius: 12px;
-      font-size: 12px;
-      backdrop-filter: blur(12px);
-      z-index: 10000;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-popover);
+      border-radius: var(--radius-control);
+      font-size: 13px;
+      z-index: 150;
       pointer-events: none;
-      min-width: 170px;
+      overflow-wrap: anywhere;
     }
-    .tooltip--left { transform: translate(-100%, -50%); }
-    .tooltip .title { font-weight: 700; margin-bottom: 6px; color: #f8fafc; }
-    .tooltip .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 11px; color: #94a3b8; margin-top: 3px; }
+    .tooltip .title { font-weight: 600; margin-bottom: 6px; color: var(--text-strong); }
+    .tooltip .row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 12px; color: var(--muted); margin-top: 4px; }
     .tooltip .row .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 5px; }
-    .tooltip .row b { color: white; font-family: 'JetBrains Mono', monospace; }
+    .tooltip .row b { color: var(--text-strong); font-family: var(--font-number); }
   `],
 })
 export class LineChartComponent {
@@ -263,24 +272,39 @@ export class LineChartComponent {
     this.idsEscolhidos.set(atual.size > 0 && atual.size === todas.length ? new Set() : new Set(todas.map(s => s.id)));
   }
 
-  protected readonly width         = 1200;
-  protected readonly height        = 200;
-  protected readonly paddingLeft   = 42;
-  protected readonly paddingRight  = 10;
-  protected readonly paddingTop    = 10;
-  protected readonly paddingBottom = 20;
-  protected readonly viewBox = `0 0 ${this.width} ${this.height}`;
+  private readonly grafico = viewChild.required<ElementRef<HTMLElement>>('grafico');
+  protected readonly width = signal(640);
+  protected readonly height = 200;
+  protected readonly paddingLeft = 70;
+  protected readonly paddingRight = 12;
+  protected readonly paddingTop = 10;
+  protected readonly paddingBottom = 24;
+  protected readonly viewBox = computed(() => `0 0 ${this.width()} ${this.height}`);
+  private readonly geometry = computed(() => new ChartGeometry(
+    this.width(), this.height, this.paddingLeft, this.paddingRight, this.paddingTop, this.paddingBottom,
+  ));
+  private readonly pathBuilder = computed(() => new LinePathBuilder(this.geometry()));
 
-  private readonly geometry = new ChartGeometry(
-    this.width, this.height, this.paddingLeft, this.paddingRight, this.paddingTop, this.paddingBottom,
-  );
-  private readonly pathBuilder = new LinePathBuilder(this.geometry);
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      const observer = new ResizeObserver(([entrada]) => {
+        if (entrada.contentRect.width) this.width.set(Math.round(entrada.contentRect.width));
+      });
+      observer.observe(this.grafico().nativeElement);
+      destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
 
   // ─── Séries removidas pelo usuário (clique na legenda ou na linha) ───
   protected readonly ocultas = signal<ReadonlySet<string>>(new Set());
 
   protected readonly visiveis = computed(() =>
     this.selecionadas().filter(s => !this.ocultas().has(s.id))
+  );
+
+  protected readonly temPontos = computed(() =>
+    this.visiveis().some(serie => serie.pontos.some(p => p.valor !== null))
   );
 
   protected estaOculta(id: string): boolean {
@@ -310,7 +334,7 @@ export class LineChartComponent {
   protected readonly maxVal = computed(() => this.faixa().max);
 
   protected readonly zeroY = computed(() =>
-    this.geometry.toY(0, this.minVal(), this.maxVal())
+    this.geometry().toY(0, this.minVal(), this.maxVal())
   );
 
   protected readonly gridLines = computed(() => {
@@ -320,10 +344,9 @@ export class LineChartComponent {
     return steps.map(s => {
       const valor = min + (max - min) * s;
       return {
-        y: this.geometry.toY(valor, min, max),
+        y: this.geometry().toY(valor, min, max),
         label: this.eixoPercentual() ? Math.round(valor) + '%'
-          : this.eixoNumerico() ? EIXO_NUMERICO.format(valor)
-          : Math.round(valor) === 0 ? '0' : Math.round(valor / 1000) + 'K',
+          : (this.eixoNumerico() ? EIXO_NUMERICO : EIXO_FINANCEIRO).format(valor),
       };
     });
   });
@@ -332,7 +355,7 @@ export class LineChartComponent {
     const min = this.minVal();
     const max = this.maxVal();
     const mapa = new Map<string, string>();
-    this.visiveis().forEach(s => mapa.set(s.id, this.pathBuilder.buildLine(s.pontos, min, max)));
+    this.visiveis().forEach(s => mapa.set(s.id, this.pathBuilder().buildLine(s.pontos, min, max)));
     return mapa;
   });
 
@@ -340,7 +363,7 @@ export class LineChartComponent {
     const min = this.minVal();
     const max = this.maxVal();
     const mapa = new Map<string, string>();
-    this.visiveis().forEach(s => mapa.set(s.id, this.pathBuilder.buildArea(s.pontos, min, max)));
+    this.visiveis().forEach(s => mapa.set(s.id, this.pathBuilder().buildArea(s.pontos, min, max)));
     return mapa;
   });
 
@@ -349,26 +372,30 @@ export class LineChartComponent {
     const principal = this.series()[0];
     if (!principal) return [];
     const pts = principal.pontos;
-    const step = Math.ceil(pts.length / 7);
-    return pts
-      .filter((_, i) => i % step === 0 || i === pts.length - 1)
-      .map((p) => {
-        const i = pts.indexOf(p);
-        return { x: this.geometry.toX(i, pts.length), label: p.data };
-      });
+    if (!pts.length) return [];
+    const limite = Math.max(2, Math.floor(this.geometry().chartW / 110));
+    const count = Math.min(pts.length, limite);
+    let anterior = -Infinity;
+    return Array.from({ length: count }, (_, n) => {
+      const i = Math.round(n * (pts.length - 1) / Math.max(1, count - 1));
+      return { x: this.geometry().toX(i, pts.length), label: this.formatarData(pts[i].data), ultimo: count > 1 && n === count - 1 };
+    }).filter(({ x, ultimo }, i) => {
+      if (i && !ultimo && (x - anterior < 82 || this.width() - this.paddingRight - x < 115)) return false;
+      anterior = x;
+      return true;
+    });
   });
 
   protected getX(index: number): number {
     const total = this.series()[0]?.pontos.length ?? 0;
-    return this.geometry.toX(index, total);
+    return this.geometry().toX(index, total);
   }
   protected getY(value: number): number {
-    return this.geometry.toY(value, this.minVal(), this.maxVal());
+    return this.geometry().toY(value, this.minVal(), this.maxVal());
   }
 
   readonly hoverIndex = signal<number | null>(null);
   readonly tooltip = signal({ x: 0, y: 0 });
-  readonly tooltipSide = signal<'left' | 'right'>('right');
 
   protected readonly hoverData = computed(() => {
     const idx = this.hoverIndex();
@@ -395,8 +422,8 @@ export class LineChartComponent {
     const total = this.series()[0]?.pontos.length ?? 0;
     if (!total) return;
 
-    const scaleX = rect.width / this.width;
-    const chartWidth = this.width - this.paddingLeft - this.paddingRight;
+    const scaleX = rect.width / this.width();
+    const chartWidth = this.geometry().chartW;
     const relativeX = (x / scaleX) - this.paddingLeft;
     const ratio = relativeX / chartWidth;
     const rawIndex = ratio * (total - 1);
@@ -406,24 +433,31 @@ export class LineChartComponent {
     const index = (rawIndex - left < right - rawIndex) ? left : right;
     this.hoverIndex.set(Math.max(0, Math.min(index, total - 1)));
 
-    const TOOLTIP_W = 190;
-    const TOOLTIP_H = 30 + this.visiveis().length * 22;
-    const OFFSET = 16;
-    const MARGEM = 8;
+    this.posicionarTooltip(event.clientX, event.clientY);
+  }
 
-    const cursorX = event.clientX;
-    const cursorY = event.clientY;
+  navegar(event: KeyboardEvent): void {
+    if (event.key === 'Escape') { this.onMouseLeave(); return; }
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    const ultimo = (this.series()[0]?.pontos.length ?? 0) - 1;
+    if (ultimo < 0) return;
+    event.preventDefault();
+    const passo = event.key === 'ArrowRight' ? 1 : -1;
+    const atual = this.hoverIndex() ?? (passo > 0 ? -1 : ultimo + 1);
+    const i = event.key === 'Home' ? 0 : event.key === 'End' ? ultimo : Math.max(0, Math.min(ultimo, atual + passo));
+    this.hoverIndex.set(i);
+    const rect = this.grafico().nativeElement.getBoundingClientRect();
+    this.posicionarTooltip(rect.left + this.getX(i), rect.top + rect.height / 2);
+  }
 
-    const cabeADireita = cursorX + OFFSET + TOOLTIP_W + MARGEM <= window.innerWidth;
-    this.tooltipSide.set(cabeADireita ? 'right' : 'left');
-    const tooltipX = cabeADireita ? cursorX + OFFSET : cursorX - OFFSET;
-
-    let tooltipY = cursorY;
-    const metade = TOOLTIP_H / 2;
-    if (tooltipY - metade < MARGEM) tooltipY = metade + MARGEM;
-    else if (tooltipY + metade > window.innerHeight - MARGEM) tooltipY = window.innerHeight - metade - MARGEM;
-
-    this.tooltip.set({ x: tooltipX, y: tooltipY });
+  private posicionarTooltip(x: number, y: number) {
+    const largura = Math.min(250, window.innerWidth - 16);
+    const metade = Math.min(26 + this.hoverPontos().length * 14, window.innerHeight / 2 - 8);
+    const direita = x + 16 + largura <= window.innerWidth - 8;
+    this.tooltip.set({
+      x: direita ? x + 16 : Math.max(8, x - 16 - largura),
+      y: Math.max(metade + 8, Math.min(y, window.innerHeight - metade - 8)),
+    });
   }
 
   onMouseLeave() {
@@ -431,7 +465,7 @@ export class LineChartComponent {
   }
 
   formatarData(data: string): string {
-    if (!data || !data.includes('-')) return data;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return data;
     const [ano, mes, dia] = data.split('-');
     return `${dia}/${mes}/${ano}`;
   }

@@ -69,7 +69,6 @@ import { DropdownItem } from '../../../shared/models/admin/equipamentos.models';
   styles: [`
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
     .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-    .card-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px; margin: 0; }
     .card-sub { font-size: 11.5px; color: var(--muted); margin: 0; }
 
     .btn-novo { background: #38BDF8; color: #0b1220; border: none; padding: 7px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 12.5px; }

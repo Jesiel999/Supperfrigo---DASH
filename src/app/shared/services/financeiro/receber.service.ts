@@ -9,8 +9,8 @@ import { PontoGrafico, Serie } from "../../models/graficos.models";
 import { FiltroOpcao } from '../../components/multi-select-filter/pessoa_filter';
 
 const PALETA_EMPRESAS = [
-    '#f43f5e', '#fb923c', '#38bdf8', '#a78bfa',
-    '#34d399', '#fbbf24', '#818cf8', '#f472b6',
+    'var(--neg)', 'var(--chart-orange)', 'var(--info)', 'var(--purple)',
+    'var(--pos)', 'var(--warn)', 'var(--chart-indigo)', 'var(--chart-pink)',
 ];
 
 @Injectable({ providedIn: 'root' })
@@ -166,7 +166,7 @@ export class ReceberService {
           data: granularidade === 'mes' ? this._formatarLabelMes(chave) : chave,
           valor: totais.get(chave) ?? 0,
         }));
-        return [{ id: 'saldo', label: 'Saldo a receber', cor: '#38BDF8', formatador: 'currency', pontos }];
+        return [{ id: 'saldo', label: 'Saldo a receber', cor: 'var(--info)', formatador: 'currency', pontos }];
       });
 
       // ─── Carregar dados ─────────────────────────────────────────

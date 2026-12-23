@@ -14,8 +14,8 @@ import { PontoGrafico, Serie } from '../../models/graficos.models';
 import { FiltroOpcao } from '../../components/multi-select-filter/pessoa_filter';
 
 const PALETA_EMPRESAS = [
-  '#f43f5e', '#fb923c', '#38bdf8', '#a78bfa',
-  '#34d399', '#fbbf24', '#818cf8', '#f472b6',
+  'var(--neg)', 'var(--chart-orange)', 'var(--info)', 'var(--purple)',
+  'var(--pos)', 'var(--warn)', 'var(--chart-indigo)', 'var(--chart-pink)',
 ];
 
 @Injectable({ providedIn: 'root' })
@@ -281,7 +281,7 @@ export class InadimplenciaService {
   readonly serieInadimplencia = computed((): Serie[] => [{
     id: 'inadimplente',
     label: this.metricaGrafico() === 'valor' ? 'Inadimplente' : 'Clientes',
-    cor: '#f43f5e',
+    cor: 'var(--neg)',
     formatador: this.metricaGrafico() === 'valor' ? 'currency' : 'number',
     pontos: this.pontosGraficoAtivo(),
   }]);
@@ -318,10 +318,10 @@ export class InadimplenciaService {
     const total = inad.length || 1;
 
     return [
-      { label: '1–30 dias',  percentual: Math.round(inad.filter(c => c.dias_atraso >= 1  && c.dias_atraso <= 30).length / total * 100), cor: '#fb923c' },
-      { label: '31–60 dias', percentual: Math.round(inad.filter(c => c.dias_atraso >= 31 && c.dias_atraso <= 60).length / total * 100), cor: '#f43f5e' },
-      { label: '61–90 dias', percentual: Math.round(inad.filter(c => c.dias_atraso >= 61 && c.dias_atraso <= 90).length / total * 100), cor: '#38bdf8' },
-      { label: '+90 dias',   percentual: Math.round(inad.filter(c => c.dias_atraso > 90).length                          / total * 100), cor: '#a78bfa' },
+      { label: '1–30 dias',  percentual: Math.round(inad.filter(c => c.dias_atraso >= 1  && c.dias_atraso <= 30).length / total * 100), cor: 'var(--chart-orange)' },
+      { label: '31–60 dias', percentual: Math.round(inad.filter(c => c.dias_atraso >= 31 && c.dias_atraso <= 60).length / total * 100), cor: 'var(--neg)' },
+      { label: '61–90 dias', percentual: Math.round(inad.filter(c => c.dias_atraso >= 61 && c.dias_atraso <= 90).length / total * 100), cor: 'var(--info)' },
+      { label: '+90 dias',   percentual: Math.round(inad.filter(c => c.dias_atraso > 90).length                          / total * 100), cor: 'var(--purple)' },
     ];
   });
 

@@ -36,10 +36,7 @@ export class InadimplenciaColumnProvider implements TableColumnProvider<Pessoa> 
         width: 130,
 
         cellRenderer:
-          CellFormatters.statusBadgeCellRenderer({
-            VENCIDO:
-              'background:rgba(244,63,94,.15);color:#f43f5e;border:1px solid rgba(244,63,94,.3)',
-          }),
+          CellFormatters.statusBadgeCellRenderer(),
       },
     ];
   }

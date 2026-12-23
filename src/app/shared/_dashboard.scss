@@ -1,0 +1,143 @@
+/* Estrutura comum dos painéis financeiros e de estoque. */
+.dashboard-bi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--panel-gap);
+  max-width: 1920px;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+
+  .page-header, .header-right, .periodo-picker, .chart-controls, .stock-filters,
+  .card-header, .help-header, .help-footer, .agrupamento-item, .stock-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .page-header, .card-header, .help-header, .help-footer, .agrupamento-item {
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .page-header { padding-block: 4px 8px; }
+  .page-sub, .card-sub { color: var(--muted); font-size: 13px; margin-top: 5px; line-height: 1.5; }
+  .page-sub strong { color: var(--text); font-weight: 500; }
+  .sep, .saldo-ini { color: var(--muted); font-size: 13px; }
+  .saldo-ini { display: inline-flex; align-items: center; gap: 6px; }
+  .saldo-ini .input-date { width: 116px; }
+}
+
+.dashboard-bi + .drawer-backdrop {
+  .drawer-title { margin-block: 4px; }
+  .drawer-sub { color: var(--muted); }
+}
+
+:is(.dashboard-bi, .dashboard-bi + .drawer-backdrop) {
+  .input-date, .select-mini, .stock-filter, .btn-filtrar, .btn-export-mini,
+  .btn-entendi, .btn-apply, .btn-ghost {
+    font: 500 13px var(--font-ui);
+    min-height: var(--control-h);
+    max-width: 100%;
+    padding: 6px 12px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-control);
+    color-scheme: var(--color-scheme);
+    cursor: pointer;
+  }
+  .input-date, .select-mini, .stock-filter { border-color: var(--control-border); }
+  .input-date, .stock-filter { min-width: 0; padding-inline: 8px; cursor: auto; }
+  .stock-filter::placeholder { color: var(--muted); }
+  .btn-export-mini, .btn-ghost, .btn-apply { background: var(--tint-1); }
+  .btn-export-mini:hover:enabled, .btn-ghost:hover:enabled, .btn-apply:hover:enabled {
+    background: var(--tint-3);
+  }
+  .btn-filtrar, .btn-entendi, .stock-filters .btn-apply {
+    color: var(--accent-contrast);
+    background: var(--accent);
+    border-color: transparent;
+    font-weight: 600;
+    padding-inline: 18px;
+    &:enabled:hover { background: var(--accent-hover); }
+  }
+  button:disabled { cursor: not-allowed; opacity: .6; }
+  .kpi-grid, .charts-row {
+    display: grid;
+    gap: var(--panel-gap);
+    grid-template-columns: repeat(var(--kpi-count, 3), minmax(0, 1fr));
+  }
+  .kpi-grid:has(> :nth-child(4):last-child) { --kpi-count: 4; }
+  .kpi-grid:has(> :nth-child(5):last-child) { --kpi-count: 5; }
+  .charts-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .charts-row:has(.donut-card) { grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr); }
+  .card, .help-card {
+    min-width: 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    padding: clamp(14px, 1.5vw, 22px);
+  }
+  .card-header { margin-bottom: 16px; }
+  .agrupamento-item { padding-block: 12px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .agrupamento-stats { display: flex; gap: 12px; margin-top: 4px; }
+  .agrupamento-stats, .percentual, .stock-loading, .stock-pagination { color: var(--muted); font-size: 13px; }
+  .agrupamento-valor { text-align: right; font: 500 14px var(--font-number); }
+  .agrupamento-valor .valor { color: var(--pos); }
+  .stock-pagination { justify-content: flex-end; margin-top: 12px; }
+  .erro-consulta, .stock-error { color: var(--neg); font-size: 14px; padding-block: 12px; }
+
+  .help-modal::backdrop { background: var(--backdrop); }
+  .help-modal[open] { display: flex; }
+  .help-modal {
+    width: min(850px, calc(100vw - 24px)); max-height: calc(100dvh - 32px);
+    margin: auto; color: var(--text); flex-direction: column; background: var(--modal-bg);
+    border: 1px solid var(--border-strong); border-radius: var(--radius-card);
+    box-shadow: var(--shadow-popover); overflow: auto; overscroll-behavior: contain;
+  }
+  .help-header, .help-footer { padding: var(--panel-gap) var(--page-gutter); flex: none; }
+  .help-header { align-items: flex-start; flex-wrap: nowrap; border-bottom: 1px solid var(--border); }
+  .help-badge { color: var(--accent); font-size: 13px; font-weight: 600; }
+  .help-header h2 { margin-block: 8px; }
+  .help-modal p, .footer-info span { color: var(--muted); font-size: 14px; line-height: 1.5; }
+  .close-btn {
+    display: grid; place-items: center; font-size: 18px; width: 38px; height: 38px; flex: none; border-radius: var(--radius-control);
+    border: 1px solid var(--border); background: var(--tint-1); color: var(--text); cursor: pointer;
+  }
+  .close-btn:hover { background: var(--tint-3); }
+  .help-body {
+    overflow-y: auto; min-height: 110px; padding: var(--panel-gap) var(--page-gutter);
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px;
+  }
+  .help-card { background: var(--modal-card); padding: 16px; }
+  .help-card h3 { margin-bottom: 6px; }
+  .help-footer { border-top: 1px solid var(--border); }
+  .footer-info { display: grid; gap: 4px; font-size: 14px; }
+  .help-body:focus-visible { outline-offset: -3px; }
+
+  @media (max-width: 1450px) {
+    .kpi-grid:has(> :nth-child(5):last-child) { --kpi-count: 3; }
+  }
+  @media (max-width: 1180px) {
+    .kpi-grid:has(> :nth-child(4):last-child) { --kpi-count: 2; }
+    .charts-row, .charts-row:has(.donut-card) { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 760px) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 520px) {
+    .kpi-grid { grid-template-columns: minmax(0, 1fr); }
+    .input-date[type=date] { flex: 1 1 40%; }
+    .header-right, .periodo-picker { width: 100%; }
+    .stock-filter { flex: 1 1 150px; }
+    .stock-filters input[type=search], .periodo-picker .check { flex-basis: 100%; }
+    .header-right:has(.stock-filters) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      .periodo-picker { width: auto; }
+    }
+    .help-card { padding: 12px; }
+    .help-header, .help-footer { gap: 8px; }
+  }
+}

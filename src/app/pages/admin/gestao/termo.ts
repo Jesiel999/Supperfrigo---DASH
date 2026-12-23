@@ -280,13 +280,12 @@ const EMPRESA_VAZIA: EmpresaTermoDados = {
   `,
   styles: `
     .termos { padding: 1.5rem; max-width: 1100px; margin: 0 auto; }
-    .topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem;
-    h1 { margin: 0; font-size: 1.4rem; } }
+    .topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
     .abas { display: flex; gap: .25rem;
     button { padding: .5rem 1rem; border: 1px solid #cbd5e1;  border-radius: 6px; cursor: pointer;
         &.ativa { background: #1e40af;  } } }
     .card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1rem;
-    h2 { margin: 0 0 .75rem; font-size: 1.05rem; } h3 { margin: 1rem 0 .5rem; font-size: .95rem; } }
+    h2 { margin: 0 0 .75rem; } h3 { margin: 1rem 0 .5rem; } }
     .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .75rem; margin-bottom: .75rem; }
     label { display: flex; flex-direction: column; gap: .25rem; font-size: .85rem; color: #475569; }
     input:not([type=checkbox]):not([type=file]), select { padding: .45rem .6rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: .9rem; width: 100%; box-sizing: border-box; }

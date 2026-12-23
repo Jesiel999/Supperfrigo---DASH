@@ -65,7 +65,7 @@ import { EmpresaApiItem } from '../../../shared/models/admin/cadastros.models';
         <div class="modal" (click)="$event.stopPropagation()">
           <div class="modal-header">
             <h2>{{ modoEdicao() ? 'Editar Empresa' : 'Nova Empresa' }}</h2>
-            <button class="close-btn" (click)="fecharForm()">✕</button>
+            <button class="close-btn" aria-label="Fechar" (click)="fecharForm()">✕</button>
           </div>
           <div class="modal-body">
             <label class="form-field">
@@ -96,11 +96,10 @@ import { EmpresaApiItem } from '../../../shared/models/admin/cadastros.models';
       </div>
     }
   `,
+  styleUrl: '../modal-cadastro.scss',
   styles: [`
     .page { display: flex; flex-direction: column; gap: 24px; padding: 20px; }
     .page-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-    .page-title { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 800; margin: 0; }
-    .page-title span { background: linear-gradient(90deg, #38BDF8, #38BDF8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
     .page-sub { color: var(--muted); font-size: 13px; margin-top: 5px; }
     .btn-novo { background: #38BDF8; color: #0b1220; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 600; cursor: pointer; }
     .btn-novo:hover { background: #0ea5e9; }
@@ -127,14 +126,8 @@ import { EmpresaApiItem } from '../../../shared/models/admin/cadastros.models';
     .btn-icone:hover { background: rgba(255,255,255,.14); }
     .btn-excluir:hover { background: rgba(244,63,94,.2); border-color: #f43f5e; }
 
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.65); backdrop-filter: blur(8px); display: flex; justify-content: center; align-items: center; z-index: 9999; }
-    .modal { width: 420px; max-width: 95vw; background: #141922; border: 1px solid rgba(255,255,255,.08); border-radius: 20px; display: flex; flex-direction: column; }
-    .modal-header { padding: 22px 26px; border-bottom: 1px solid rgba(255,255,255,.06); display: flex; justify-content: space-between; align-items: center; }
-    .modal-header h2 { font-size: 18px; font-family: 'Syne'; margin: 0; }
-    .close-btn { width: 34px; height: 34px; border-radius: 50%; border: none; background: rgba(255,255,255,.06); color: white; cursor: pointer; }
-    .close-btn:hover { background: #f43f5e; }
-    .modal-body { padding: 22px 26px; display: flex; flex-direction: column; gap: 14px; }
-    .modal-footer { padding: 18px 26px; border-top: 1px solid rgba(255,255,255,.06); display: flex; justify-content: flex-end; gap: 10px; }
+    .modal { width: 420px; }
+    .modal-body { display: flex; flex-direction: column; gap: 14px; }
     .btn-primario { background: #38BDF8; color: #0b1220; border: none; padding: 9px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; }
     .btn-primario:disabled { opacity: .5; cursor: not-allowed; }
     .btn-secundario { background: transparent; border: 1px solid var(--border); color: var(--text); padding: 9px 20px; border-radius: 8px; cursor: pointer; }

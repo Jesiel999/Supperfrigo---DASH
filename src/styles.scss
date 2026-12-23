@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Outfit:wght@300;400;500;600&display=swap');
+@use './app/shared/dashboard';
+@use './app/shared/typography';
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -6,6 +7,8 @@
   color-scheme: dark;
   --color-scheme: dark;
   --bg: #090e17;
+  /* O brasão dourado mantém a base azul nos dois temas. */
+  --brand-bg: #101b2c;
   --surface: #101b2c;
   --card: #152238;
   --modal-bg: var(--surface);
@@ -37,14 +40,44 @@
   --chart-zero: rgba(224,205,170,.27);
   --chart-axis: #bdb6a6;
   --chart-dot-ring: var(--bg);
-  --purple:  #a78bfa;
+  --purple: #b9a0ff;
+  --chart-orange: #fca66e;
+  --chart-pink: #f69cc7;
+  --chart-indigo: #a1afff;
+  --chart-teal: #5cdbd2;
+  --chart-lime: #acd773;
+  --chart-magenta: #ec9bfb;
   --sidebar-w: 240px;
-  --topbar-h:  52px;
+  --topbar-h: 60px;
+  --page-gutter: clamp(16px, 2vw, 32px);
+  --panel-gap: 16px;
+  --radius-control: 8px;
+  --radius-card: 14px;
+  --control-h: 38px;
+  --control-border: color-mix(in srgb, var(--muted) 55%, transparent);
+  --shadow-popover: 0 6px 24px color-mix(in srgb, var(--shadow-color) 60%, transparent);
+  --font-ui: 'Outfit', 'Segoe UI', sans-serif;
+  --font-heading: 'Syne', var(--font-ui);
+  --font-number: 'JetBrains Mono', Consolas, monospace;
+  --heading-page: 700 clamp(1.3125rem, 2vw, 1.6875rem)/1.25 var(--font-heading);
+  --heading-dialog: 700 clamp(1.125rem, 2vw, 1.375rem)/1.3 var(--font-heading);
+  --heading-section: 700 1.125rem/1.35 var(--font-heading);
+  --heading-card: 700 1rem/1.35 var(--font-heading);
+  --heading-item: 700 .9375rem/1.4 var(--font-heading);
+  --heading-compact: 700 .875rem/1.4 var(--font-heading);
+  --table-bg: var(--card);
+  --table-header-bg: var(--surface);
+  --table-header-text: var(--text-strong);
+  --table-text: var(--text);
+  --table-muted: var(--muted);
+  --table-row-alt-bg: var(--surface);
+  --table-border: var(--border);
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
   --color-scheme: light;
+  --control-border: color-mix(in srgb, var(--muted) 75%, transparent);
   --bg: #efe2ca;
   --surface: #f8efde;
   --card: #fffaef;
@@ -66,6 +99,13 @@
   --pos: #136847;
   --neg: #ab253e;
   --warn: #82560c;
+  --purple: #7042ad;
+  --chart-orange: #98430c;
+  --chart-pink: #a22c66;
+  --chart-indigo: #4a4aac;
+  --chart-teal: #0e6964;
+  --chart-lime: #48691c;
+  --chart-magenta: #923397;
   --chart-grid: rgba(30,48,70,.13);
   --chart-zero: rgba(30,48,70,.28);
   --chart-axis: #555b63;
@@ -75,14 +115,28 @@ html, body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
 
-/* ── Responsive overflow fix ── */
-@media (max-width: 768px) {
-  html, body { overflow: auto; }
+@media (max-width: 600px) {
+  :root { --page-gutter: 12px; --panel-gap: 12px; --topbar-h: 56px; }
+}
+
+:where(button, input, select, textarea) { font-family: inherit; }
+:where(button, a, select, input, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
 
 /* ── Scrollbar global ── */
@@ -126,4 +180,29 @@ html, body {
   --ag-row-border: 1px;
   --ag-pinned-row-border: 1px;
   --ag-header-row-border: 1px;
+}
+
+.ag-grid-table .status-financeiro {
+  padding: 3px 10px;
+  border-radius: 99px;
+  font: 600 12px var(--font-ui);
+  color: var(--text);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  &.pago { color: var(--pos); }
+  &.vencido { color: var(--neg); }
+}
+
+/* Mantém o seletor de página e os botões acessíveis em tabelas estreitas. */
+@container (max-width: 600px) {
+  .ag-grid-table .ag-paging-panel {
+    height: auto;
+    min-height: 48px;
+    padding: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 14px;
+    font-size: 12px;
+  }
+  .ag-grid-table .ag-paging-panel > * { margin: 0; }
 }

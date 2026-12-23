@@ -1,4 +1,5 @@
-import { Injectable, signal, effect, inject } from '@angular/core';
+import { Injectable, signal, computed, effect, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { AuthService } from '../../auth/services/auth.service';
 import { MenuService } from '../services/menu.service';
 import { SistemaMenu } from '../models/admin/usuario.models';
@@ -10,6 +11,25 @@ export class MenuStateService {
 
   private readonly _sistemas = signal<SistemaMenu[]>([]);
   readonly sistemas = this._sistemas.asReadonly();
+
+  private readonly router = inject(Router);
+  readonly paginaAtual = computed(() => {
+    const url = this.router.lastSuccessfulNavigation()?.finalUrl?.toString() ?? this.router.url;
+    const caminho = url.split(/[?#]/)[0].replace(/\/$/, '');
+    const atual = this.sistemas().flatMap(s => s.aplicacoes.flatMap(aplicacao =>
+      aplicacao.modulos.map(modulo => ({ aplicacao, modulo }))
+    )).filter(({ modulo: m }) => m.rota && (caminho === m.rota || caminho.startsWith(m.rota + '/')))
+      .sort((a, b) => (b.modulo.rota?.length ?? 0) - (a.modulo.rota?.length ?? 0))[0];
+
+    let rota = this.router.routerState.snapshot.root;
+    while (rota.firstChild) rota = rota.firstChild;
+    const nome = caminho.split('/').pop()?.replace(/[-_]/g, ' ') ?? '';
+    return {
+      inicio: caminho === '/home',
+      aplicacao: atual?.aplicacao,
+      titulo: atual?.modulo.nome ?? rota.data['menu']?.titulo ?? nome.charAt(0).toUpperCase() + nome.slice(1),
+    };
+  });
 
   private _carregado = false;
 

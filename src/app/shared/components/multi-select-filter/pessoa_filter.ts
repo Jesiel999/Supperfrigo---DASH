@@ -1,5 +1,8 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
+import { IconComponent } from '../icon/icon';
 import {
-  Component, input, output, signal, computed, HostListener,
+  Component, input, output, signal, computed,
 } from '@angular/core';
 
 export interface FiltroOpcao<Id extends number | string = number> {
@@ -15,21 +18,25 @@ export interface SelecaoEmLote<Id extends number | string = number> {
 @Component({
   selector: 'app-multi-select-filter',
   standalone: true,
-  imports: [],
+  imports: [CdkConnectedOverlay, CdkOverlayOrigin, CdkTrapFocus, IconComponent],
   template: `
     <div class="filter-wrap">
-      <button type="button" class="filter-btn" [attr.aria-label]="label()" [attr.aria-expanded]="aberto()"
+      <button #botao cdkOverlayOrigin #origem="cdkOverlayOrigin" type="button" class="filter-btn" [attr.aria-label]="label()" [attr.aria-expanded]="aberto()"
         (click)="toggleDropdown($event)">
-        {{ icon() }}
+        <app-icon [name]="icon()" />
         <span class="hide-mobile">{{ label() }}</span>
         @if (selecionados().size > 0) {
           <span class="badge">{{ selecionados().size }}</span>
         }
-        <span class="chevron" [class.rot]="aberto()">▾</span>
+        <app-icon name="down" class="chevron" [class.rot]="aberto()" />
       </button>
 
-      @if (aberto()) {
-        <div class="dropdown" (click)="$event.stopPropagation()">
+      <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origem"
+          [cdkConnectedOverlayOpen]="aberto()" [cdkConnectedOverlayViewportMargin]="12"
+          [cdkConnectedOverlayPush]="true" (detach)="fechar()"
+          (overlayOutsideClick)="fechar()"
+          (overlayKeydown)="$event.key === 'Escape' && botao.focus()">
+        <div class="dropdown" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="group" [attr.aria-label]="label()">
           <div class="dd-header">
             <span class="dd-title">{{ label() }}</span>
             <button type="button" class="btn-text" [disabled]="opcoesDaSelecaoEmLote().length === 0" (click)="toggleTodas()">
@@ -39,9 +46,9 @@ export interface SelecaoEmLote<Id extends number | string = number> {
 
           <div class="dd-search">
             <input
-              type="text"
+              type="text" cdkFocusInitial
               class="dd-search-input"
-              placeholder="Buscar..."
+              placeholder="Buscar…" [attr.aria-label]="'Buscar em ' + label()"
               [value]="busca()"
               (input)="onBuscaChange($any($event.target).value)"
               (click)="$event.stopPropagation()"
@@ -68,80 +75,82 @@ export interface SelecaoEmLote<Id extends number | string = number> {
           </div>
 
           <div class="dd-footer">
+            <span role="status">
             @if (selecionados().size === 0) {
               {{ rotuloVazio() }}
             } @else {
               {{ selecionados().size }} / {{ opcoes().length }} selecionadas
             }
+            </span>
+            <button type="button" class="btn-text" (click)="fechar(); botao.focus()">Concluir</button>
           </div>
         </div>
-      }
+      </ng-template>
     </div>
   `,
   styles: [`
     .filter-wrap { position: relative; }
 
     .filter-btn {
-      display: flex; align-items: center; gap: 6px;
-      background: var(--tint-2); border: 1px solid var(--border);
-      border-radius: 8px; color: var(--text); font-size: 12px;
+      display: flex; align-items: center; gap: 8px; min-height: var(--control-h);
+      background: var(--surface); border: 1px solid var(--border-strong);
+      border-radius: var(--radius-control); color: var(--text); font-size: 13px;
       font-family: 'Outfit', sans-serif; padding: 5px 10px;
       cursor: pointer; transition: background .18s; white-space: nowrap;
     }
-    .filter-btn:hover { background: var(--tint-3); }
+    .filter-btn:hover, .filter-btn[aria-expanded=true] { background: var(--tint-2); border-color: var(--accent); }
+    app-icon { font-size: 16px; }
 
     .badge {
-      background: var(--accent); color: var(--accent-contrast); font-size: 9px; font-weight: 700;
+      background: var(--accent); color: var(--accent-contrast); font-size: 11px; font-weight: 700;
       padding: 1px 5px; border-radius: 20px; min-width: 16px; text-align: center;
     }
 
-    .chevron { font-size: 10px; color: var(--muted); transition: transform .2s; }
+    .chevron { font-size: 14px; color: var(--muted); transition: transform .2s; }
     .chevron.rot { transform: rotate(180deg); }
 
     .dropdown {
-      position: absolute; top: calc(100% + 8px); left: 0;
-      min-width: 240px; max-width: 300px; background: var(--surface);
-      border: 1px solid var(--tint-3); border-radius: 12px;
-      box-shadow: 0 16px 48px rgba(0,0,0,.5); overflow: hidden;
-      z-index: 1000; animation: fadeDown .15s ease;
+      width: min(340px, calc(100vw - 24px));
+      max-height: calc(100dvh - 48px); display: flex; flex-direction: column;
+      margin-block: 6px; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border-strong); border-radius: var(--radius-card);
+      box-shadow: var(--shadow-popover); overflow: auto;
     }
-    @keyframes fadeDown {
-      from { opacity: 0; transform: translateY(-6px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-
     .dd-header {
-      display: flex; align-items: center; justify-content: space-between;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
       padding: 11px 14px 9px; border-bottom: 1px solid var(--border);
     }
     .dd-title { font-size: 12px; font-weight: 600; color: var(--text); }
-    .btn-text { background: none; border: none; color: var(--accent); font-size: 11px; cursor: pointer; font-family: 'Outfit', sans-serif; padding: 0; }
-    .btn-text:hover { text-decoration: underline; }
+    .btn-text { background: none; border: none; color: var(--accent); font-size: 13px; min-height: 30px; cursor: pointer; font-family: 'Outfit', sans-serif; padding: 0; }
+    .btn-text:disabled { color: var(--muted); cursor: not-allowed; }
+    .btn-text:hover:enabled { text-decoration: underline; }
 
     .dd-search { padding: 8px 12px; border-bottom: 1px solid var(--border); }
     .dd-search-input {
       width: 100%; box-sizing: border-box;
-      background: var(--tint-2); border: 1px solid var(--border);
-      border-radius: 7px; color: var(--text); font-size: 12px;
+      background: var(--tint-2); border: 1px solid var(--control-border);
+      border-radius: var(--radius-control); min-height: var(--control-h); color: var(--text); font-size: 14px;
       font-family: 'Outfit', sans-serif; padding: 6px 10px; outline: none;
     }
-    .dd-search-input:focus { border-color: var(--accent); }
+    .dd-search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .dd-search-input::placeholder { color: var(--muted); opacity: 1; }
+    @media (max-width: 600px) { .dd-search-input { font-size: 16px; } }
 
-    .dd-list { max-height: 240px; overflow-y: auto; padding: 6px 0; }
+    .dd-list { min-height: 50px; max-height: 285px; overscroll-behavior: contain; overflow-y: auto; padding: 6px 0; }
     .dd-list::-webkit-scrollbar { width: 4px; }
     .dd-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
     .dd-empty { padding: 12px 14px; font-size: 12px; color: var(--muted); }
 
     .dd-item {
       display: flex; align-items: center; gap: 10px;
-      padding: 8px 14px; cursor: pointer; transition: background .12s;
+      padding: 10px 14px; cursor: pointer; transition: background .12s;
     }
     .dd-item:hover { background: var(--tint-1); }
 
     .chk { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
-    .opt-nome { font-size: 12.5px; color: var(--text); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .opt-nome { font-size: 14px; color: var(--text); flex: 1; overflow-wrap: anywhere; }
 
-    .dd-footer { padding: 8px 14px; border-top: 1px solid var(--border); font-size: 11px; color: var(--muted); }
+    .dd-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 14px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
   `],
 })
 export class MultiSelectFilterComponent<Id extends number | string = number> {
@@ -185,7 +194,8 @@ export class MultiSelectFilterComponent<Id extends number | string = number> {
 
   toggleDropdown(e: Event): void {
     e.stopPropagation();
-    this.aberto.update(v => !v);
+    if (this.aberto()) this.fechar();
+    else this.aberto.set(true);
   }
 
   onBuscaChange(v: string): void {   // 🆕
@@ -206,9 +216,8 @@ export class MultiSelectFilterComponent<Id extends number | string = number> {
     this.toggleTodasEvt.emit();
   }
 
-  @HostListener('document:click')
   fechar(): void {
     this.aberto.set(false);
-    this.busca.set('');   
+    this.busca.set('');
   }
 }

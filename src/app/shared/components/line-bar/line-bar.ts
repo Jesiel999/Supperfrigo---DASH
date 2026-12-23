@@ -79,6 +79,7 @@ const formatoMonetario = new Intl.NumberFormat('pt-BR', { style: 'currency', cur
   styles: [`
     :host {
       display: block;
+      container-type: inline-size;
       width: 100%;
       min-width: 0;
     }
@@ -101,7 +102,7 @@ const formatoMonetario = new Intl.NumberFormat('pt-BR', { style: 'currency', cur
       grid-template-columns:
         minmax(0, 30%)
         minmax(40px, 1fr)
-        var(--coluna-valores, minmax(0, 20%));
+        max-content;
       align-items: center;
       gap: 10px;
       width: 100%;
@@ -109,7 +110,6 @@ const formatoMonetario = new Intl.NumberFormat('pt-BR', { style: 'currency', cur
       box-sizing: border-box;
     }
 
-    .com-valor-secundario { --coluna-valores: minmax(9rem, auto); }
     .valor-secundario { color: var(--muted); font-size: 11px; white-space: nowrap; }
 
     .bar-label {
@@ -124,23 +124,24 @@ const formatoMonetario = new Intl.NumberFormat('pt-BR', { style: 'currency', cur
       width: 22px;
       font-family: 'JetBrains Mono', monospace;
       font-size: 10px;
-      color: var(--muted, #64748b);
+      color: var(--muted);
     }
 
     .nome {
       flex: 1;
       min-width: 0;
-      color: var(--text, #e2e8f0);
+      color: var(--text);
       white-space: normal;
       overflow-wrap: anywhere;
       line-height: 1.4;
+      font-size: 13px;
     }
 
     .bar-track {
       width: 100%;
       min-width: 0;
       height: 8px;
-      background: rgba(255, 255, 255, .06);
+      background: var(--tint-3);
       border-radius: 4px;
       overflow: hidden;
       justify-self: stretch;
@@ -172,7 +173,7 @@ const formatoMonetario = new Intl.NumberFormat('pt-BR', { style: 'currency', cur
     .pct {
       font-family: 'JetBrains Mono', monospace;
       font-size: 10px;
-      color: var(--muted, #64748b);
+      color: var(--muted);
       text-align: right;
       white-space: nowrap;
     }
@@ -187,84 +188,20 @@ const formatoMonetario = new Intl.NumberFormat('pt-BR', { style: 'currency', cur
 
     .empty {
       text-align: center;
-      color: var(--muted, #64748b);
+      color: var(--muted);
       font-size: 12px;
       padding: 20px 0;
     }
 
-    /* Tablets e telas médias */
-    @media (max-width: 900px) {
-      .bar-row {
-        grid-template-columns:
-          minmax(0, 32%)
-          minmax(40px, 1fr)
-          var(--coluna-valores, minmax(0, 25%));
-        gap: 8px;
-      }
-
-      .bar-values {
-        gap: 5px;
-      }
+    @container (max-width: 600px) {
+      .bar-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; }
+      .bar-values { gap: 6px; }
+      .bar-track { grid-column: 1 / -1; grid-row: 2; }
     }
 
-    /* Celulares */
-    @media (max-width: 600px) {
-      .bar-list {
-        gap: 14px;
-        padding-right: 4px;
-      }
-
-      .bar-row {
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 6px 10px;
-      }
-
-      .bar-label {
-        grid-column: 1;
-        grid-row: 1;
-      }
-
-      .bar-values {
-        grid-column: 2;
-        grid-row: 1;
-        width: auto;
-        gap: 6px;
-      }
-
-      .bar-track {
-        grid-column: 1 / -1;
-        grid-row: 2;
-        height: 12px;
-      }
-
-      .nome {
-        font-size: 12px;
-      }
-
-      .valor {
-        font-size: 10px;
-      }
-
-      .qtd,
-      .pct {
-        font-size: 9px;
-        min-width: 0;
-      }
-    }
-
-    /* Celulares estreitos */
-    @media (max-width: 380px) {
-      .bar-row {
-        gap: 6px;
-      }
-
-      .bar-values {
-        gap: 4px;
-      }
-
-      .qtd {
-        display: none;
-      }
+    @container (max-width: 390px) {
+      .bar-row { grid-template-columns: minmax(0, 1fr); }
+      .bar-values { flex-wrap: wrap; justify-content: flex-start; padding-left: 28px; }
     }
   `],
 })
@@ -291,13 +228,13 @@ export class TopDevedoresBarComponent {
   protected getBarColor(index: number): string {
     const colors = this.barColors();
 
-    return colors[index % colors.length];
+    return colors[index % colors.length] ?? 'var(--info)';
   }
 
   protected getValueColor(index: number): string {
     const colors = this.valueColors();
 
-    return colors[index % colors.length];
+    return colors[index % colors.length] ?? 'var(--text-strong)';
   }
 
   protected formatarValor(v: number): string {

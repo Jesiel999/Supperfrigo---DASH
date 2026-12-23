@@ -501,7 +501,6 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
     .content { max-width: 1480px; margin-inline: auto; padding: 0; }
 
     h1, h2, h3, h4, h5, p { margin: 0; }
-    h1, h2, h3, h4, h5 { color: var(--plan-text); letter-spacing: -.02em; }
     p { color: var(--plan-muted); }
     button, input, select, textarea { font: inherit; }
     button { color: inherit; }
@@ -526,7 +525,6 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
       letter-spacing: .11em;
       text-transform: uppercase;
     }
-    .page-heading h1 { font-size: clamp(26px, 3vw, 36px); line-height: 1.15; }
     .page-heading p { margin-top: 8px; max-width: 62ch; font-size: 15px; }
 
     .primary, .secondary, .icon-btn, .back, .cover-upload {
@@ -571,7 +569,6 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
       gap: 20px;
       margin: 30px 0 14px;
     }
-    .toolbar-title h2 { font-size: 21px; }
     .toolbar-title p { margin-top: 3px; font-size: 13px; }
     .filters { display: flex; align-items: flex-end; gap: 12px; }
     .filters label, .create-form label, .avaliacao-form label, .action-editor label,
@@ -609,7 +606,6 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
     }
     .create-card { margin: 18px 0; }
     .card-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
-    .card-title h2, .panel h2 { font-size: 20px; }
     .card-title p { margin-top: 4px; font-size: 14px; }
     .create-form { display: grid; grid-template-columns: minmax(180px, 1.3fr) minmax(130px, .7fr) minmax(220px, 2fr) auto; align-items: end; gap: 14px; }
     .create-form .primary { white-space: nowrap; }
@@ -636,7 +632,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
       transition: border-color .16s ease, transform .16s ease, box-shadow .16s ease;
     }
     .plan-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--plan-accent) 55%, var(--plan-line)); box-shadow: 0 10px 26px color-mix(in srgb, var(--shadow-color, #000) 12%, transparent); }
-    .plan-card h3 { margin: 16px 0 5px; font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
+    .plan-card h3 { margin: 16px 0 5px; }
     .plan-top, .plan-foot, .progress-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .plan-year { color: var(--plan-accent); font-size: 13px; font-weight: 700; }
     .badge { padding: 5px 9px; border-radius: 999px; background: var(--tint-2, color-mix(in srgb, var(--plan-muted) 14%, transparent)); color: var(--plan-muted); font-size: 11px; font-weight: 600; }
@@ -649,7 +645,6 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
     .plan-foot { margin-top: 14px; color: var(--plan-muted); font-size: 12px; }
     .plan-foot span:last-child { color: var(--plan-accent); font-weight: 600; }
     .empty { display: grid; justify-items: center; gap: 10px; margin-top: 18px; padding: 48px 24px; text-align: center; }
-    .empty h3 { font-size: 19px; }
     .empty p { max-width: 48ch; }
     .empty-icon { color: var(--plan-accent); font-size: 32px; }
     .empty.compact { margin: 0; padding: 30px 18px; }
@@ -658,7 +653,6 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
     .detail-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
     .detail-title { min-width: 0; }
     .detail-title .eyebrow { margin: 10px 0 4px; }
-    .detail-title h2 { font-size: clamp(22px, 2.8vw, 30px); line-height: 1.2; overflow-wrap: anywhere; }
     .detail-title p { margin-top: 5px; }
     .detail-actions { display: flex; align-items: center; gap: 9px; }
     .cover-upload { position: relative; display: inline-flex; min-height: 38px; padding: 8px 12px; white-space: nowrap; }
@@ -680,7 +674,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
     .goal-list { display: grid; gap: 12px; margin-top: 14px; }
     .goal { min-width: 0; padding: 17px; border: 1px solid var(--plan-line); border-radius: 12px; background: var(--plan-surface); }
     .goal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-    .goal-head h4 { margin: 7px 0 4px; font-size: 17px; }
+    .goal-head h4 { margin: 7px 0 4px; }
     .goal-head p { font-size: 14px; }
     .goal-head > b { flex: 0 0 auto; color: var(--plan-positive); font-size: 20px; }
     .goal-status { color: var(--plan-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; }
@@ -703,7 +697,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
     .target-card { padding: 18px; border: 1px solid var(--plan-line); border-radius: 12px; background: var(--plan-card); }
     .target-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
     .target-title small { color: var(--plan-muted); font-size: 11px; font-weight: 700; letter-spacing: .07em; }
-    .target-title h3 { margin-top: 4px; font-size: 17px; }
+    .target-title h3 { margin-top: 4px; }
     .target-title > b { color: var(--plan-positive); text-align: right; }
     .quarter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
     .quarter { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--plan-line); border-radius: 10px; }
@@ -720,7 +714,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
     .kanban-column:nth-child(2) { --column-color: var(--plan-info); }
     .kanban-column:nth-child(3) { --column-color: var(--plan-warning); }
     .kanban-column:nth-child(4) { --column-color: var(--plan-positive); }
-    .kanban-column h5 { display: flex; justify-content: space-between; gap: 10px; margin: 2px 0 12px; font-size: 14px; }
+    .kanban-column h5 { display: flex; justify-content: space-between; gap: 10px; margin: 2px 0 12px; }
     .kanban-column h5 small { padding: 2px 8px; border-radius: 999px; background: var(--plan-surface); color: var(--plan-muted); }
     .action-box { min-width: 0; margin: 9px 0; padding: 13px; border: 1px solid var(--plan-line); border-radius: 10px; background: var(--plan-card); overflow-wrap: anywhere; }
     .action-box:focus-visible { outline: 2px solid var(--plan-info); outline-offset: 2px; }
@@ -750,7 +744,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
 
     .five-group { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--plan-line); }
     .five-group > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .five-group > header h3 { margin-top: 3px; font-size: 17px; }
+    .five-group > header h3 { margin-top: 3px; }
     .action-editor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin: 12px 0; padding: 16px; border: 1px solid var(--plan-line); border-radius: 11px; background: var(--plan-bg); }
     .action-editor h4, .action-editor footer { grid-column: 1 / -1; }
     .action-editor footer { display: flex; gap: 9px; }
@@ -795,7 +789,6 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
       .target-title { flex-direction: column; }
       .target-title > b { text-align: left; }
       .goal { padding: 14px; }
-      .goal-head h4 { font-size: 16px; }
       .goal-head > b { font-size: 18px; }
       .action-editor { grid-template-columns: minmax(0, 1fr); padding: 13px; }
       .action-editor h4, .action-editor footer, .action-editor label:has(textarea) { grid-column: auto; }

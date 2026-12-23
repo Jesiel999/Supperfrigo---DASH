@@ -237,7 +237,6 @@ const normalizar = (texto: string) =>
     .topo,.subtopo { justify-content:space-between; }
     .subtopo { margin-bottom:12px; }
     h1,h2,p { margin:0; }
-    h2 { font-size:1.15rem; }
     .voltar { display:inline-block; color:var(--accent); margin-bottom:4px; }
     .painel { min-width:0; padding:16px; background:var(--card); border:1px solid var(--border); border-radius:12px; }
     label { display:grid; gap:4px; }

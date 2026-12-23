@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, HostListener, OnInit, inject, signal } from '@angular/core';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { DashboardHelpComponent } from '../../../shared/components/dashboard-help/dashboard-help';
+import { ChangeDetectionStrategy, Component, HostListener, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FcpService } from '../../../shared/services/financeiro/fcp.service';
 import { HelpItem } from '../../../shared/models/config.models';
@@ -15,9 +17,9 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
   selector: 'app-fcp',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, KpiCardComponent, TopDevedoresBarComponent, LineChartComponent, DataTableComponent, MultiSelectFilterComponent],
+  imports: [CdkTrapFocus, DashboardHelpComponent, CommonModule, KpiCardComponent, TopDevedoresBarComponent, LineChartComponent, DataTableComponent, MultiSelectFilterComponent],
   template: `
-    <div class="page">
+    <div class="page dashboard-bi">
       <!-- Header -->
       <div class="page-header">
         <div>
@@ -41,49 +43,19 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
             (toggleTodasEvt)="svc.toggleTodasPessoas()"
           />
           <div class="periodo-picker">
-            <input type="date" class="input-date" [value]="svc.dataInicio()" (change)="onDataInicio($any($event.target).value)" />
+            <input type="date" aria-label="Data inicial" class="input-date" [value]="svc.dataInicio()" (change)="onDataInicio($any($event.target).value)" />
             <span class="sep">→</span>
-            <input type="date" class="input-date" [value]="svc.dataFim()" (change)="onDataFim($any($event.target).value)" />
+            <input type="date" aria-label="Data final" class="input-date" [value]="svc.dataFim()" (change)="onDataFim($any($event.target).value)" />
             <label class="saldo-ini" title="Saldo de caixa no início do período">
               Saldo inicial
               <input type="number" step="0.01" class="input-date" [value]="svc.saldoInicial()" (change)="onSaldoInicial($any($event.target).value)" />
             </label>
             <button class="btn-filtrar" [disabled]="svc.carregando()" (click)="recarregar()">Filtrar</button>
-            <button class="icon-btn" [disabled]="svc.carregando()" (click)="recarregar()" title="Atualizar">↻</button>
-            <button class="help-btn" (click)="abrirAjuda()" title="Ajuda do FCP"><span>?</span></button>
-
-            @if (ajudaAberta()) {
-              <div class="help-backdrop" (click)="fecharAjuda()">
-                <div class="help-modal" (click)="$event.stopPropagation()">
-                  <div class="help-header">
-                    <div>
-                      <div class="help-badge">💧 Fluxo de Caixa Projetado</div>
-                      <h2>Como interpretar o FCP</h2>
-                      <p>Entenda como ler a projeção de entradas, saídas e saldo de caixa.</p>
-                    </div>
-                    <button class="close-btn" (click)="fecharAjuda()">✕</button>
-                  </div>
-                  <div class="help-body">
-                    @for (item of ajuda; track item.titulo) {
-                      <div class="help-card">
-                        <div class="help-icon">{{ iconeAjuda(item.titulo) }}</div>
-                        <div>
-                          <h4>{{ item.titulo }}</h4>
-                          <p>{{ item.descricao }}</p>
-                        </div>
-                      </div>
-                    }
-                  </div>
-                  <div class="help-footer">
-                    <div class="footer-info">
-                      <strong>Dica</strong>
-                      <span>Todos os valores respeitam o período e as empresas selecionadas.</span>
-                    </div>
-                    <button class="btn-entendi" (click)="fecharAjuda()">Entendi</button>
-                  </div>
-                </div>
-              </div>
-            }
+            <button class="icon-btn" aria-label="Atualizar" [disabled]="svc.carregando()" (click)="recarregar()" title="Atualizar">↻</button>
+            <app-dashboard-help [itens]="ajuda" painel="Fluxo de Caixa Projetado" rotulo="Ajuda do FCP"
+              titulo="Como interpretar o FCP"
+              descricao="Entenda como ler a projeção de entradas, saídas e saldo de caixa."
+              dica="Todos os valores respeitam o período e as empresas selecionadas." />
           </div>
         </div>
       </div>
@@ -92,23 +64,23 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
       <div class="kpi-grid">
         <app-kpi-card label="Entradas Previstas" icon="📥" variant="success"
           [value]="svc.kpis().entradas" [delta]="svc.kpis().variacaoEntradas"
-          valueColor="#34D399" [isCurrency]="true" />
+          valueColor="var(--pos)" [isCurrency]="true" />
         <app-kpi-card label="Saídas Previstas" icon="📤" variant="danger"
           [value]="svc.kpis().saidas" [delta]="svc.kpis().variacaoSaidas"
-          valueColor="#f43F5E" [isCurrency]="true" />
+          valueColor="var(--neg)" [isCurrency]="true" />
         <app-kpi-card label="Saldo do Período" icon="📊" variant="info"
           [value]="svc.kpis().saldoPeriodo" [delta]="svc.kpis().variacaoSaldoPeriodo"
-          [valueColor]="svc.kpis().saldoPeriodo < 0 ? '#f43F5E' : '#38BDF8'" [isCurrency]="true" />
+          [valueColor]="svc.kpis().saldoPeriodo < 0 ? 'var(--neg)' : 'var(--info)'" [isCurrency]="true" />
         <app-kpi-card label="Saldo Inicial" icon="🏦" variant="info"
           [value]="svc.kpis().saldoInicial" [delta]="0"
-          valueColor="#38BDF8" [isCurrency]="true" />
+          valueColor="var(--info)" [isCurrency]="true" />
         <app-kpi-card label="Saldo Final Projetado" icon="🏁" variant="info"
           [value]="svc.kpis().saldoFinal" [delta]="0"
-          [valueColor]="svc.kpis().saldoFinal < 0 ? '#f43F5E' : '#34D399'" [isCurrency]="true" />
+          [valueColor]="svc.kpis().saldoFinal < 0 ? 'var(--neg)' : 'var(--pos)'" [isCurrency]="true" />
         <app-kpi-card [label]="'Menor Saldo' + (svc.kpis().mesMenorSaldo ? ' (' + svc.formatarPeriodo(svc.kpis().mesMenorSaldo) + ')' : '')"
           icon="⚠️" variant="danger"
           [value]="svc.kpis().menorSaldo" [delta]="0"
-          [valueColor]="svc.kpis().menorSaldo < 0 ? '#f43F5E' : '#fb923c'" [isCurrency]="true" />
+          [valueColor]="svc.kpis().menorSaldo < 0 ? 'var(--neg)' : 'var(--chart-orange)'" [isCurrency]="true" />
       </div>
 
       <!-- 1) Composição do Fluxo  |  2) Saldo Acumulado (linha) -->
@@ -152,7 +124,7 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
             <p class="card-sub">Entradas, saídas e saldo acumulado mês a mês</p>
           </div>
           <div class="toolbar">
-            <button class="btn-export-mini" [disabled]="!svc.fluxoPorPeriodo().length" (click)="exportarFluxo()">📊 Excel</button>
+            <button class="btn-export-mini" [disabled]="!svc.fluxoPorPeriodo().length" (click)="exportarFluxo()">Exportar Excel</button>
           </div>
         </div>
         @if (svc.fluxoPorPeriodo().length) {
@@ -207,7 +179,7 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
             </label>
             <button class="btn-ghost" (click)="svc.expandirTudo()">Expandir tudo</button>
             <button class="btn-ghost" (click)="svc.recolherTudo()">Recolher tudo</button>
-            <button class="btn-export-mini" [disabled]="!svc.linhas().length" (click)="exportarFcp()">📊 Excel</button>
+            <button class="btn-export-mini" [disabled]="!svc.linhas().length" (click)="exportarFcp()">Exportar Excel</button>
           </div>
         </div>
 
@@ -374,7 +346,7 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
             <p class="card-sub">{{ svc.totalPagar() }} títulos em aberto • custos e despesas, por fornecedor</p>
           </div>
           <div class="toolbar">
-            <button class="btn-export-mini" [disabled]="!svc.totalPagar()" (click)="exportarPagar()">📊 Excel</button>
+            <button class="btn-export-mini" [disabled]="!svc.totalPagar()" (click)="exportarPagar()">Exportar Excel</button>
           </div>
         </div>
 
@@ -407,7 +379,7 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
     <!-- Drawer: títulos que compõem a conta -->
     @if (svc.contaSelecionada(); as conta) {
       <div class="drawer-backdrop" (click)="svc.fecharDetalhe()">
-        <aside class="drawer" (click)="$event.stopPropagation()" role="dialog" aria-label="Títulos da conta">
+        <aside class="drawer" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" aria-modal="true" (click)="$event.stopPropagation()" role="dialog" aria-label="Títulos da conta">
           <div class="drawer-header">
             <div>
               <div class="drawer-code">{{ conta.classificacao }}</div>
@@ -417,8 +389,8 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
               </div>
             </div>
             <div class="drawer-actions">
-              <button class="btn-export-mini" [disabled]="!svc.totalTitulos()" (click)="exportarTitulos()">📊 Excel</button>
-              <button class="close-btn" (click)="svc.fecharDetalhe()">✕</button>
+              <button class="btn-export-mini" [disabled]="!svc.totalTitulos()" (click)="exportarTitulos()">Exportar Excel</button>
+              <button class="close-btn" cdkFocusInitial aria-label="Fechar detalhes" (click)="svc.fecharDetalhe()">✕</button>
             </div>
           </div>
 
@@ -493,66 +465,17 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
     }
   `,
   styles: [`
-    /* ── Ajuda ── */
-    .help-backdrop{position:fixed;inset:0;background:var(--backdrop);backdrop-filter:blur(8px);display:flex;justify-content:center;align-items:center;z-index:9999;animation:fadeIn .2s ease}
-    .help-modal{width:850px;max-width:95vw;max-height:85vh;overflow:hidden;background:var(--modal-bg);border:1px solid var(--tint-3);border-radius:22px;display:flex;flex-direction:column;box-shadow:0 20px 60px var(--backdrop);animation:modalIn .25s ease}
-    .help-header{padding:28px 30px;border-bottom:1px solid var(--tint-2);display:flex;justify-content:space-between;align-items:flex-start}
-    .help-badge{display:inline-flex;background:var(--accent-soft);color:var(--accent);padding:5px 12px;border-radius:50px;font-size:12px;margin-bottom:14px}
-    .help-header h2{font-size:28px;font-family:'Syne';margin-bottom:8px}
-    .help-header p{color:var(--muted);line-height:1.6;max-width:600px}
-    .close-btn{width:40px;height:40px;border-radius:50%;border:none;background:var(--tint-2);color:var(--text-strong);cursor:pointer;transition:.2s}
-    .close-btn:hover{background:var(--accent);transform:rotate(90deg)}
-    .help-body{flex:1;overflow:auto;padding:26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px}
-    .help-card{display:flex;gap:18px;background:var(--modal-card);border:1px solid var(--tint-1);border-radius:16px;padding:20px;transition:.25s}
-    .help-card:hover{transform:translateY(-4px);border-color:var(--accent);box-shadow:0 10px 25px rgba(244,63,94,.12)}
-    .help-icon{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);font-size:24px;flex-shrink:0}
-    .help-card h4{margin:0 0 8px;font-size:15px;color:var(--text-strong)}
-    .help-card p{margin:0;color:var(--muted);line-height:1.6;font-size:13px}
-    .help-footer{padding:20px 28px;border-top:1px solid var(--tint-2);display:flex;justify-content:space-between;align-items:center}
-    .footer-info{display:flex;flex-direction:column;gap:5px}
-    .footer-info strong{color:var(--text-strong)}
-    .footer-info span{color:var(--muted);font-size:13px}
-    .btn-entendi{background:var(--accent);color:var(--accent-contrast);border:none;padding:10px 24px;border-radius:10px;font-weight:600;cursor:pointer;transition:.2s}
-    .btn-entendi:hover{background:var(--accent-hover)}
-    @keyframes modalIn{from{opacity:0;transform:translateY(20px) scale(.95)}to{opacity:1;transform:none}}
-    @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-
-    /* ── Layout ── */
-    .page{display:flex;flex-direction:column;gap:24px;padding:20px}
-    .page-header{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:10px}
-    .page-title{font-family:'Syne',sans-serif;font-size:24px;font-weight:800;letter-spacing:-.5px;line-height:1.1;margin:0}
-    .page-title span{background:linear-gradient(90deg,#38BDF8,#38BDF8);-webkit-background-clip:text;-webkit-text-fill-color:#38BDF8}
-    .page-sub{color:var(--muted);font-size:13px;margin-top:5px}
-    .header-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-    .periodo-picker{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-    .input-date{background:var(--tint-2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:12px;font-family:'Outfit',sans-serif;padding:5px 10px;outline:none;color-scheme:var(--color-scheme)}
-    .saldo-ini{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
-    .saldo-ini .input-date{width:110px}
-    .sep{color:var(--muted);font-size:12px}
-    .btn-filtrar{background:rgba(244,63,94,.14);border:1px solid rgba(244,63,94,.3);color:var(--accent);font-size:12px;font-family:'Outfit',sans-serif;font-weight:500;padding:5px 14px;border-radius:8px;cursor:pointer;transition:background .2s}
-    .btn-filtrar:hover:not(:disabled){background:rgba(244,63,94,.25)}
-    button:disabled{opacity:.5;cursor:not-allowed}
     .icon-btn{width:34px;height:34px;border-radius:50%;border:1px solid var(--border);background:var(--tint-1);color:var(--muted);cursor:pointer;transition:.2s;font-weight:700;font-size:15px}
     .icon-btn:hover:not(:disabled){background:var(--accent);color:var(--accent-contrast);border-color:var(--accent)}
-    .kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-    .charts-row{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
-    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px;margin-bottom:20px;min-width:0}
-    .card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px}
-    .card-title{font-family:'Syne',sans-serif;font-weight:700;font-size:15px;letter-spacing:-.3px;margin:0}
-    .card-sub{font-size:11.5px;color:var(--muted);margin:2px 0 0}
     .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
     .check{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer}
-    .btn-ghost{background:var(--tint-1);border:1px solid var(--border);color:var(--text);font-size:11px;padding:5px 12px;border-radius:6px;cursor:pointer;font-family:'Outfit',sans-serif}
-    .btn-ghost:hover:not(:disabled){background:var(--tint-3)}
-    .btn-export-mini{background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.3);color:var(--accent);font-size:11px;padding:5px 12px;border-radius:6px;cursor:pointer;font-family:'Outfit',sans-serif;font-weight:500;transition:background .2s}
-    .btn-export-mini:hover:not(:disabled){background:rgba(244,63,94,.22)}
     .btn-link{background:none;border:none;color:var(--info);font-size:11px;cursor:pointer;font-family:'Outfit',sans-serif;text-decoration:underline}
 
     /* ── Tabelas ── */
     .table-wrapper{overflow-x:auto}
     .fcp-table{width:100%;border-collapse:collapse;font-size:12px;min-width:720px}
     .fcp-table thead{background:var(--tint-1);border-bottom:1px solid var(--border)}
-    .fcp-table th{padding:12px;text-align:center;font-weight:600;color:var(--muted);text-transform:uppercase;font-size:10px;letter-spacing:.5px;white-space:nowrap}
+    .fcp-table th{padding:12px;text-align:center;font-weight:600;color:var(--muted);text-transform:uppercase;font-size:11px;letter-spacing:.5px;white-space:nowrap}
     .fcp-table td{padding:10px 12px;color:var(--text);text-align:left;vertical-align:middle}
     .fcp-table tbody tr{border-bottom:1px solid var(--border);transition:background .2s}
     .fcp-table tbody tr:hover{background:var(--tint-1)}
@@ -566,7 +489,7 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
     .row-grupo,.row-analitica{cursor:pointer}
     .row-grupo .cell-conta{font-weight:600}
     .row-analitica .cell-conta{font-weight:400}
-    .row-ativa{background:rgba(56,189,248,.08)!important}
+    .row-ativa{background:color-mix(in srgb,var(--info) 8%,transparent)!important}
     .row-resultado{background:var(--tint-2);border-top:1px solid var(--border);border-bottom:2px solid var(--border)}
     .row-resultado td{font-weight:700}
     .cell-class{white-space:nowrap}
@@ -575,8 +498,8 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
     .chev{background:none;border:none;color:var(--muted);cursor:pointer;width:18px;padding:0;font-size:10px}
     .chev:hover{color:var(--text)}
     .chev-spacer{display:inline-block;width:18px}
-    .tag{background:rgba(100,116,139,.2);color:var(--text);padding:3px 8px;border-radius:4px;font-size:10px;font-weight:500}
-    .tag-analitica{background:rgba(56,189,248,.15);color:var(--info)}
+    .tag{background:var(--tint-3);color:var(--text);padding:3px 8px;border-radius:4px;font-size:10px;font-weight:500}
+    .tag-analitica{background:color-mix(in srgb,var(--info) 10%,transparent);color:var(--info)}
     .titulos td{white-space:nowrap}
 
     .cell-class,.cell-conta{text-align:left}
@@ -610,31 +533,20 @@ import { FcpColumnProvider } from '../../../shared/components/tables/fcp/column-
     @keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
 
     /* ── Drawer ── */
-    .drawer-backdrop{position:fixed;inset:0;background:var(--backdrop);backdrop-filter:blur(3px);z-index:99999;display:flex;justify-content:flex-end;animation:fadeIn .15s ease}
+    .drawer-backdrop{position:fixed;inset:0;background:var(--backdrop);backdrop-filter:blur(3px);z-index:99999;display:flex;justify-content:flex-end;}
     .drawer{width:min(1000px,96vw);height:100%;background:var(--modal-bg);border-left:1px solid var(--tint-3);display:flex;flex-direction:column;box-shadow:-20px 0 60px var(--shadow-color);animation:drawerIn .22s ease}
     @keyframes drawerIn{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
-    .drawer-header{padding:22px 26px;border-bottom:1px solid var(--tint-2);display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+    .drawer-header{padding:var(--panel-gap) var(--page-gutter);border-bottom:1px solid var(--tint-2);display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
     .drawer-code{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-    .drawer-title{font-family:'Syne',sans-serif;font-size:20px;margin:4px 0}
     .drawer-valor{font-size:22px;font-weight:700}
     .drawer-actions{display:flex;align-items:center;gap:10px}
-    .drawer-body{flex:1;overflow:auto;padding:22px 26px;display:flex;flex-direction:column;gap:16px}
-    .drawer-sub{font-size:13px;color:var(--muted);margin:0;font-weight:600}
+    .drawer-body{flex:1;overflow:auto;padding:var(--panel-gap) var(--page-gutter);display:flex;flex-direction:column;gap:16px}
     .pager{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px}
     .pager-btns{display:flex;gap:8px}
     .drawer-totais{display:flex;gap:32px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--border);font-size:13px}
     .drawer-totais div{display:flex;flex-direction:column;gap:2px}
 
     /* ── Responsivo ── */
-    @media (max-width:1100px){
-      .kpi-grid{grid-template-columns:repeat(2,1fr)}
-      .charts-row{grid-template-columns:1fr}
-    }
-    @media (max-width:768px){
-      .kpi-grid{grid-template-columns:1fr}
-      .page-header{flex-direction:column}
-      .page{padding:12px}
-    }
   `],
 })
 export class FcpComponent implements OnInit {
@@ -644,7 +556,6 @@ export class FcpComponent implements OnInit {
   protected readonly skeletonRows = [1, 2, 3, 4, 5, 6];
   protected readonly colunasPagar = new FcpColumnProvider().getColunas();
 
-  readonly ajudaAberta = signal(false);
 
   readonly ajuda: HelpItem[] = [
     { titulo: 'O que é o FCP', descricao: 'Fluxo de Caixa Projetado: mostra, mês a mês, quanto deve entrar e sair do caixa a partir dos títulos a receber e a pagar em aberto.' },
@@ -660,27 +571,13 @@ export class FcpComponent implements OnInit {
   @HostListener('document:keydown.escape')
   onEsc(): void {
     if (this.svc.contaSelecionada()) this.svc.fecharDetalhe();
-    else if (this.ajudaAberta()) this.fecharAjuda();
   }
 
-  abrirAjuda(): void { this.ajudaAberta.set(true); }
-  fecharAjuda(): void { this.ajudaAberta.set(false); }
 
   ngOnInit(): void {
     this.svc.carregar();
   }
 
-  iconeAjuda(titulo: string): string {
-    if (titulo.startsWith('O que')) return '💧';
-    if (titulo.startsWith('Entradas')) return '↕️';
-    if (titulo.startsWith('Saldo')) return '🏦';
-    if (titulo.startsWith('Menor')) return '⚠️';
-    if (titulo.startsWith('Conta')) return '🧩';
-    if (titulo.startsWith('Expandir')) return '🌲';
-    if (titulo.startsWith('Consultar')) return '🔎';
-    if (titulo.startsWith('Filtros')) return '🎛️';
-    return 'ℹ️';
-  }
 
   onDataInicio(v: string): void { this.svc.dataInicio.set(v); }
   onDataFim(v: string): void { this.svc.dataFim.set(v); }

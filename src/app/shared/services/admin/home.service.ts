@@ -13,12 +13,14 @@ import { ResumoChamados, Aviso, StatusIntegracao, ItemHome } from '../../models/
 /** Nome exibido de cada grupo (primeiro segmento da rota) e a ordem em que aparecem. */
 const CATEGORIAS: Record<string, string> = {
   chamados: 'Atendimento',
+  planejamento: 'Planejamento',
+  'gestao-pessoas': 'Gestão de Pessoas',
   financeiro: 'Financeiro',
   estoque: 'Estoque',
   telemetria: 'Telemetria',
   admin: 'Administração',
 };
-export const ORDEM_CATEGORIAS = ['Atendimento', 'Financeiro', 'Estoque', 'Telemetria', 'Administração'];
+export const ORDEM_CATEGORIAS = Object.values(CATEGORIAS);
 
 const CHAVE_FAVORITOS = 'home-favoritos';
 const CHAVE_RECENTES = 'home-recentes';
@@ -30,8 +32,7 @@ export class HomeService {
   private readonly auth = inject(AuthService);
   private readonly api = inject(ApiService);
 
-  /** ⚠️ Ligue ao seu AuthService, ex.: computed(() => this.auth.usuario()?.nome ?? '') */
-  readonly nomeUsuario = signal<string>('');
+  readonly nomeUsuario = computed(() => this.auth.usuario()?.nome?.trim().split(/\s+/)[0] ?? '');
 
   /** Todas as rotas que publicaram `data: menu(...)`. */
   private readonly catalogo: ItemHome[] = this._montarCatalogo(this.router.config);
@@ -45,17 +46,29 @@ export class HomeService {
   // ─── Widgets: começam vazios (a Home mostra "não conectado"); alimente com suas APIs ───
   readonly resumoChamados = signal<ResumoChamados | null>(null);
   readonly avisos = signal<Aviso[]>([]);
+  readonly carregandoAvisos = signal(false);
+  readonly erroAvisos = signal(false);
   readonly integracoes = signal<StatusIntegracao[]>([]);
   readonly carregandoIntegracoes = signal(false);
   readonly erroIntegracoes = signal(false);
 
   /** Avisos + status das integrações (a Home chama ao abrir). */
   carregarWidgets(): void {
-    this.api.getAvisos().subscribe({
-      next: r => this.avisos.set(r.data ?? []),
-      error: () => this.avisos.set([]),
-    });
+    this.carregarAvisos();
     this.carregarIntegracoes();
+  }
+
+  carregarAvisos(): void {
+    if (this.carregandoAvisos()) return;
+    this.carregandoAvisos.set(true);
+    this.erroAvisos.set(false);
+    this.api.getAvisos().pipe(finalize(() => this.carregandoAvisos.set(false))).subscribe({
+      next: r => this.avisos.set(r.data ?? []),
+      error: () => {
+        this.avisos.set([]);
+        this.erroAvisos.set(true);
+      },
+    });
   }
 
   carregarIntegracoes(): void {
@@ -89,11 +102,11 @@ export class HomeService {
       if (!pai.path) continue;
       for (const filho of pai.children ?? []) {
         const m = (filho.data as { menu?: MenuRota } | undefined)?.menu;
-        if (!m || filho.path === undefined) continue;
+        if (!m || filho.path === undefined || filho.path.includes(':')) continue;
         itens.push({
           ...m,
           id: `${pai.path}/${filho.path}`,
-          rota: `/${pai.path}/${filho.path}`,
+          rota: filho.path ? `/${pai.path}/${filho.path}` : `/${pai.path}`,
           categoria: CATEGORIAS[pai.path] ?? pai.path.charAt(0).toUpperCase() + pai.path.slice(1),
         });
       }

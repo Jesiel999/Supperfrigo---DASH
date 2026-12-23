@@ -106,11 +106,11 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
 
       <section class="charts">
         <div class="card">
-          <h2>Veículos por situação</h2>
+          <h2 class="card-title">Veículos por situação</h2>
           <app-top-devedores-bar [data]="porSituacao()" valueFormat="quantity" [showDays]="false" [showPercentage]="true" />
         </div>
         <div class="card">
-          <h2>Veículos por disponibilidade</h2>
+          <h2 class="card-title">Veículos por disponibilidade</h2>
           <app-top-devedores-bar [data]="porDisponibilidade()" valueFormat="quantity" [showDays]="false" [showPercentage]="true"
             [valueColors]="['#1F8A8C']" [barColors]="['#1F8A8C']" />
         </div>
@@ -151,7 +151,7 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
       }
 
       <section class="card">
-        <div class="table-head"><div><h2>Veículos</h2><p>{{ svc.total() }} registros</p></div>
+        <div class="table-head"><div><h2 class="card-title">Veículos</h2><p>{{ svc.total() }} registros</p></div>
           <button type="button" class="btn-export-mini" aria-label="Exportar listagem de veículos em Excel"
             (click)="exportar()" [disabled]="!svc.total() || svc.carregando() || exportando()">
             {{ exportando() ? 'Exportando…' : '📊 Excel' }}
@@ -178,8 +178,7 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
     .page { display:grid; grid-template-columns:minmax(0,1fr); gap:18px; width:100%; max-width:1440px; margin-inline:auto; }
     .page-header,.table-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; }
     h1,h2,p { margin:0; }
-    h2 { font-size:16px; margin-bottom:12px; }
-    .page-title { font-size:26px; }.page-title span { color:#f43f5e; }
+    h2 { margin-bottom:12px; }
     .page-sub,.table-head p,.limitation { color:var(--muted); font-size:13px; margin-top:6px; }
     .filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
     input,select,button { min-height:38px; padding:7px 10px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); }
@@ -194,7 +193,7 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
     .help-modal[open] { display:flex; flex-direction:column; }
     .help-modal::backdrop { background:var(--backdrop); backdrop-filter:blur(8px); }
     .help-header { padding:28px 30px; border-bottom:1px solid var(--tint-2); display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
-    .help-header h2 { font:700 28px 'Syne',sans-serif; margin:0 0 8px; }
+    .help-header h2 { margin-block: 8px; }
     .help-header p, .help-card p { color:var(--muted); line-height:1.6; }
     .help-badge { display:inline-flex; background:var(--accent-soft); color:var(--accent); padding:5px 12px; border-radius:50px; font-size:12px; margin-bottom:14px; }
     .close-btn { width:40px; height:40px; border-radius:50%; border:none; background:var(--tint-2); color:var(--text-strong); flex-shrink:0; }
@@ -202,7 +201,7 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
     .help-body { flex:1; overflow:auto; padding:26px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 300px),1fr)); gap:18px; }
     .help-card { display:flex; gap:18px; background:var(--modal-card); border:1px solid var(--tint-1); border-radius:16px; padding:20px; }
     .help-icon { width:52px; height:52px; border-radius:14px; display:grid; place-items:center; background:var(--accent-soft); font-size:24px; flex-shrink:0; }
-    .help-card h3 { margin:0 0 8px; font-size:15px; color:var(--text-strong); }
+    .help-card h3 { margin-bottom: 6px; }
     .help-card p { font-size:13px; }
     .help-footer { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:20px 28px; border-top:1px solid var(--tint-2); }
     .footer-info { display:flex; flex-direction:column; gap:5px; }
@@ -215,7 +214,6 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
     .card { min-width:0; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; }
     .table-head { align-items:center; margin-bottom:12px; }
     .card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; flex-wrap:wrap; gap:12px; }
-    .card-title { font-family:'Syne',sans-serif; font-weight:700; font-size:15px; letter-spacing:-.3px; margin:0; }
     .card-sub { font-size:12px; line-height:1.45; color:var(--muted); margin:4px 0 0; }
     .btn-export-mini { min-height:auto; background:rgba(244,63,94,.12); border:1px solid rgba(244,63,94,.3);
       color:var(--accent); font:500 11px 'Outfit',sans-serif; padding:5px 12px; border-radius:6px; }
@@ -235,7 +233,7 @@ import { EstoqueVeiculosService, formatarMarcaModelo } from '../../../shared/ser
     .pagination { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:12px; margin-top:12px; }
     .empty,.error { padding:12px 0; color:var(--muted); }.error { color:#f87171; }
     @media(max-width:900px) { .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .charts { grid-template-columns:1fr; } }
-    @media(max-width:560px) { .kpis { grid-template-columns:1fr; } .page-title { font-size:22px; } input,select { flex:1 1 100%; } }
+    @media(max-width:560px) { .kpis { grid-template-columns:1fr; } input,select { flex:1 1 100%; } }
   `],
 })
 export class EstoqueVeiculosComponent {

@@ -1,43 +1,43 @@
 export const DashboardColors = {
-  danger: '#f43f5e',
-  warning: '#fb923c',
-  info: '#38bdf8',
-  success: '#34d399',
-  neutral: '#9ca3af',
+  danger: 'var(--neg)',
+  warning: 'var(--chart-orange)',
+  info: 'var(--info)',
+  success: 'var(--pos)',
+  neutral: 'var(--muted)',
 
   inadimplencia: {
-    valor: '#f43f5e',
-    diasAtraso: '#fb923c',
-    vencido: '#f43f5e',
-    pago: '#34d399',
+    valor: 'var(--neg)',
+    diasAtraso: 'var(--chart-orange)',
+    vencido: 'var(--neg)',
+    pago: 'var(--pos)',
   },
 
   pagar: {
-    valor: '#fb923c',
+    valor: 'var(--chart-orange)',
   },
 
   receber: {
-    valor: '#38bdf8',
+    valor: 'var(--info)',
   },
 
   fcp: {
-    valor_pagar: '#fb923c',
-    valor_receber: '#38bdf8',
-    pago: '#fb923c',
-    vencido: '#38bdf8',
+    valor_pagar: 'var(--chart-orange)',
+    valor_receber: 'var(--info)',
+    pago: 'var(--chart-orange)',
+    vencido: 'var(--info)',
   },
 
   dre: {
-    valor_pagar: '#fb923c',
-    valor_receber: '#38bdf8',
+    valor_pagar: 'var(--chart-orange)',
+    valor_receber: 'var(--info)',
   },
 
   estoque: {
-    valor: '#38bdf8',
+    valor: 'var(--info)',
   },
 
   tabela: {
-    texto: '#e5e7eb',
-    muted: '#9ca3af',
+    texto: 'var(--text)',
+    muted: 'var(--muted)',
   }
 } as const;

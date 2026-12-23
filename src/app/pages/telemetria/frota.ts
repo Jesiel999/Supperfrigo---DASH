@@ -5,7 +5,7 @@ import { Component } from '@angular/core';
   template: `
     <div class="placeholder">
       <div class="icon">📈</div>
-      <h2>Frota</h2>
+      <h1>Frota</h1>
       <p>Geral</p>
       <span class="badge">Em desenvolvimento</span>
     </div>
@@ -17,7 +17,6 @@ import { Component } from '@angular/core';
    text-align: center;
     }
     .icon { font-size: 52px; }
-    h2 { font-family: 'Syne',sans-serif; font-size: 22px; color: var(--text); }
     p  { font-size: 14px; }
     .badge {
       background: rgba(251,146,60,.1); border: 1px solid rgba(251,146,60,.25);

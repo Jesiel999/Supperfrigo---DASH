@@ -16,7 +16,7 @@ import {
   RankingEstoqueItem,
 } from '../../models/estoque/estoque.models';
 
-const PALETA = ['#1F8A8C', '#F2A93B', '#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#818cf8', '#f472b6'];
+const PALETA = ['var(--chart-teal)', 'var(--chart-orange)', 'var(--info)', 'var(--purple)', 'var(--pos)', 'var(--warn)', 'var(--chart-indigo)', 'var(--chart-pink)'];
 type Classificacao = keyof EstoqueOpcoes;
 const opcoesVazias: EstoqueOpcoes = { categorias: [], grupos: [] };
 

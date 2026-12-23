@@ -13,7 +13,7 @@ const NOVO = (): AvisoAdmin => ({ titulo: '', tag: null, publicar_de: null, publ
     <div class="page">
       <header class="topo">
         <div>
-          <h1 class="titulo">Avisos da Home</h1>
+          <h1 class="page-title">Avisos da Home</h1>
           <p class="sub">Comunicados exibidos para todos os usuários na tela inicial (até 5 por vez, os importantes primeiro).</p>
         </div>
         <button type="button" class="btn" (click)="novo()">+ Novo aviso</button>
@@ -84,11 +84,9 @@ const NOVO = (): AvisoAdmin => ({ titulo: '', tag: null, publicar_de: null, publ
   styles: [`
     .page{display:flex;flex-direction:column;gap:18px;padding:20px;max-width:1100px;margin:0 auto}
     .topo{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
-    .titulo{margin:0;font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--text-strong)}
     .sub{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
     .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px}
     .form{display:flex;flex-direction:column;gap:12px}
-    .form h2{margin:0;font-size:15px;font-family:'Syne',sans-serif;color:var(--text-strong)}
     label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
     input[type=text],input[type=date],select{background:var(--tint-2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;font-family:'Outfit',sans-serif;padding:8px 10px;outline:none;color-scheme:var(--color-scheme)}
     .linha{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}

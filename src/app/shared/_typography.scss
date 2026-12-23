@@ -1,0 +1,28 @@
+// A hierarquia semântica define o padrão. Cartões e janelas mantêm seu
+// tamanho visual mesmo quando ocupam níveis diferentes na página.
+:where(app-root) {
+  :is(h1, h2, h3, h4, h5, h6), .heading-item {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    color: var(--text-strong);
+    letter-spacing: normal;
+  }
+
+  h1 {
+    font: var(--heading-page);
+    letter-spacing: -.015em;
+    text-wrap: balance;
+  }
+  h1 > span { color: var(--accent); }
+
+  h2 { font: var(--heading-section); }
+  h3, h2.card-title { font: var(--heading-card); }
+  h4, .heading-item, .help-card h3 { font: var(--heading-item); }
+  h5, h6, h3.drawer-sub { font: var(--heading-compact); }
+
+  .modal-header h2, .help-header h2, h2.modal-title, h2.drawer-title {
+    font: var(--heading-dialog);
+    letter-spacing: -.01em;
+    text-wrap: balance;
+  }
+}

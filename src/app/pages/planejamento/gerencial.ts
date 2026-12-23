@@ -114,8 +114,8 @@ interface Relatorio {
   styles: [`
     :host { display: block; max-width: 1400px; margin: 0 auto; color: var(--text); }
     a { color: var(--accent); }
-    h1 { margin: 12px 0 4px; font-size: clamp(24px, 4vw, 36px); }
-    h2 { margin-bottom: 14px; font-size: 19px; }
+    h1 { margin: 12px 0 4px; }
+    h2 { margin-bottom: 14px; }
     p, label, article span { color: var(--text-secondary, var(--muted)); }
     .filters, .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 12px; margin: 20px 0; }
     label { display: grid; gap: 6px; font-size: 13px; }

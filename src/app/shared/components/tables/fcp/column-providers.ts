@@ -93,11 +93,7 @@ export class FcpColumnProvider
         headerName: 'Status',
         width: 150,
         cellRenderer:
-          CellFormatters.statusBadgeCellRenderer<FcpTituloTable>({
-            PAGO: 'background:rgba(52,211,153,.12);color:#34d399;border:1px solid rgba(52,211,153,.2)',
-            ABERTO: 'background:rgba(100,116,139,.15);color:#cbd5e1;border:1px solid rgba(100,116,139,.3)',
-            VENCIDO: 'background:rgba(244,63,94,.15);color:#f43f5e;border:1px solid rgba(244,63,94,.3)',
-          }),
+          CellFormatters.statusBadgeCellRenderer<FcpTituloTable>(),
       },
       {
         field: 'numero_conta_resultado',

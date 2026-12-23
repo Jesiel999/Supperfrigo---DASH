@@ -29,7 +29,6 @@ export class PessoasApi {
 export const GP_STYLES = `
   :host{display:block;padding:clamp(16px,3vw,32px);color:var(--text)}
   .page{max-width:1320px;margin:auto;display:grid;gap:18px}
-  h1,h2,h3,p{margin:0} h1{font-size:clamp(22px,3vw,32px)} h2{font-size:19px} h3{font-size:15px}
   .cabecalho,.linha,.acoes{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
   .cabecalho{justify-content:space-between;align-items:flex-start}
   .cabecalho p{margin-top:6px;color:var(--muted);font-size:13px}

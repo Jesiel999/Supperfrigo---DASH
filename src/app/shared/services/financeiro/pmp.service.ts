@@ -263,7 +263,7 @@ export class PmpService {
   readonly seriesPagamento = computed((): Serie[] => {
     const linhas = this.linhasPagamento();
     return [
-      { id: 'pmp', label: 'PMP (dias)', cor: '#FB923C', formatador: 'number', pontos: linhas.pmp },
+      { id: 'pmp', label: 'PMP (dias)', cor: 'var(--chart-orange)', formatador: 'number', pontos: linhas.pmp },
     ];
   });
 

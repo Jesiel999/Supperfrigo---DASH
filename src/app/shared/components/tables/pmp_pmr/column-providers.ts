@@ -34,11 +34,7 @@ export class PmpColumnProviders implements TableColumnProvider<PmpApiItem> {
       },
       {
         field: 'status_financeiro', headerName: 'Status', width: 130,
-        cellRenderer: CellFormatters.statusBadgeCellRenderer<PmpApiItem>({
-          PAGO: 'background:rgba(52,211,153,.12);color:#34d399;border:1px solid rgba(52,211,153,.2)',
-          ABERTO: 'background:rgba(100,116,139,.15);color:#cbd5e1;border:1px solid rgba(100,116,139,.3)',
-          VENCIDO: 'background:rgba(244,63,94,.15);color:#f43f5e;border:1px solid rgba(244,63,94,.3)',
-        }),
+        cellRenderer: CellFormatters.statusBadgeCellRenderer<PmpApiItem>(),
       },
     ];
   }
@@ -78,11 +74,7 @@ export class PmrColumnProviders implements TableColumnProvider<PmrApiItem> {
       },
       {
         field: 'status_financeiro', headerName: 'Status', width: 130,
-        cellRenderer: CellFormatters.statusBadgeCellRenderer<PmrApiItem>({
-          PAGO: 'background:rgba(52,211,153,.12);color:#34d399;border:1px solid rgba(52,211,153,.2)',
-          ABERTO: 'background:rgba(100,116,139,.15);color:#cbd5e1;border:1px solid rgba(100,116,139,.3)',
-          VENCIDO: 'background:rgba(244,63,94,.15);color:#f43f5e;border:1px solid rgba(244,63,94,.3)',
-        }),
+        cellRenderer: CellFormatters.statusBadgeCellRenderer<PmrApiItem>(),
       },
     ];
   }

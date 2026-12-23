@@ -9,7 +9,7 @@ import { Component } from '@angular/core';
     <dialog #ajuda aria-labelledby="titulo-ajuda-planejamento" (click)="$event.target === ajuda && ajuda.close()">
       <div class="conteudo">
         <header>
-          <h2 id="titulo-ajuda-planejamento">Como cadastrar o planejamento</h2>
+          <h2 class="modal-title" id="titulo-ajuda-planejamento">Como cadastrar o planejamento</h2>
           <button class="fechar" type="button" aria-label="Fechar ajuda" autofocus (click)="ajuda.close()">×</button>
         </header>
         <ol>
@@ -45,7 +45,6 @@ import { Component } from '@angular/core';
     dialog::backdrop { background: var(--backdrop); backdrop-filter: blur(8px); }
     header, footer { display: flex; align-items: center; gap: 16px; padding: 16px 20px; }
     header { justify-content: space-between; border-bottom: 1px solid var(--border); }
-    h2 { margin: 0; font: 700 19px 'Syne', sans-serif; }
     ol { margin: 0; padding: 16px 22px 16px 42px; display: grid; gap: 12px; }
     p { margin: 4px 0 0; color: var(--muted); line-height: 1.45; }
     pre { margin: 8px 0 0; padding: 8px 12px; background: var(--tint-1); border-radius: 8px; white-space: pre-wrap; }

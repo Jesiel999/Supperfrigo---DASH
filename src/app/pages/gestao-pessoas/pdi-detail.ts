@@ -12,12 +12,16 @@ interface Registro { id: number; titulo: string; colaborador: string; email?: st
   selector: 'app-pdi-detail', imports: [CommonModule, RouterLink],
   styles: [GP_STYLES + `
     .hero{display:flex;justify-content:space-between;gap:24px;align-items:flex-end;border-bottom:1px solid var(--border);padding-bottom:20px}
-    .hero h1{font-size:30px;margin-top:6px}.eyebrow{color:var(--muted);font-size:13px}.progresso{text-align:right;color:var(--muted)}.progresso strong{display:block;font-size:42px;line-height:1;color:var(--accent)}
-    .tabs{display:flex;gap:26px;border-bottom:1px solid var(--border);overflow:auto}.tabs button{border:0;border-radius:0;background:transparent;padding:14px 2px;color:var(--muted)}.tabs button.ativo{color:var(--accent);border-bottom:3px solid var(--accent);font-weight:600}
+    .hero h1{margin-top:6px}.eyebrow{color:var(--muted);font-size:13px}.progresso{text-align:right;color:var(--muted)}.progresso strong{display:block;font-size:42px;line-height:1;color:var(--accent)}
+    .hero > div { min-width: 0; overflow-wrap: anywhere; }
+    .tabs { display: flex; gap: 0 20px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+    .tabs button { flex: none; border: 0; border-radius: 0; background: transparent; padding: 12px 2px; color: var(--muted); }
+    .tabs button.ativo { color: var(--accent); border-bottom: 3px solid var(--accent); font-weight: 600; }
     .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.kpi{border-left:4px solid var(--accent);padding:14px 16px;box-shadow:0 6px 18px #0000000b}.kpi strong{display:block;font-size:25px}.kpi:nth-child(2){border-color:#b57600}.kpi:nth-child(3){border-color:#65727e}.kpi:nth-child(4){border-color:#168c82}
     .trilha{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.estacao{text-align:center}.circulo{margin:auto;border:7px solid #e5eaed;border-radius:50%;width:58px;height:58px;display:grid;place-items:center;font-size:12px}.circulo.concluida{border-color:var(--accent)}
     .area{display:grid;gap:12px}.area-head{display:flex;align-items:center;gap:10px;cursor:pointer}.area-head strong{flex:1}.barra{height:8px;background:#e8edef;border-radius:8px;overflow:hidden}.barra i{display:block;height:100%;background:var(--accent)}
-    .badge{background:#e6f5f3;color:#087f78;border-radius:15px;padding:4px 10px;font-size:12px}.vazio{padding:24px;text-align:center}
+    .badge { display: inline-block; background: var(--tint-2); color: var(--text-strong); border-radius: 15px; padding: 4px 10px; font-size: 12px; }
+    .vazio{padding:24px;text-align:center}
     @media(max-width:800px){.hero{align-items:flex-start;flex-direction:column}.progresso{text-align:left}.kpis{grid-template-columns:repeat(2,1fr)}}
   `],
   template: `

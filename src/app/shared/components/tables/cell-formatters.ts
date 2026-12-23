@@ -17,7 +17,7 @@ export class CellFormatters {
         : '';
   }
 
-  static currencyCellStyle(cor = '#f43f5e') {
+  static currencyCellStyle(cor = 'var(--neg)') {
     return {
       fontFamily: "'JetBrains Mono', monospace",
       color: cor,
@@ -34,23 +34,32 @@ export class CellFormatters {
       const value = Number(p.value ?? 0);
       const base = { fontFamily: "'JetBrains Mono', monospace" };
 
-      if (value > 90) return { ...base, color: '#f43f5e', fontWeight: '600' };
-      if (value > 60) return { ...base, color: '#fb923c', fontWeight: '500' };
-      if (value > 30) return { ...base, color: '#fbbf24', fontWeight: '400' };
-      return { ...base, color: '#94a3b8', fontWeight: '400' };
+      if (value > 90) return { ...base, color: 'var(--neg)', fontWeight: '600' };
+      if (value > 60) return { ...base, color: 'var(--chart-orange)', fontWeight: '500' };
+      if (value > 30) return { ...base, color: 'var(--warn)', fontWeight: '400' };
+      return { ...base, color: 'var(--muted)', fontWeight: '400' };
     };
   }
 
-  static statusBadgeCellRenderer<T>(mapaEstilos: Record<string, string>): (p: ICellRendererParams<T, string>) => string {
-    return (p) => {
-      const val = (p.value ?? '').toUpperCase();
-      const style = mapaEstilos[val] ?? '';
-      return `<span style="padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;${style}">${p.value ?? ''}</span>`;
+  static statusBadgeCellRenderer<T>(): (p: ICellRendererParams<T, string>) => HTMLElement {
+    return ({ value }) => {
+      const badge = document.createElement('span');
+      const status = value?.trim().toUpperCase();
+      badge.className = 'status-financeiro';
+      if (status === 'PAGO') badge.classList.add('pago');
+      if (status === 'VENCIDO') badge.classList.add('vencido');
+      badge.textContent = value ?? '';
+      return badge;
     };
   }
 
-  static nomeDestaqueCellRenderer<T>(): (p: ICellRendererParams<T, string>) => string {
-    return (p) => `<span style="font-weight:500;">${p.value ?? ''}</span>`;
+  static nomeDestaqueCellRenderer<T>(): (p: ICellRendererParams<T, string>) => HTMLElement {
+    return ({ value }) => {
+      const nome = document.createElement('span');
+      nome.style.fontWeight = '500';
+      nome.textContent = value ?? '';
+      return nome;
+    };
   }
 
   static numberValueFormatter<T>(): ValueFormatterFunc<T> {

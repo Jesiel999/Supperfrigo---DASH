@@ -32,7 +32,7 @@ type Aba = 'cobrancas' | 'envios' | 'clientes';
         <div class="auto-config-left">
           <span class="auto-config-icon">⏰</span>
           <div>
-            <div class="auto-config-title">Envio automático às {{ svc.horaEnvioAutomatico() }}</div>
+            <h2 class="card-title">Envio automático às {{ svc.horaEnvioAutomatico() }}</h2>
             <div class="auto-config-sub">
               @if (svc.envioAutomaticoAtivo()) {
                 Ativo — todo dia, os títulos que baterem em algum marco do funil são enviados sozinhos.
@@ -397,7 +397,7 @@ type Aba = 'cobrancas' | 'envios' | 'clientes';
           <div class="modal" (click)="$event.stopPropagation()">
             <div class="modal-header">
               <div>
-                <h3>Mensagem para {{ c.nome_pessoa }}</h3>
+                <h2>Mensagem para {{ c.nome_pessoa }}</h2>
                 <p class="card-sub">{{ c.documento }} · {{ c.valor_devido | currency:'BRL':'symbol':'1.0-0' }}</p>
               </div>
               <button class="modal-close" (click)="fecharCompositor()">✕</button>
@@ -423,15 +423,11 @@ type Aba = 'cobrancas' | 'envios' | 'clientes';
     .page { display: flex; flex-direction: column; gap: 24px; }
 
     /* Header */
-    .page-header { display: flex; align-items: flex-start; justify-content: space-between; }
-    .page-title  { font-family:'Syne',sans-serif; font-size:24px; font-weight:800; letter-spacing:-.5px; }
-    .page-title span {
-      background: linear-gradient(90deg,#f43f5e,#fb923c);
-      -webkit-background-clip:text; -webkit-text-fill-color:transparent;
-    }
+    .page-header, .card-header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+    .page-header { align-items: flex-start; }
     .page-sub { color:var(--muted); font-size:13px; margin-top:5px; }
 
-    .header-actions { display:flex; gap:10px; }
+    .header-actions { display:flex; flex-wrap:wrap; gap:10px; }
     .btn-auto {
       background: linear-gradient(135deg,#f43f5e,#fb923c); border:none; border-radius:8px;
       color:white; font-size:12px; font-weight:600; font-family:'Outfit',sans-serif;
@@ -450,7 +446,6 @@ type Aba = 'cobrancas' | 'envios' | 'clientes';
     }
     .auto-config-left { display:flex; align-items:center; gap:14px; }
     .auto-config-icon { font-size:22px; }
-    .auto-config-title { font-weight:600; font-size:14px; }
     .auto-config-sub { font-size:12px; color:var(--muted); margin-top:2px; }
 
     .switch { position:relative; display:inline-block; width:44px; height:24px; flex-shrink:0; }
@@ -471,7 +466,8 @@ type Aba = 'cobrancas' | 'envios' | 'clientes';
     .kpi-grid-5 { grid-template-columns:repeat(5,1fr); }
     .kpi {
       background:var(--card); border:1px solid var(--border); border-radius:14px;
-      padding:20px; position:relative; overflow:hidden; transition:transform .2s;
+      container-type: inline-size; overflow-wrap: anywhere;
+      padding:clamp(12px, 3vw, 20px); position:relative; overflow:hidden; transition:transform .2s;
     }
     .kpi:hover { transform:translateY(-2px); }
     .kpi::before {
@@ -484,13 +480,13 @@ type Aba = 'cobrancas' | 'envios' | 'clientes';
     .kpi.warning::before { background:#fb923c; }
 
     .kpi-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
-    .kpi-label { font-size:12px; color:var(--muted); font-weight:500; }
+    .kpi-label { font: 500 14px/1.35 var(--font-ui); color: var(--text); }
     .kpi-icon  { font-size:18px; }
-    .kpi-value { font-family:'JetBrains Mono',monospace; font-size:26px; font-weight:700; letter-spacing:-1px; line-height:1; margin-bottom:6px; }
-    .kpi-value.accent { color:#f43f5e; }
-    .kpi-value.green  { color:#34d399; }
-    .kpi-value.blue   { color:#38bdf8; }
-    .kpi-value.orange { color:#fb923c; }
+    .kpi-value { font: 600 clamp(17px, 12cqi, 26px)/1.25 var(--font-number); letter-spacing: -.04em; margin-bottom: 6px; }
+    .kpi-value.accent { color:var(--neg); }
+    .kpi-value.green  { color:var(--pos); }
+    .kpi-value.blue   { color:var(--info); }
+    .kpi-value.orange { color:var(--warn); }
     .kpi-sub { font-size:11.5px; color:var(--muted); }
 
     /* Tabs */
@@ -508,8 +504,7 @@ type Aba = 'cobrancas' | 'envios' | 'clientes';
 
     /* Card */
     .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:22px; }
-    .card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
-    .card-title  { font-family:'Syne',sans-serif; font-weight:700; font-size:15px; letter-spacing:-.3px; }
+    .card-header { align-items:center; margin-bottom:20px; }
     .card-sub    { font-size:11.5px; color:var(--muted); margin-top:2px; }
 
     /* Funil */
@@ -639,7 +634,6 @@ type Aba = 'cobrancas' | 'envios' | 'clientes';
       padding:22px; width:100%; max-width:480px;
     }
     .modal-header { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:14px; }
-    .modal-header h3 { font-family:'Syne',sans-serif; font-size:15px; font-weight:700; }
     .modal-close {
       background:transparent; border:none; color:var(--muted); font-size:16px; cursor:pointer;
     }

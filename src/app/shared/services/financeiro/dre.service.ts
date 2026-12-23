@@ -281,8 +281,8 @@ export class DreService {
   // ─── Gráficos ───────────────────────────────────────────────
   // Cor por sinal do valor ORIGINAL: positivo = azul, negativo = vermelho.
   // (as barras usam o módulo, por isso o sinal é guardado à parte e vira o array de cores)
-  readonly COR_POSITIVO = '#38BDF8';
-  readonly COR_NEGATIVO = '#f43f5e';
+  readonly COR_POSITIVO = 'var(--info)';
+  readonly COR_NEGATIVO = 'var(--neg)';
   private _cor(v: number): string {
     return v < 0 ? this.COR_NEGATIVO : this.COR_POSITIVO;
   }
@@ -385,7 +385,7 @@ export class DreService {
   readonly carregandoDespesas = signal<boolean>(false);
   private _subDespesas?: Subscription;
 
-  private static readonly PALETA_LINHAS = ['#f43f5e', '#fb923c', '#facc15', '#a78bfa', '#38bdf8', '#34d399', '#f472b6', '#818cf8', '#2dd4bf', '#a3e635', '#e879f9', '#94a3b8'];
+  private static readonly PALETA_LINHAS = ['var(--neg)', 'var(--chart-orange)', 'var(--warn)', 'var(--purple)', 'var(--info)', 'var(--pos)', 'var(--chart-pink)', 'var(--chart-indigo)', 'var(--chart-teal)', 'var(--chart-lime)', 'var(--chart-magenta)', 'var(--muted)'];
   private static readonly MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
   /** "2026-10" → "out/2026" (o line-chart mostra o texto como veio quando não é data ISO). */
@@ -412,7 +412,7 @@ export class DreService {
       {
         id: 'despesas',
         label: 'Despesas',
-        cor: '#f43f5e',
+        cor: 'var(--neg)',
         formatador: 'currency',
         pontos: this.periodosDespesas().map(p => ({ data: this.formatarPeriodo(p), valor: porMes.get(p) ?? 0 })),
       },

@@ -263,7 +263,7 @@ export class PmrService {
     readonly seriesRecebimento = computed((): Serie[] => {
       const linhas = this.linhasRecebimento();
       return [
-        { id: 'pmr', label: 'PMP (dias)', cor: '#FB923C', formatador: 'number', pontos: linhas.pmr },
+        { id: 'pmr', label: 'PMP (dias)', cor: 'var(--chart-orange)', formatador: 'number', pontos: linhas.pmr },
       ];
       console.log(linhas.pmr);
     });

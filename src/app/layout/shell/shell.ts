@@ -1,45 +1,43 @@
-import { Component, inject, signal } from '@angular/core';
+import { CdkScrollable } from '@angular/cdk/scrolling';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Component, inject, input, linkedSignal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterOutlet } from '@angular/router';
 import { SidebarComponent } from '../sidebar/sidebar';
-import { TopbarComponent }  from '../topbar/topbar';
-import { AuthService }      from '../../auth/services/auth.service';
+import { TopbarComponent } from '../topbar/topbar';
+import { AuthService } from '../../auth/services/auth.service';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, SidebarComponent, TopbarComponent],
+  imports: [CdkScrollable, RouterOutlet, SidebarComponent, TopbarComponent],
   template: `
     <div class="shell">
-      <app-sidebar
-        [usuario]="auth.usuario()"
-        [open]="sidebarOpen()"
-        (sair)="auth.logout()"
-        (fechar)="sidebarOpen.set(false)"
-      />
-      <div class="shell-main">
-        <app-topbar
-          (menuToggle)="sidebarOpen.set(!sidebarOpen())"
+      @if (!compacto().matches || sidebarOpen()) {
+        <app-sidebar
+          [usuario]="auth.usuario()"
+          [open]="sidebarOpen()"
+          (sair)="auth.logout()"
+          (fechar)="sidebarOpen.set(false)"
         />
-        <main class="shell-content">
+      }
+      <div class="shell-main" [inert]="sidebarOpen()">
+        <app-topbar [comFiltro]="comFiltro()" [menuAberto]="sidebarOpen()"
+                    (menuToggle)="sidebarOpen.set(true)" />
+        <main class="shell-content" cdkScrollable>
           <router-outlet />
         </main>
       </div>
     </div>
   `,
   styles: [`
-    .shell { display:flex; height:100vh; overflow:hidden; background:var(--bg); }
-    .shell-main {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        overflow: visible;
-        min-width: 0;
-    }
-  .shell-content { flex:1; overflow-y:auto; padding:24px; }
-    @media (max-width:1024px) { .shell-content { padding:16px; } }
-    @media (max-width:600px)  { .shell-content { padding:12px; } }
+    .shell { display: flex; height: 100vh; height: 100dvh; overflow: hidden; background: var(--bg); }
+    .shell-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .shell-content { flex: 1; min-height: 0; overflow: auto; padding: var(--page-gutter); }
   `],
 })
 export class ShellComponent {
   protected readonly auth = inject(AuthService);
-  readonly sidebarOpen = signal(false);
+  readonly comFiltro = input(true);
+  protected readonly compacto = toSignal(inject(BreakpointObserver).observe('(max-width: 900px)'), { requireSync: true });
+  readonly sidebarOpen = linkedSignal({ source: this.compacto, computation: () => false });
 }

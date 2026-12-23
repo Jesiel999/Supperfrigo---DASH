@@ -274,8 +274,8 @@ export class FcpService {
 
   // ─── Gráficos ───────────────────────────────────────────────
   // Cor por sinal do valor ORIGINAL: positivo = azul, negativo = vermelho.
-  readonly COR_POSITIVO = '#38BDF8';
-  readonly COR_NEGATIVO = '#f43f5e';
+  readonly COR_POSITIVO = 'var(--info)';
+  readonly COR_NEGATIVO = 'var(--neg)';
   private _cor(v: number): string {
     return v < 0 ? this.COR_NEGATIVO : this.COR_POSITIVO;
   }

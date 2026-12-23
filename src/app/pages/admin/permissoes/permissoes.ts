@@ -214,8 +214,6 @@ const CORES_DISPONIVEIS = [
   styles: [`
     .page{display:flex;flex-direction:column;gap:20px}
     .page-header{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px}
-    .page-title{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;letter-spacing:-.5px}
-    .page-title span{background:linear-gradient(90deg,#a78bfa,#f43f5e);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
     .page-sub{color:var(--muted);font-size:13px;margin-top:4px}
     .btn-primary{background:linear-gradient(135deg,#a78bfa,#38bdf8);border:none;border-radius:8px;color:white;font-size:12.5px;font-weight:600;font-family:'Outfit',sans-serif;padding:9px 18px;cursor:pointer}
 
@@ -236,7 +234,6 @@ const CORES_DISPONIVEIS = [
     /* Card */
     .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px}
     .card-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px}
-    .card-title{font-family:'Syne',sans-serif;font-weight:700;font-size:15px}
 
     .abrangencia-perfil{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px}
 
@@ -292,7 +289,6 @@ const CORES_DISPONIVEIS = [
     .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px}
     .modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 24px 80px rgba(0,0,0,.6)}
     .modal-header{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--border)}
-    .modal-title{font-family:'Syne',sans-serif;font-size:17px;font-weight:700}
     .modal-close{background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:0}
     .modal-body{padding:20px 24px;display:flex;flex-direction:column;gap:0}
     .modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px}

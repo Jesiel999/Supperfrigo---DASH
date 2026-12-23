@@ -189,7 +189,7 @@ const FORM_VAZIO: EquipamentoPayload = {
         <div class="modal" (click)="$event.stopPropagation()">
           <div class="modal-header">
             <h2>{{ modoEdicao() ? 'Editar Equipamento' : 'Novo Equipamento' }}</h2>
-            <button class="close-btn" (click)="fecharForm()">✕</button>
+            <button class="close-btn" aria-label="Fechar" (click)="fecharForm()">✕</button>
           </div>
 
           <div class="modal-body">
@@ -329,7 +329,7 @@ const FORM_VAZIO: EquipamentoPayload = {
         <div class="modal modal-pequeno" (click)="$event.stopPropagation()">
           <div class="modal-header">
             <h2>Vincular "{{ eq.nome }}"</h2>
-            <button class="close-btn" (click)="fecharVinculo()">✕</button>
+            <button class="close-btn" aria-label="Fechar" (click)="fecharVinculo()">✕</button>
           </div>
 
           <div class="modal-body">
@@ -375,7 +375,7 @@ const FORM_VAZIO: EquipamentoPayload = {
         <div class="modal modal-pequeno" (click)="$event.stopPropagation()">
           <div class="modal-header">
             <h2>Histórico — {{ eq.nome }}</h2>
-            <button class="close-btn" (click)="fecharHistorico()">✕</button>
+            <button class="close-btn" aria-label="Fechar" (click)="fecharHistorico()">✕</button>
           </div>
           <div class="modal-body">
             @if (historico().length === 0) {
@@ -408,6 +408,7 @@ const FORM_VAZIO: EquipamentoPayload = {
       </div>
     }
   `,
+  styleUrl: '../modal-cadastro.scss',
   styles: [`
     .page { display: flex; flex-direction: column; gap: 24px; padding: 20px; }
 
@@ -415,8 +416,6 @@ const FORM_VAZIO: EquipamentoPayload = {
       display: flex; align-items: flex-start; justify-content: space-between;
       flex-wrap: wrap; gap: 12px;
     }
-    .page-title { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 800; margin: 0; }
-    .page-title span { color: var(--accent3); }
     .page-sub { color: var(--muted); font-size: 13px; margin-top: 5px; }
 
     .btn-novo {
@@ -434,7 +433,6 @@ const FORM_VAZIO: EquipamentoPayload = {
       border-radius: 14px; padding: 22px;
     }
     .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-    .card-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px; margin: 0; }
     .card-sub { font-size: 11.5px; color: var(--muted); margin: 0; }
 
     .filtros-card { padding: 16px 22px; }
@@ -491,24 +489,8 @@ const FORM_VAZIO: EquipamentoPayload = {
     .btn-pag:disabled { opacity: .4; cursor: not-allowed; }
 
     /* Modais */
-    .modal-backdrop {
-      position: fixed; inset: 0; background: var(--backdrop); backdrop-filter: blur(8px);
-      display: flex; justify-content: center; align-items: center; z-index: 9999;
-    }
-    .modal {
-      width: 720px; max-width: 95vw; max-height: 88vh; overflow: hidden;
-      background: var(--modal-bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: 20px;
-      display: flex; flex-direction: column; box-shadow: 0 20px 60px var(--shadow-color);
-    }
+    .modal { width: 720px; }
     .modal-pequeno { width: 480px; }
-
-    .modal-header { padding: 22px 26px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
-    .modal-header h2 { font-size: 18px; font-family: 'Syne'; margin: 0; }
-    .close-btn { width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--tint-2); color: var(--text-strong); cursor: pointer; }
-    .close-btn:hover { background: color-mix(in srgb, var(--neg) 15%, transparent); color: var(--neg); }
-
-    .modal-body { padding: 22px 26px; overflow-y: auto; flex: 1; }
-    .modal-footer { padding: 18px 26px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
 
     .btn-primario { background: var(--accent); color: var(--accent-contrast); border: none; padding: 9px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; }
     .btn-primario:disabled { opacity: .5; cursor: not-allowed; }
