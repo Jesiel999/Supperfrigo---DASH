@@ -1,0 +1,287 @@
+<main class="dashboard-bi comercial">
+  <header class="page-header">
+    <div>
+      <h1>Dashboard de Negociações</h1>
+      <p class="page-sub">Acompanhamento gerencial das negociações de veículos.</p>
+    </div>
+    <div class="header-right">
+      <button class="btn-ghost" (click)="atualizar()"><app-icon name="refresh"/> Atualizar dados</button>
+      <button class="btn-filtrar" (click)="listar()">Ver negociações <app-icon name="arrow"/></button>
+    </div>
+  </header>
+  <form class="card filtros" (ngSubmit)="aplicar()">
+    <div class="campos">
+      <label>De<input class="input-date" type="date" name="inicio" [(ngModel)]="form.inicio" required></label>
+      <label>Até<input class="input-date" type="date" name="fim" [(ngModel)]="form.fim" required></label>
+      <label>Referência<select class="select-mini" name="data" [(ngModel)]="form.data">
+        <option value="negociado">Data da negociação</option><option value="finalizado">Data da finalização</option>
+      </select></label>
+      <label>Empresa<select class="select-mini" name="empresa" [(ngModel)]="form.codigo_empresa">
+        <option value="">Todas selecionadas</option>
+        @for(e of empresas.empresasVisiveis();track e.codigo){<option [value]="e.codigo">{{e.nome}}</option>}
+        @if(!empresas.empresasVisiveis().length){
+          @for(e of painel()?.empresas;track $index){<option [value]="e.codigo">{{nome(e,true)}}</option>}
+        }
+      </select></label>
+      <button class="btn-ghost" type="button" [attr.aria-expanded]="avancado()" (click)="avancado.set(!avancado())">
+        Mais filtros @if(ativos().length){ ({{ativos().length}}) } <app-icon name="down"/>
+      </button>
+      <button class="btn-filtrar">Aplicar</button>
+      <button class="btn-ghost" type="button" (click)="limpar()">Limpar</button>
+    </div>
+    @if(avancado()){
+      <div class="campos extras">
+        <label>Vendedor<select class="select-mini" name="vendedor" [(ngModel)]="form.vendedor">
+          <option value="">Todos</option>
+          @for(v of painel()?.vendedores;track chave(v)){<option [value]="chave(v)">{{nome(v)}} {{v.codigo?'· '+v.codigo:''}}</option>}
+        </select></label>
+        <label>Situação<select class="select-mini" name="situacao" [(ngModel)]="form.situacao">
+          <option value="">Todas</option>@for(s of situacao();track s.id){<option [value]="s.id">{{s.nome}}</option>}
+        </select></label>
+        <label>Operação<select class="select-mini" name="operacao" [(ngModel)]="form.operacao">
+          <option value="">Todas</option>@for(k of tipos;track k){<option [value]="k">{{operacoes[k]}}</option>}
+        </select></label>
+        <label>Documento<select class="select-mini" name="orcamento" [(ngModel)]="form.orcamento">
+          <option value="">Todos</option><option value="false">Negociação</option><option value="true">Orçamento</option>
+        </select></label>
+        <label>Aguardando liberação<select class="select-mini" name="liberacao" [(ngModel)]="form.aguardando_liberacao">
+          <option value="">Todas</option><option value="true">Sim</option><option value="false">Não</option>
+        </select></label>
+      </div>
+    }
+    @if(erroForm()){<p role="alert" class="stock-error">{{erroForm()}}</p>}
+    @if(ativos().length){<div class="acoes chips">@for(x of ativos();track $index){<span class="selo">{{x}}</span>}</div>}
+  </form>
+
+  @if(erro()){<p class="card stock-error" role="alert">{{erro()}} <button class="btn-ghost" (click)="atualizar()">Tentar novamente</button></p>}
+  @else if(!painel()){<p class="card stock-loading" role="status">Consultando indicadores…</p>}
+  @if(painel();as d){
+    @let m=d.atual;
+    <div class="meta">
+      <small>{{aplicado().data==='negociado'?'Negociadas':'Finalizadas'}} de {{data(aplicado().inicio)}} a {{data(aplicado().fim)}}
+        · Comparação com {{data(d.inicio_anterior)}} a {{data(d.fim_anterior)}}</small>
+      <div>
+        @for(s of d.sincronizacao;track s.tenant_id){
+          <div class="acoes sync">
+            @if(d.sincronizacao.length>1){<small>Tenant {{s.tenant_id}}</small>}
+            <span [class.atraso]="s.atrasada || s.status==='ERRO'"><i></i>{{status[s.status]||s.status}}</span>
+            <small>Início {{data(s.inicio,true)}} · Último sucesso {{data(s.sucesso,true)}}</small>
+            @if(s.atrasada && s.sucesso){<strong class="atraso">Dados desatualizados</strong>}
+          </div>
+        }
+      </div>
+    </div>
+    @if(!m['total']){
+      <p class="card vazio" role="status">{{parametros()['sem_empresas']?'Selecione uma empresa no cabeçalho.':'Nenhuma negociação encontrada. Confira o período, os filtros e a última sincronização.'}}</p>
+    }
+    <section class="kpi-grid" aria-label="Indicadores comerciais">
+      @for(card of cards;track card[0]){
+        @let k=card[0]; @let delta=d.variacoes[k];
+        <button class="kpi" (click)="kpi(k)" [disabled]="!m[k] && k!=='conversao'">
+          <app-kpi-card [label]="card[1]" [icon]="card[2]" [variant]="card[3]" [value]="m[k]"
+            [textoValor]="formatar(k,m[k])" [showDelta]="false"/>
+          <span class="comparacao">
+            @if(delta!=null){<b [class.pos]="delta>0" [class.neg]="delta<0">{{delta>0?'+':''}}{{pct(delta)}}</b>}
+            <span>{{d.anterior['total']?'Anterior '+formatar(k,d.anterior[k]):'Sem base anterior'}}</span>
+          </span>
+          <small>
+            @switch(k){
+              @case('fechadas'){ {{pct(m['conversao'])}} das elegíveis }
+              @case('abertas'){ {{parte(m[k])}} do total · {{valor(m['antigas'])}} antigas }
+              @case('veiculos'){ {{m['comprados']}} comprados · {{m['vendidos']}} vendidos · {{m['consignados']}} consignados }
+              @case('liberacao'){ {{parte(m[k])}} · Venda {{dinheiro(m['vendas_liberacao'])}} · Compra {{dinheiro(m['compras_liberacao'])}} }
+              @case('conversao'){ Fechadas ÷ (fechadas + canceladas) }
+              @case('total'){ {{m['canceladas']}} canceladas · {{m['pedidos']}} pedidos em aberto }
+              @case('compras'){ Inclui consignações }
+              @case('vendas'){ Total de venda das situações filtradas }
+            }
+          </small>
+        </button>
+      }
+    </section>
+    <section class="charts-row resumo">
+      <article class="card">
+        <div class="card-header">
+          <h2>Evolução das negociações</h2>
+          <div class="segmentos">
+            @for(a of ['dia','semana','mes'];track a){
+              <button [attr.aria-pressed]="agrupamento()===a" (click)="agrupamento.set(a)">{{['Dia','Semana','Mês'][$index]}}</button>
+            }
+          </div>
+        </div>
+        <small>Eventos no período entre as negociações filtradas. Selecione uma data para consultar os registros.</small>
+        @if(m['total']){
+          @if(d.evolucao.length>1){
+            <app-line-chart #grafico [series]="serie()" [eixoNumerico]="true" [selecionarPonto]="true"
+              (click)="ponto.set(grafico.hoverIndex())" (keydown.enter)="ponto.set(grafico.hoverIndex())"/>
+          }
+          @if(ponto()!=null || d.evolucao.length===1){
+            @let p=d.evolucao[ponto()??0];
+            <div class="acoes"><small>{{data(p.inicio)}} – {{data(p.fim)}}</small>
+              @for(e of eventos;track e[0]){
+                <button class="btn-ghost" [disabled]="!p[e[0]]" (click)="evento(e[0],e[1])">{{e[1]}} · {{p[e[0]]}}</button>
+              }
+            </div>
+          }
+        } @else {<p class="vazio">Sem eventos para exibir.</p>}
+      </article>
+      <article class="card">
+        <div class="card-header"><h2>Distribuição por situação</h2><small>{{valor(m['total'])}} negociações</small></div>
+        @for(s of situacao();track s.id){
+          <button class="barra" [disabled]="!s.dados" (click)="listar(s.nome,{situacao:s.id})" [style.--cor]="'var(--'+cores[s.id]+')'">
+            <span>{{s.nome}}</span><b>{{s.dados?.total||0}} · {{parte(s.dados?.total||0)}}</b>
+            <span class="trilho"><i [style.width.%]="100*(s.dados?.total||0)/(m['total']||1)"></i></span>
+            <small>Venda {{dinheiro(s.dados?.vendas)}} · Compra {{dinheiro(s.dados?.compras)}}</small>
+          </button>
+        }
+      </article>
+    </section>
+    <section class="card">
+      <div class="card-header"><h2>Acompanhamento comercial</h2><small>Selecione um grupo para ver as negociações</small></div>
+      <div class="alertas">
+        @for(a of alertas;track a[0]){
+          <button (click)="listar(a[1],{alerta:a[0]})" [disabled]="!m[a[0]]">
+            <b>{{valor(m[a[0]])}}</b><span>{{a[1]}}</span><app-icon name="right"/>
+          </button>
+        }
+      </div>
+      @if(m['canceladas']){
+        <p class="card-sub">Para analisar os cancelamentos por empresa e vendedor, <button class="link" (click)="form.situacao='2';aplicar()">filtrar o painel por canceladas</button>.</p>
+      }
+    </section>
+    <article class="card">
+      <div class="card-header"><h2>Operações comerciais</h2><small>Operação da negociação</small></div>
+      <div class="tabela" tabindex="0"><table>
+        <thead><tr><th>Operação</th><th>Negociações</th><th>Participação</th><th>Veículos</th><th>Vendas</th><th>Compras</th></tr></thead>
+        <tbody>@for(g of d.operacoes;track g.codigo){
+          <tr (click)="listar(operacoes[g.codigo!],{operacao:g.codigo!})">
+            <td><button class="link">{{operacoes[g.codigo!]}}</button></td><td>{{g.total}}</td><td>{{parte(g.total)}}</td>
+            <td>{{g.veiculos}}</td><td>{{dinheiro(g.vendas)}}</td><td>{{dinheiro(g.compras)}}</td>
+          </tr>
+        }@empty{<tr><td colspan="6">Nenhuma operação no período.</td></tr>}</tbody>
+      </table></div>
+    </article>
+    @for(emp of [false,true]; track emp){
+      <article class="card">
+        <div class="card-header">
+          <h2>{{emp?'Desempenho por empresa':'Ranking de vendedores'}}</h2>
+          @if(!emp){
+            <div class="acoes"><select class="select-mini" aria-label="Ordenar vendedores" [ngModel]="ordem()" (ngModelChange)="ordem.set($event)">
+              @for(o of ordens;track o[0]){<option [value]="o[0]">{{o[1]}}</option>}
+            </select><button class="btn-ghost" (click)="crescente.set(!crescente())">{{crescente()?'↑ Crescente':'↓ Decrescente'}}</button></div>
+          }
+        </div>
+        <div class="tabela" tabindex="0"><table>
+          <thead><tr><th>{{emp?'Empresa':'Vendedor'}}</th><th>Negociações</th><th>Fechadas</th><th>Abertas</th>
+            <th>Canceladas</th><th>Vendas</th><th>Compras</th><th>{{emp?'Veículos':'Conversão'}}</th></tr></thead>
+          <tbody>@for(g of (emp?d.empresas:vendedores());track $index){
+            <tr (click)="grupo(g,emp)">
+              <td><button class="link">{{nome(g,emp)}}</button> <small>{{g.codigo}}</small></td>
+              <td>{{g.total}}</td><td>{{g.fechadas}}</td><td>{{g.abertas}}</td><td>{{g.canceladas}}</td>
+              <td>{{dinheiro(g.vendas)}}</td><td>{{dinheiro(g.compras)}}</td><td>{{emp?g.veiculos:pct(g.conversao)}}</td>
+            </tr>
+          }@empty{<tr><td colspan="8">Sem resultados para estes filtros.</td></tr>}</tbody>
+        </table></div>
+      </article>
+    }
+  }
+  <section #tabela class="card registros">
+    <div class="card-header">
+      <div class="segmentos">
+        <button [attr.aria-pressed]="!itens()" (click)="resetLista(false)">Negociações</button>
+        <button [attr.aria-pressed]="itens()" (click)="resetLista(true)">Veículos</button>
+      </div>
+      @if(!itens()){
+        <button class="btn-export-mini" (click)="exportar()" [disabled]="exportando()||!pagina()?.total">
+          {{exportando()?'Exportando…':'Exportar CSV'}}
+        </button>
+      }
+    </div>
+    @if(rotulo()){<button class="btn-ghost" (click)="resetLista(false)">{{rotulo()}} <app-icon name="close"/></button>}
+    <form class="campos pesquisa" (ngSubmit)="pesquisar()">
+      <label>Código<input class="stock-filter" placeholder="Negociação" name="codigo" inputmode="numeric" pattern="[0-9]+" [(ngModel)]="busca.codigo_negociacao"></label>
+      <label>Cliente<input class="stock-filter" placeholder="Início do nome" maxlength="120" name="cliente" [(ngModel)]="busca.cliente"></label>
+      <label>Placa<input class="stock-filter" placeholder="Placa completa" maxlength="24" name="placa" [(ngModel)]="busca.placa"></label>
+      <label>Chassi<input class="stock-filter" placeholder="Chassi completo" maxlength="64" name="chassi" [(ngModel)]="busca.chassi"></label>
+      <label>Operação do veículo<select name="operacao_veiculo" class="select-mini" [(ngModel)]="busca.operacao_veiculo">
+        <option value="">Todas</option>@for(op of tipos.slice(0,3);track op){<option [value]="op">{{operacoes[op]}}</option>}
+      </select></label>
+      <button class="btn-filtrar"><app-icon name="search"/> Buscar</button>
+      <button type="button" class="btn-ghost" (click)="resetLista(itens())">Limpar busca</button>
+    </form>
+    @if(erroLista()){<p class="stock-error" role="alert">{{erroLista()}} <button class="btn-ghost" (click)="atualizar()">Tentar novamente</button></p>}
+    @if(pagina();as pg){
+      @if(pg.movimentos;as v){
+        <h2>Análise de veículos</h2>
+        <div class="movimentos">
+          <span>Comprados <b>{{valor(v['comprados'])}}</b></span><span>Vendidos <b>{{valor(v['vendidos'])}}</b></span>
+          <span>Consignados <b>{{valor(v['consignados'])}}</b></span>
+          <span>Compra e consignação <b>{{dinheiro(v['valor_compra'])}}</b></span><span>Venda <b>{{dinheiro(v['valor_venda'])}}</b></span>
+        </div>
+        <p class="card-sub">Valores dos itens por operação individual. O resumo do painel usa os totais das negociações.</p>
+      }
+      <div class="stock-pagination">
+        <strong>{{valor(pg.total)}} registros</strong>
+        <select class="select-mini" aria-label="Registros por página" [ngModel]="limite()" (ngModelChange)="limite.set($event);numero.set(1)">
+          @for(q of [20,50,100,200];track q){<option [ngValue]="q">{{q}} por página</option>}
+        </select>
+        <button class="btn-ghost" [disabled]="pg.pagina===1" (click)="numero.set(pg.pagina-1)">Anterior</button>
+        <span>{{pg.paginas?pg.pagina:0}} de {{pg.paginas}}</span>
+        <button class="btn-ghost" [disabled]="pg.pagina>=pg.paginas" (click)="numero.set(pg.pagina+1)">Próxima</button>
+      </div>
+      @if(pg.data.length){
+        <div class="tabela" tabindex="0"><table>
+          <thead><tr>
+            @for(c of colunas;track c[0]){
+              <th><button (click)="ordenarLista(c[0])">{{c[1]}} {{ordenar()===c[0]?(direcao()==='desc'?'↓':'↑'):''}}</button></th>
+            }
+            @if(itens()){<th>Placa</th><th>Chassi</th><th>Valor</th>}
+            @else{
+              <th>Veículos</th><th><button (click)="ordenarLista('total_venda')">Venda ↕</button></th>
+              <th><button (click)="ordenarLista('total_compra')">Compra ↕</button></th><th>Aguarda liberação</th>
+              @if(foco()['alerta']==='antigas'){<th>Dias em aberto</th>}
+            }
+          </tr></thead>
+          <tbody>@for(n of pg.data;track $index){
+            <tr (click)="abrir(n)">
+              <td><button class="link">{{n.codigo_negociacao}}</button></td><td>{{n.empresa||n.codigo_empresa}}</td>
+              <td>{{data(n.data_negociacao)}}</td><td>{{data(n.data_finalizacao)}}</td><td>{{n.nome_cliente||'—'}}</td>
+              <td>{{n.nome_vendedor||'Sem vendedor'}}</td><td>{{operacoes[itens()?n.operacao_veiculo:n.operacao]}}</td>
+              <td><span class="selo" [style.color]="'var(--'+cores[n.situacao_codigo]+')'">{{situacoes[n.situacao_codigo]}}</span></td>
+              @if(itens()){<td>{{n.placa||'—'}}</td><td>{{n.chassi||'—'}}</td><td>{{dinheiro(n.valor)}}</td>}
+              @else{
+                <td>{{n.itens||n.veiculos}}</td><td>{{dinheiro(n.total_venda)}}</td><td>{{dinheiro(n.total_compra)}}</td>
+                <td>{{sim(n.aguardando_liberacao)}}</td>@if(foco()['alerta']==='antigas'){<td>{{n.dias}}</td>}
+              }
+            </tr>
+          }</tbody>
+        </table></div>
+      }@else{<p class="vazio">Nenhum registro encontrado.</p>}
+    }@else if(!erroLista()){<p class="stock-loading" role="status">Carregando registros…</p>}
+  </section>
+
+  <dialog #dialog (cancel)="fechar()" aria-label="Detalhes da negociação">
+    <div class="card-header">
+      <h2>Negociação {{detalhe()?.codigo_negociacao}}</h2>
+      <button class="btn-ghost" (click)="fechar()" aria-label="Fechar detalhes"><app-icon name="close"/></button>
+    </div>
+    @if(detalhe();as n){
+      <div class="blocos">
+        <article><h3>Identificação</h3><p>{{n.empresa||n.codigo_empresa}} · {{situacoes[n.situacao_codigo]}}</p>
+          <p>{{operacoes[n.operacao]}} · {{n.orcamento==null?'Documento não informado':n.orcamento?'Orçamento':'Negociação'}}</p></article>
+        <article><h3>Financeiro</h3><p>Venda <b>{{dinheiro(n.total_venda)}}</b></p><p>Compra <b>{{dinheiro(n.total_compra)}}</b></p>
+          <p>Aguardando liberação · {{sim(n.aguardando_liberacao)}}</p></article>
+        <article><h3>Cliente</h3><p>{{n.codigo_cliente??'—'}} · {{n.nome_cliente||'—'}}</p><p>Documento · {{n.documento_cliente||'—'}}</p></article>
+        <article><h3>Vendedor</h3><p>{{n.codigo_vendedor??'—'}} · {{n.nome_vendedor||'Sem vendedor'}}</p></article>
+        <article><h3>Datas</h3><p>Negociação · {{data(n.data_negociacao,true)}}</p><p>Finalização · {{data(n.data_finalizacao,true)}}</p>
+          <p>Aprovação · {{data(n.data_aprovacao,true)}}</p><p>Cancelamento · {{data(n.data_cancelamento,true)}}</p></article>
+        <article><h3>Pedido</h3><p>Tipo · {{n.pedido_tipo_descricao||'—'}}</p><p>Situação · {{n.pedido_situacao_descricao||'—'}}</p></article>
+      </div>
+      <h3>Veículos ({{filhos(n).length}})</h3>
+      <div class="tabela"><table><thead><tr><th>Placa</th><th>Chassi</th><th>Operação</th><th>Valor</th></tr></thead>
+        <tbody>@for(v of filhos(n);track $index){
+          <tr><td>{{v.placa||'—'}}</td><td>{{v.chassi||'—'}}</td><td>{{operacoes[v.operacao]}}</td><td>{{dinheiro(v.valor)}}</td></tr>
+        }</tbody></table></div>
+    }@else{<p role="status">{{erroDetalhe()||'Consultando detalhes…'}}</p>}
+  </dialog>
+</main>

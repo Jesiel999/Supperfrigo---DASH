@@ -52,7 +52,9 @@ Dockerfile
 nginx.*
 
 #DOCS 
-docs.*
+/docs
 
-#DEPLOY
-deploy
+# Publicar somente o modelo e o instalador, sem backups locais.
+/deploy/*
+!/deploy/coruja.podman.nginx.conf
+!/deploy/aplicar-nginx-podman.sh

@@ -181,9 +181,44 @@ npm ci
 npm run build
 ```
 
-O resultado vai para `dist/`. `deploy/` contém configuração nginx/Podman. O servidor deve ter fallback para `index.html`, preservar o header `Authorization` e encaminhar os prefixos da API.
+O conteúdo de `dist/Coruja/browser/` deve ser publicado em `/usr/share/nginx/html/`. O [modelo do Nginx](deploy/coruja.podman.nginx.conf) corresponde a `/etc/nginx/conf.d/default.conf`, incluído **dentro de `http`** pelo arquivo principal da imagem oficial. Se o arquivo no host se chama `nginx.conf`, confira o destino da montagem antes de atualizar. O modelo contém `map`, `upstream` e `server` e pressupõe o arquivo principal da imagem.
 
-Checklist: confirmar API/proxy; gerar build; validar login, tenant, permissões, exportação e navegação direta em rota interna; revisar cache/PWA.
+### Publicação no Podman
+
+O contêiner `bi_frontend` precisa alcançar `bi-api:8000` na rede Podman. O modelo conserva o DNS de referência `10.89.0.1`. O [instalador](deploy/aplicar-nginx-podman.sh) lê o DNS IPv4 do contêiner. Use Nginx OSS 1.27.3 ou posterior para a [resolução dinâmica do upstream](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#resolve). Mantenha os certificados do domínio em `/etc/letsencrypt/live/coruja.supperfrigo.com.br/` e o webroot do Certbot em `/var/www/certbot`.
+
+No host Linux, a partir da pasta do frontend, confira as montagens e gere uma prévia sem recarregar o serviço.
+
+```bash
+podman exec bi_frontend nginx -v
+podman inspect bi_frontend --format '{{range .Mounts}}{{println .Source "->" .Destination}}{{end}}'
+bash deploy/aplicar-nginx-podman.sh --gerar
+```
+
+Se um arquivo do host estiver montado diretamente em `/etc/nginx/conf.d/default.conf`, informe o caminho de origem mostrado pelo comando anterior. O script compara o arquivo com o do contêiner antes da gravação. O exemplo pressupõe que a origem seja `$PWD/nginx.conf`.
+
+```bash
+CORUJA_NGINX_ARQUIVO="$PWD/nginx.conf" bash deploy/aplicar-nginx-podman.sh
+```
+
+Quando o arquivo estiver apenas na camada gravável do contêiner, use `bash deploy/aplicar-nginx-podman.sh`. Nesse caso, guarde a versão gerada na imagem ou em uma montagem persistente antes de recriar o frontend. O script aceita `CORUJA_NGINX_CONTAINER` e `CORUJA_HTTPS_PORT` para outros nomes e portas. A verificação HTTPS usa a porta publicada em `127.0.0.1`, o nome do domínio e a validação normal do certificado.
+
+O instalador cria um backup no diretório atual, executa `nginx -t`, recarrega o Nginx e verifica páginas HTML e endpoints sem sessão. Se uma etapa falhar após iniciar a gravação, ele tenta restaurar e recarregar a cópia anterior. Publique a API com as rotas de Oficina antes do teste. Uma API antiga que responda 404 fará a validação falhar.
+
+### Conferência do roteamento
+
+| Requisição | Resposta esperada |
+|---|---|
+| HTTP em `/.well-known/acme-challenge/` | Arquivo de verificação do Certbot ou 404 se ausente |
+| Demais caminhos HTTP | 308 para HTTPS, com caminho e parâmetros preservados |
+| `/oficina/ordens`, `/financeiro/faturamento`, `/planejamento` | HTML do Angular |
+| `/pos_venda/oficina/gerencial`, `/pos_venda/oficina/ordens`, `/pos_venda/gerencial` | JSON da API, 401 sem sessão |
+| `/financeiro/dre` e `/telemetria/frota` | Página para GET ou HEAD com `Accept: text/html`, API para solicitações JSON |
+| Arquivos JS, CSS e imagens ausentes | 404 sem carregar a aplicação |
+
+O proxy preserva `Authorization`, parâmetros e erros da API. Os anexos de Planejamento e de Termos mantêm os limites do backend de 25 e 10 MiB, com 1 MiB adicional no proxy para multipart. A página inicial e o manifesto exigem revalidação. Os bundles identificados por hash permitem cache longo. Respostas da API usam `no-store`.
+
+Após publicar, valide login, tenant, permissões, exportação e navegação direta. Para investigação, use `podman logs --since 10m bi_frontend`. O log de acesso omite a query string. O campo `status_api` mostra o retorno do upstream. Um 502 pede conferência da rede, do DNS e da disponibilidade do `bi-api`. Um 404 em JSON pede conferência da rota e da versão publicada da API.
 
 ## Convenções e solução de problemas
 

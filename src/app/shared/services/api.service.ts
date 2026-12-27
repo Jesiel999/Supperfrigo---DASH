@@ -1,5 +1,6 @@
 import type { PosVendaGerencial, PosVendaGerencialFiltros } from '../models/financeiro/pos-venda.models';
 import type { OrdemOficina, PaginaOficina, PainelOficina, ParametrosOficina } from '../models/oficina.models';
+import type { Negociacao, PainelComercial, PaginaComercial, ParametrosComerciais } from '../models/comercial.models';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -68,6 +69,19 @@ import {
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiUrl;
+  private readonly negociacoes = this.base + '/api/sances/negociacoes';
+  getPainelComercial(params: ParametrosComerciais) {
+    return this.http.get<PainelComercial>(this.negociacoes + '/gerencial', {params});
+  }
+  getNegociacoes(params: ParametrosComerciais, veiculos = false) {
+    return this.http.get<PaginaComercial>(this.negociacoes + (veiculos ? '/veiculos' : ''), {params});
+  }
+  getNegociacao({codigo_negociacao, codigo_empresa, tenant_id}: Negociacao) {
+    return this.http.get<Negociacao>(this.negociacoes + '/' + codigo_negociacao, {params:{codigo_empresa,tenant_id}});
+  }
+  exportarNegociacoes(params: ParametrosComerciais) {
+    return this.http.get(this.negociacoes, {params:{...params,csv:true}, responseType:'blob'});
+  }
   private readonly oficina = this.base + '/pos_venda/oficina';
   getPainelOficina(params: ParametrosOficina) {
     return this.http.get<PainelOficina>(this.oficina + '/gerencial', { params });

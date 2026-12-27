@@ -56,6 +56,18 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'comercial',
+    data: { comFiltro: true },
+    canActivate: [authGuard, permissaoGuard('negociacoes')],
+    loadComponent: () => import('./layout/shell/shell').then(m => m.ShellComponent),
+    children: [
+      {path: '', pathMatch: 'full', redirectTo: 'negociacoes'},
+      {path: 'negociacoes', canActivate: [permissaoGuard('negociacoes')],
+        data: menu('negociacoes', 'Dashboard de Negociações', 'Acompanhamento gerencial das negociações de veículos.', '📈'),
+        loadComponent: () => import('./pages/comercial/negociacoes').then(m => m.NegociacoesComponent)},
+    ],
+  },
+  {
     path: 'oficina',
     data: { comFiltro: true },
     canActivate: [authGuard, permissaoGuard('oficina')],

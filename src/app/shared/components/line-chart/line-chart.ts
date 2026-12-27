@@ -120,8 +120,8 @@ const EIXO_NUMERICO = new Intl.NumberFormat('pt-BR', { notation: 'compact', maxi
               fill="none"
               stroke="transparent"
               stroke-width="14"
-              (click)="alternarSerie(s.id)"
-            ><title>{{ s.label }} — clique para remover</title></path>
+              (click)="!selecionarPonto() && alternarSerie(s.id)"
+            ><title>{{ s.label }} — {{ selecionarPonto() ? 'consultar período' : 'clique para remover' }}</title></path>
           }
         }
 
@@ -222,6 +222,7 @@ export class LineChartComponent {
   readonly idNaOpcao = input<boolean>(false);
   readonly eixoPercentual = input(false);
   readonly eixoNumerico = input(false);
+  readonly selecionarPonto = input(false);
 
   private static readonly LIMITE_MAX = 12;
 
