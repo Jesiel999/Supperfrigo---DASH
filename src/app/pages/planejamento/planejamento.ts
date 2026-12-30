@@ -6,6 +6,8 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AjudaPlanejamentoComponent } from './ajuda-planejamento';
 import { MetaPeriodosComponent } from './meta-periodos';
+import { FormularioMetaComponent } from './formulario-meta';
+import { CriterioMeta, FrequenciaMeta, simboloMeta, situacaoMeta } from './metas';
 import { CartaoAcaoComponent } from './cartao-acao';
 import { PlanejamentoConsolidado, PlanejamentoConsolidadoComponent } from './consolidado';
 import { HistoricoAcaoComponent } from './historico-acao';
@@ -18,8 +20,11 @@ interface Scope { escopo_id: number; pai_escopo_id: number | null; tipo: string;
 interface Plan { capa?: string; planejamento_id: number; ano: number; titulo: string; status: string; escopo_id: number; escopo_nome: string; objetivos: number; objetivos_proprios: number; soma_propria: number; progresso_pct: number; }
 interface Goal { objetivo_id: number; nome: string; descricao: string | null; progresso_pct: number; status: string; kpis: Kpi[]; acoes: Action[]; }
 interface Kpi { kpi_id: number; nome: string; unidade: string; valor_meta: number; valor_atual: number | null; progresso_pct: number; origem_progresso: string; }
-interface TargetQuarter { trimestre: number; valor_meta: number; valor_realizado: number | null; progresso_pct: number; progresso_objetivos_pct: number; }
-interface Target { meta_id: number; nome: string; tipo: string; unidade: string; valor_anual: number; trimestres: TargetQuarter[]; }
+interface TargetQuarter { trimestre: number; valor_meta: number; valor_realizado: number | null; progresso_pct: number; progresso_objetivos_pct: number; atingida: boolean | null; }
+interface Target {
+  meta_id: number; nome: string; tipo: string; unidade: string; valor_anual: number; trimestres: TargetQuarter[];
+  criterio: CriterioMeta; periodicidade: FrequenciaMeta | null; valor_realizado: number | null; atingida: boolean | null;
+}
 interface Assessment { swot_id?: number; quadrante?: string; descricao: string; impacto?: number; }
 interface RetrospectiveDraft { tipo: 'falha' | 'sucesso' | 'em_andamento'; descricao: string; }
 interface RetrospectiveEntry extends RetrospectiveDraft { retrospectiva_id: number; }
@@ -32,7 +37,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
 @Component({
   selector: 'app-planejamento-anual',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MetaPeriodosComponent, CartaoAcaoComponent,
+  imports: [CommonModule, FormsModule, RouterLink, MetaPeriodosComponent, FormularioMetaComponent, CartaoAcaoComponent,
     AjudaPlanejamentoComponent, HistoricoAcaoComponent, HistoricoProgressoComponent, PlanejamentoConsolidadoComponent,
     CdkDrag, CdkDragHandle, CdkDropList, CdkDropListGroup],
   styleUrl: './avaliacoes-planejamento.scss',
@@ -154,7 +159,7 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
           <button *ngIf="detailScope && temConsolidado(detail.escopo_id)" class="secondary" type="button"
             (click)="abrirConsolidado(detailScope, detail.ano)">Ver consolidado</button>
           <label *ngIf="editableDetail" class="cover-upload">{{ detail.capa ? 'Trocar capa' : 'Adicionar capa' }}<input aria-label="Imagem de capa" type="file" accept="image/jpeg,image/png,image/webp" [disabled]="saving" (change)="uploadCover($event, detail)"></label>
-          <button *ngIf="screen==='Objetivos' && editableDetail" class="secondary" type="button" (click)="showTarget=!showTarget">＋ Meta anual</button>
+          <button *ngIf="screen==='Objetivos' && editableDetail" class="secondary" type="button" (click)="showTarget=!showTarget">＋ Nova meta</button>
         </div>
       </header>
       <img *ngIf="detail.capa" class="detail-cover" [src]="detail.capa" alt="Capa do planejamento">
@@ -428,10 +433,51 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
             </div>
           </article>
     <ng-container *ngIf="screen==='Objetivos'">
-          <section class="create-card target-form" *ngIf="showTarget && editableDetail"><div class="card-title"><div><h2>Meta e desdobramento trimestral</h2><p>Distribua o valor anual entre Q1 e Q4. As metas mensais e semanais são calculadas a partir dos trimestres.</p></div><button class="icon-btn" (click)="showTarget=false">×</button></div><form class="entry-form" (ngSubmit)="createTarget()"><div class="form-row"><input name="targetname" [(ngModel)]="targetDraft.nome" placeholder="Nome da meta" required><select name="targettype" [(ngModel)]="targetDraft.tipo"><option value="receita">Receita</option><option value="operacional">Operacional</option><option value="outro">Outra</option></select><input name="targetunit" [(ngModel)]="targetDraft.unidade" placeholder="Unidade (R$, %, unidades)" required><input name="targetyear" type="number" step="0.01" [(ngModel)]="targetDraft.valor_anual" placeholder="Meta anual" required>
-        <button class="secondary small" type="button" (click)="distributeTarget()">Dividir entre Q1 e Q4</button></div><div class="form-row"><label>Q1<input name="q1" type="number" step="0.01" [(ngModel)]="targetDraft.trimestres[0]" required></label><label>Q2<input name="q2" type="number" step="0.01" [(ngModel)]="targetDraft.trimestres[1]" required></label><label>Q3<input name="q3" type="number" step="0.01" [(ngModel)]="targetDraft.trimestres[2]" required></label><label>Q4<input name="q4" type="number" step="0.01" [(ngModel)]="targetDraft.trimestres[3]" required></label><button class="primary small" [disabled]="saving">Salvar meta</button></div></form></section>
-          <section class="target-grid" *ngIf="detail.metas.length"><article class="target-card" *ngFor="let m of detail.metas; trackBy: targetKey"><div class="target-title"><div><small>{{ m.tipo==='receita'?'META DE RECEITA':'META '+m.tipo.toUpperCase() }}</small><h3>{{ m.nome }}</h3></div><b>{{ m.valor_anual | number:'1.0-2' }} {{ m.unidade }}</b></div><div class="quarter-grid"><div *ngFor="let q of m.trimestres" class="quarter"><small>Q{{ q.trimestre }}</small><b>{{ q.valor_realizado ?? '—' }} / {{ q.valor_meta }} {{ m.unidade }}</b><span>Real: {{ q.progresso_pct | number:'1.0-0' }}% · Objetivos: {{ q.progresso_objetivos_pct | number:'1.0-0' }}%</span><input *ngIf="editableDetail && m.tipo!=='receita'" aria-label="Realizado no trimestre" type="number" placeholder="Atualizar realizado" [(ngModel)]="targetActuals[m.meta_id+'-'+q.trimestre]"><button *ngIf="editableDetail && m.tipo!=='receita'" class="secondary small" (click)="recordTargetActual(m,q)">Registrar realizado</button></div></div>
+          @if (showTarget && editableDetail) {
+            <app-formulario-meta [planoId]="detail.planejamento_id" (fechar)="showTarget=false"
+              (salva)="showTarget=false; refreshDetail()" />
+          }
+          <section class="target-grid" *ngIf="detail.metas.length">
+            <article class="target-card" *ngFor="let m of detail.metas; trackBy: targetKey">
+              <div class="target-title">
+                <div>
+                  <small>{{ m.tipo==='receita'?'META DE RECEITA':'META '+m.tipo.toUpperCase() }}
+                    @if (m.periodicidade) { · LANÇAMENTO {{ m.periodicidade.toUpperCase() }} }
+                  </small>
+                  <h3>{{ m.nome }}</h3>
+                  @if (m.periodicidade) {
+                    <p>Realizado no ano
+                      @if (m.valor_realizado != null) { {{ m.valor_realizado | number:'1.0-6':'pt-BR' }} {{ m.unidade }} · }
+                      <strong [class.fora]="m.atingida === false">{{ situacaoMeta(m.atingida) }}</strong>
+                    </p>
+                  }
+                </div>
+                <b>Meta anual {{ simboloMeta[m.criterio] }} {{ m.valor_anual | number:'1.0-4':'pt-BR' }} {{ m.unidade }}</b>
+              </div>
+              @if (m.periodicidade !== 'anual') {
+                <div class="quarter-grid">
+                  <div *ngFor="let q of m.trimestres" class="quarter">
+                    <small>Q{{ q.trimestre }}</small>
+                    @if (m.periodicidade) {
+                      <b>Meta {{ simboloMeta[m.criterio] }} {{ q.valor_meta | number:'1.0-4':'pt-BR' }} {{ m.unidade }}</b>
+                      <span>
+                        @if (q.valor_realizado != null) { {{ q.valor_realizado | number:'1.0-6':'pt-BR' }} {{ m.unidade }} · }
+                        <strong [class.fora]="q.atingida === false">{{ situacaoMeta(q.atingida) }}</strong>
+                      </span>
+                      <span>Objetivos {{ q.progresso_objetivos_pct | number:'1.0-0' }}%</span>
+                    } @else {
+                      <b>{{ q.valor_realizado ?? '—' }} / {{ q.valor_meta }} {{ m.unidade }}</b>
+                      <span>Real {{ q.progresso_pct | number:'1.0-0' }}% · Objetivos {{ q.progresso_objetivos_pct | number:'1.0-0' }}%</span>
+                      @if (editableDetail && m.tipo !== 'receita') {
+                        <input aria-label="Realizado no trimestre" type="number" placeholder="Atualizar realizado" [(ngModel)]="targetActuals[m.meta_id+'-'+q.trimestre]">
+                        <button class="secondary small" (click)="recordTargetActual(m,q)">Registrar realizado</button>
+                      }
+                    }
+                  </div>
+                </div>
+              }
               <app-meta-periodos [metaId]="m.meta_id" [unidade]="m.unidade" [faturamento]="m.tipo==='receita'"
+                [frequencia]="m.periodicidade" [simbolo]="simboloMeta[m.criterio]"
                 [editavel]="editableDetail" [referencia]="m.trimestres" (salvo)="refreshDetail()" />
               <button *ngIf="editableDetail" type="button" class="secondary small" [disabled]="saving"
                 (click)="deleteTarget(m)">Excluir meta</button>
@@ -694,7 +740,8 @@ type ProgressRow = { label: string; objetivos: number; progresso: number };
     .muted { margin-top: 13px; color: var(--plan-muted); }
 
     .target-grid { display: grid; gap: 14px; margin-bottom: 16px; }
-    .target-card { padding: 18px; border: 1px solid var(--plan-line); border-radius: 12px; background: var(--plan-card); }
+    .target-card { min-width: 0; padding: 18px; border: 1px solid var(--plan-line); border-radius: 12px; background: var(--plan-card); }
+    .target-card .fora { color: var(--plan-negative); }
     .target-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
     .target-title small { color: var(--plan-muted); font-size: 11px; font-weight: 700; letter-spacing: .07em; }
     .target-title h3 { margin-top: 4px; }
@@ -948,7 +995,8 @@ export class PlanejamentoAnualComponent implements OnInit {
   targetActuals: Record<string, number> = {};
   kpiActuals: Record<number, number> = {};
   actionActuals: Record<string, number> = {};
-  targetDraft = { nome: '', tipo: 'receita', unidade: 'R$', valor_anual: 0, trimestres: [0, 0, 0, 0] };
+  readonly simboloMeta = simboloMeta;
+  readonly situacaoMeta = situacaoMeta;
   retroDraft: RetrospectiveDraft = { tipo: 'falha', descricao: '' };
   retroEditId: number | null = null;
   retroBusy = false;
@@ -1265,23 +1313,6 @@ export class PlanejamentoAnualComponent implements OnInit {
     this.saving = true;
     this.http.post(`${this.base}/goals/${goal.objetivo_id}/kpis`, this.kpiDraft).subscribe({
       next: () => { this.kpiDraft = { nome: '', unidade: '', valor_meta: 0, periodicidade: 'mensal', direcao: 'maior_melhor', origem_progresso: 'medicao' }; this.kpiOpenFor = null; this.saving = false; this.refreshDetail(); },
-      error: e => { this.saving = false; this.handleError(e); },
-    });
-  }
-
-  distributeTarget(): void {
-    if (!Number.isFinite(this.targetDraft.valor_anual)) return;
-    const centavos = Math.round(this.targetDraft.valor_anual * 100);
-    const porTrimestre = Math.trunc(centavos / 4);
-    this.targetDraft.trimestres = [porTrimestre, porTrimestre, porTrimestre, centavos - 3 * porTrimestre]
-      .map(valor => valor / 100);
-  }
-
-  createTarget(): void {
-    if (!this.detail) return;
-    this.saving = true;
-    this.http.post(`${this.base}/plans/${this.detail.planejamento_id}/targets`, this.targetDraft).subscribe({
-      next: () => { this.targetDraft = { nome: '', tipo: 'receita', unidade: 'R$', valor_anual: 0, trimestres: [0, 0, 0, 0] }; this.showTarget = false; this.saving = false; this.refreshDetail(); },
       error: e => { this.saving = false; this.handleError(e); },
     });
   }

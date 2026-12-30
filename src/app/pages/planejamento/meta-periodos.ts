@@ -7,6 +7,7 @@ import { environment } from '../../../environments/environment';
 import { LineChartComponent } from '../../shared/components/line-chart/line-chart';
 import { SerieLinha } from '../../shared/models/graficos.models';
 import { mensagemErroApi } from '../../shared/services/mensagem-erro-api';
+import { FrequenciaMeta, situacaoMeta } from './metas';
 
 type Periodicidade = 'semana' | 'mes' | 'trimestre' | 'ano';
 interface Periodo {
@@ -14,6 +15,7 @@ interface Periodo {
   fim: string;
   valor_meta: number;
   valor_realizado: number | null;
+  atingida: boolean | null;
   realizado_trimestral_anterior: boolean;
 }
 interface Revisao {
@@ -32,11 +34,13 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
   imports: [CommonModule, FormsModule, LineChartComponent],
   template: `
     <details (toggle)="carregarAoAbrir($event)">
-      <summary>Meta × Realizado por período</summary>
+      <summary>Meta × Realizado por período{{ frequencia && editavel ? ' · Registrar resultado ' + frequencia : '' }}</summary>
       <div class="actions" aria-label="Periodicidade">
         @for (opcao of opcoes; track opcao.valor) {
-          <button type="button" [attr.aria-pressed]="periodicidade() === opcao.valor"
-            (click)="carregar(opcao.valor)">{{ opcao.nome }}</button>
+          @if (!frequencia || opcao.valor !== 'semana') {
+            <button type="button" [attr.aria-pressed]="periodicidade() === opcao.valor"
+              (click)="carregar(opcao.valor)">{{ opcao.nome }}</button>
+          }
         }
       </div>
       @if (historico().length) {
@@ -56,44 +60,63 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
       @if (faturamento && periodicidade() === 'semana') {
         <p>O faturamento mensal aparece na semana que contém o último dia do mês.</p>
       }
+      @if (frequencia) {
+        <p>Lançamento {{ frequencia }}.
+          @if (frequencia === 'mensal') { O trimestre e o ano usam a média simples dos meses preenchidos. }
+          @if (frequencia === 'trimestral') { O ano usa a média simples dos trimestres preenchidos. }
+          @if (unidade === 'h') { Use horas decimais. Meia hora equivale a 0,5 h. }
+        </p>
+      }
       @if (erro()) { <p role="alert" class="error">{{ erro() }}</p> }
       @if (carregando()) { <p role="status">Carregando períodos…</p> }
       @else if (periodos().length) {
         <div class="grafico" role="group" [attr.aria-label]="'Meta e realizado em ' + unidade">
-          <app-line-chart [series]="series()" [eixoNumerico]="true" />
+          <app-line-chart [series]="series()" [eixoNumerico]="true" [eixoPercentual]="!!frequencia && unidade === '%'" />
         </div>
         @if (podeEditarMeta()) {
-          <p>{{ dicaMeta() }}</p>
+          <p>{{ frequencia ? 'Alterar o limite afeta somente o período escolhido.' : dicaMeta() }}</p>
         }
         <div class="table-scroll">
           <table>
             <thead><tr>
               <th>Período</th><th>Meta ({{ unidade }})</th><th>Realizado ({{ unidade }})</th>
+              @if (frequencia) { <th>Situação</th> }
+              @if (podeLancar()) { <th>Fechamento {{ frequencia || 'mensal' }}</th> }
               @if (podeEditarMeta()) { <th>Alterar meta</th> }
-              @if (podeLancarMes()) { <th>Fechamento mensal</th> }
             </tr></thead>
             <tbody>
               @for (periodo of periodos(); track periodo.inicio) {
                 <tr>
-                  <th scope="row">{{ periodo.inicio | date:'dd/MM/yy' }} – {{ periodo.fim | date:'dd/MM/yy' }}</th>
-                  <td>{{ periodo.valor_meta | number:'1.2-4' }}</td>
-                  <td>{{ periodo.valor_realizado === null ? '—' : (periodo.valor_realizado | number:'1.2-2') }}</td>
-                  @if (podeEditarMeta()) {
+                  <th scope="row">
+                    @if (frequencia) { {{ rotuloPeriodo(periodo) }} }
+                    @else { {{ periodo.inicio | date:'dd/MM/yy' }} – {{ periodo.fim | date:'dd/MM/yy' }} }
+                  </th>
+                  <td>{{ simbolo }} {{ periodo.valor_meta | number:'1.0-4':'pt-BR' }}</td>
+                  <td>{{ (periodo.valor_realizado | number:'1.0-6':'pt-BR') ?? '—' }}</td>
+                  @if (frequencia) {
+                    <td [class.error]="periodo.atingida === false" [class.ok]="periodo.atingida === true">
+                      {{ situacaoMeta(periodo.atingida) }}
+                    </td>
+                  }
+                  @if (podeLancar()) {
                     <td>
-                      <form (ngSubmit)="salvarMeta(periodo)">
-                        <input #valor type="number" min="0" step="0.0001" [value]="metas[periodo.inicio]"
-                          (input)="metas[periodo.inicio] = valor.value"
-                          [attr.aria-label]="'Nova meta de ' + rotuloPeriodo(periodo)">
-                        <button [disabled]="salvando() || !metas[periodo.inicio]">Salvar meta</button>
+                      <form ngNativeValidate (ngSubmit)="salvar(periodo)">
+                        <input type="number" [step]="frequencia ? 0.0001 : 0.01" [min]="frequencia ? 0 : null"
+                          [max]="frequencia && unidade === '%' ? 100 : null" name="realizado" required
+                          [(ngModel)]="lancamentos[periodo.inicio]"
+                          [attr.aria-label]="(faturamento ? 'Faturamento de ' : 'Realizado de ') + rotuloPeriodo(periodo) + ' em ' + unidade">
+                        <button [disabled]="salvando() || lancamentos[periodo.inicio] == null">Salvar realizado</button>
                       </form>
                     </td>
                   }
-                  @if (podeLancarMes()) {
+                  @if (podeEditarMeta()) {
                     <td>
-                      <form (ngSubmit)="salvar(periodo)">
-                        <input type="number" step="0.01" name="faturamento" [(ngModel)]="lancamentos[periodo.inicio]"
-                          [attr.aria-label]="'Faturamento de ' + (periodo.inicio | date:'MM/yyyy')">
-                        <button [disabled]="salvando() || lancamentos[periodo.inicio] == null">Salvar realizado</button>
+                      <form ngNativeValidate (ngSubmit)="salvarMeta(periodo)">
+                        <input #valor type="number" min="0" step="0.0001" [value]="metas[periodo.inicio]"
+                          [attr.max]="frequencia && unidade === '%' ? 100 : null"
+                          (input)="metas[periodo.inicio] = valor.value"
+                          [attr.aria-label]="'Nova meta de ' + rotuloPeriodo(periodo)">
+                        <button [disabled]="salvando() || !metas[periodo.inicio]">Salvar meta</button>
                       </form>
                     </td>
                   }
@@ -117,8 +140,8 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
                 <tr>
                   <td>{{ revisao.registrado_em | date:'dd/MM/yyyy HH:mm:ss' }}</td>
                   <td>{{ rotuloRevisao(revisao) }}</td>
-                  <td>{{ revisao.valor_anterior | number:'1.2-4' }}</td>
-                  <td>{{ revisao.valor_novo | number:'1.2-4' }}</td>
+                  <td>{{ simbolo }} {{ revisao.valor_anterior | number:'1.0-4':'pt-BR' }} {{ unidade }}</td>
+                  <td>{{ simbolo }} {{ revisao.valor_novo | number:'1.0-4':'pt-BR' }} {{ unidade }}</td>
                   <td>{{ revisao.responsavel ?? '—' }}</td>
                 </tr>
               }
@@ -139,7 +162,8 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
     button:disabled { opacity: .55; cursor: default; }
     input { width: 9em; }
     p { margin: 8px 0; color: var(--muted); }
-    p.error { color: var(--neg, #f43f5e); }
+    .error { color: var(--neg, #f43f5e); }
+    .ok { color: var(--pos); }
     .table-scroll { overflow-x: auto; max-height: 28rem; }
     .versao { display: grid; gap: 5px; width: fit-content; max-width: 100%; margin-block: 12px; }
     .grafico { overflow-x: auto; padding: 12px; border: 1px solid var(--border); border-radius: 10px; margin-block: 12px; }
@@ -153,9 +177,12 @@ export class MetaPeriodosComponent implements OnInit, OnChanges {
   @Input({ required: true }) metaId!: number;
   @Input({ required: true }) unidade!: string;
   @Input() faturamento = false;
+  @Input() frequencia: FrequenciaMeta | null = null;
+  @Input() simbolo = '';
   @Input() editavel = false;
   @Input() referencia: readonly unknown[] = [];
   readonly salvo = output<void>();
+  readonly situacaoMeta = situacaoMeta;
 
   private readonly http = inject(HttpClient);
   private pedido = 0;
@@ -180,7 +207,7 @@ export class MetaPeriodosComponent implements OnInit, OnChanges {
     const periodos = this.periodos();
     const formatador = this.unidade === 'R$' ? 'currency' : this.unidade === '%' ? 'percent' : 'number';
     return [
-      { id: `meta-${this.metaId}`, label: 'Meta', cor: 'var(--info)', formatador,
+      { id: `meta-${this.metaId}`, label: this.simbolo ? 'Meta ' + this.simbolo : 'Meta', cor: 'var(--info)', formatador,
         pontos: periodos.map(p => ({ data: this.rotuloPeriodo(p), valor: Number(p.valor_meta) })) },
       { id: `realizado-${this.metaId}`, label: 'Realizado', cor: 'var(--pos)', formatador,
         pontos: periodos.map(p => ({ data: this.rotuloPeriodo(p), valor: p.valor_realizado === null ? null : Number(p.valor_realizado) })) },
@@ -189,9 +216,12 @@ export class MetaPeriodosComponent implements OnInit, OnChanges {
 
   private get url(): string { return `${environment.apiUrl}/planejamento/targets/${this.metaId}`; }
 
-  ngOnInit(): void {
-    if (!this.faturamento) this.periodicidade.set('trimestre');
+  private get periodoLancamento(): Periodicidade {
+    if (this.frequencia === 'anual') return 'ano';
+    return this.faturamento || this.frequencia === 'mensal' ? 'mes' : 'trimestre';
   }
+
+  ngOnInit(): void { this.periodicidade.set(this.periodoLancamento); }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (this.aberto && changes['referencia'] && !this.salvando()) this.carregar(this.periodicidade());
@@ -221,7 +251,7 @@ export class MetaPeriodosComponent implements OnInit, OnChanges {
         this.periodos.set(dados);
         this.usaLegado.set(dados.some(periodo => periodo.realizado_trimestral_anterior));
         this.metas = Object.fromEntries(dados.map(p => [p.inicio, String(p.valor_meta)]));
-        if (periodicidade === 'mes') {
+        if (periodicidade === this.periodoLancamento) {
           this.lancamentos = Object.fromEntries(dados.map(p => [p.inicio, p.valor_realizado === null ? null : Number(p.valor_realizado)]));
         }
       },
@@ -250,8 +280,9 @@ export class MetaPeriodosComponent implements OnInit, OnChanges {
     return this.editavel && this.revisaoId() === null && this.periodicidade() !== 'semana';
   }
 
-  podeLancarMes(): boolean {
-    return this.editavel && this.faturamento && this.revisaoId() === null && this.periodicidade() === 'mes';
+  podeLancar(): boolean {
+    return this.editavel && !!(this.faturamento || this.frequencia) && this.revisaoId() === null
+      && this.periodicidade() === this.periodoLancamento;
   }
 
   readonly dicaMeta = computed(() => ({
@@ -299,23 +330,29 @@ export class MetaPeriodosComponent implements OnInit, OnChanges {
 
   salvar(periodo: Periodo): void {
     const valor = this.lancamentos[periodo.inicio];
-    if (!this.podeLancarMes() || this.salvando() || valor == null || !Number.isFinite(valor)) return;
+    if (!this.podeLancar() || this.salvando() || valor == null || !Number.isFinite(valor)) return;
     if (periodo.realizado_trimestral_anterior && !window.confirm(
       'Este trimestre já tem um realizado lançado. Ao gravar, o total passa a usar a soma dos fechamentos mensais. Continuar?',
     )) return;
     this.salvando.set(true);
     this.erro.set('');
     const mes = Number(periodo.inicio.slice(5, 7));
-    this.http.put(`${this.url}/months/${mes}`, {
-      valor_realizado: valor, substituir_trimestre_anterior: periodo.realizado_trimestral_anterior,
-    }).pipe(
+    const dados = { valor_realizado: valor };
+    const pedido = this.frequencia === 'anual'
+      ? this.http.put(`${this.url}/year`, dados)
+      : this.frequencia === 'trimestral'
+        ? this.http.patch(`${this.url}/quarters/${Math.ceil(mes / 3)}`, dados)
+        : this.http.put(`${this.url}/months/${mes}`, {
+            ...dados, substituir_trimestre_anterior: periodo.realizado_trimestral_anterior,
+          });
+    pedido.pipe(
       finalize(() => this.salvando.set(false)),
     ).subscribe({
       next: () => {
         this.carregar(this.periodicidade());
         this.salvo.emit();
       },
-      error: erro => this.erro.set(mensagemErroApi(erro, 'Não foi possível gravar o faturamento.')),
+      error: erro => this.erro.set(mensagemErroApi(erro, 'Não foi possível gravar o realizado.')),
     });
   }
 }

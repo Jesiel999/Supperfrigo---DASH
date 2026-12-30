@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, input, output } from '@angular/core';
 import { CartaoAcaoComponent } from './cartao-acao';
+import { simboloMeta, situacaoMeta } from './metas';
 import type { PlanDetail } from './planejamento';
 
 type PlanoDeOrigem = Pick<PlanDetail,
@@ -47,10 +48,20 @@ export interface PlanejamentoConsolidado {
             @case ('Objetivos e metas') {
               @for (meta of plano.metas; track meta.meta_id) {
                 <details>
-                  <summary>Meta · {{ meta.nome }} · {{ meta.valor_anual | number:'1.0-4' }} {{ meta.unidade }}</summary>
+                  <summary>Meta · {{ meta.nome }} · {{ simboloMeta[meta.criterio] }} {{ meta.valor_anual | number:'1.0-4':'pt-BR' }} {{ meta.unidade }}
+                    @if (meta.periodicidade) { · {{ situacaoMeta(meta.atingida) }} }
+                  </summary>
+                  @if (meta.periodicidade) {
+                    <p>Lançamento {{ meta.periodicidade }} · Realizado no ano {{ (meta.valor_realizado | number:'1.0-6':'pt-BR') ?? '—' }} {{ meta.unidade }}</p>
+                  }
                   <ul>
                     @for (q of meta.trimestres; track q.trimestre) {
-                      <li>Q{{ q.trimestre }} · Meta {{ q.valor_meta | number:'1.0-4' }} · Realizado {{ (q.valor_realizado | number:'1.0-4') ?? '—' }} {{ meta.unidade }}</li>
+                      <li>Q{{ q.trimestre }} · Meta {{ simboloMeta[meta.criterio] }} {{ q.valor_meta | number:'1.0-4':'pt-BR' }} {{ meta.unidade }}
+                        @if (meta.periodicidade !== 'anual') {
+                          · Realizado {{ (q.valor_realizado | number:'1.0-6':'pt-BR') ?? '—' }} {{ meta.unidade }}
+                          @if (meta.periodicidade) { · {{ situacaoMeta(q.atingida) }} }
+                        }
+                      </li>
                     }
                   </ul>
                 </details>
@@ -135,6 +146,8 @@ export interface PlanejamentoConsolidado {
   `],
 })
 export class PlanejamentoConsolidadoComponent {
+  readonly simboloMeta = simboloMeta;
+  readonly situacaoMeta = situacaoMeta;
   readonly consolidado = input.required<PlanejamentoConsolidado>();
   readonly abrirOrigem = output<number>();
   readonly secoes = ['Objetivos e metas', '5W2H e Kanban', 'SWOT', 'Retrospectiva'] as const;
