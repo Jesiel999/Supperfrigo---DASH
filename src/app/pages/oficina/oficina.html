@@ -5,7 +5,16 @@
       <p class="page-sub">{{ area()==='gerencial' ? 'Visão gerencial' : 'Oficina' }} · Horário de Brasília</p>
     </div>
     <form class="periodo-picker" (ngSubmit)="aplicar()">
-      <label>De<input class="input-date" type="date" name="inicio" [(ngModel)]="form['inicio']" required /></label>
+      @if(area()==='ordens' && !alerta()){
+        <label class="referencia">Data de referência
+          <select name="referencia" class="select-mini" [ngModel]="refData()" (ngModelChange)="mudarReferencia($event)">
+            <option value="fechamento">Fechamento</option><option value="entrada">Entrada</option>
+            <option value="cancelamento">Cancelamento</option><option value="alteracao">Alteração</option>
+            <option value="reabertura">Reabertura</option><option value="movimento">Qualquer movimento</option>
+          </select>
+        </label>
+      }
+      <label>{{area()==='financeiro'?'Fechamento de':'De'}}<input class="input-date" type="date" name="inicio" [(ngModel)]="form['inicio']" required /></label>
       <label>Até<input class="input-date" type="date" name="fim" [(ngModel)]="form['fim']" required /></label>
       <button class="btn-ghost" type="button" [attr.aria-expanded]="avancado()" (click)="avancado.set(!avancado())">
         Filtros @if(resumoFiltros()) { ({{resumoFiltros()}}) } <app-icon name="down" />
@@ -127,7 +136,9 @@
       </article>
     }
     @if(area()==='financeiro'){
-      <p class="nota">OS efetivamente fechadas pela data de fechamento. Valores da capa, sem orçamentos. Peças e serviços podem não somar o total informado.</p>
+      <p class="nota">OS fechadas no período, sem orçamentos. Peças e serviços podem não somar o total informado.
+        <a class="link" routerLink="/oficina/ordens">Ver OS fechadas</a>
+      </p>
       <div class="charts-row">
         @let intervalo=d.meses.length>1?'mensal':'diário';
         @if(evolucao().length>1){
@@ -207,28 +218,24 @@
           @if(alerta() || pessoa()){
             <button class="btn-ghost chip" (click)="limparRecorte()">{{alerta()?rotulo[alerta()]:nome(pessoa()!)}} <app-icon name="close"/></button>
           }
-          @if(area()==='ordens' && !alerta()){
-            <select aria-label="Data de referência" class="select-mini" [value]="refData()" (change)="refData.set($any($event.target).value);numero.set(1)">
-              <option value="entrada">Entrada</option><option value="fechamento">Fechamento</option>
-              <option value="cancelamento">Cancelamento</option><option value="alteracao">Alteração</option>
-              <option value="reabertura">Reabertura</option><option value="movimento">Qualquer movimento</option>
-            </select>
-          } @else {<small>Por {{pagina()?.referencia||'entrada'}}</small>}
+          @if(pagina(); as pag){<small>Por {{pag.referencia==='movimento'?'qualquer movimento':pag.referencia}}</small>}
           <button class="btn-export-mini" (click)="exportar()" [disabled]="exportando() || !pagina()?.total">{{exportando()?'Exportando…':'Exportar CSV'}}</button>
         </div>
       </div>
-      @if(pessoa() && !filtro()['atendimento']){<p class="card-sub">Somente OS do consultor selecionado. Escolha uma data de referência para restringir os movimentos.</p>}
+      @if(area()==='ordens' && !alerta() && refData()==='fechamento'){
+        <p class="card-sub">A lista e o CSV incluem as OS fechadas no período, mesmo que tenham entrado antes. Para consultar OS abertas, selecione Entrada.</p>
+      }
       @if(erroCsv()){<p class="stock-error" role="alert">A exportação falhou. Tente novamente.</p>}
       @if(erroLista()){<p class="stock-error" role="alert">{{erroLista()}}</p>}
       @else if(pagina(); as pag){
         <div class="tabela ordens" tabindex="0"><table><thead><tr>
-          @for(c of colunas; track c[0]){
+          @for(c of colunas(); track c[0]){
             <th><button (click)="ordenar(c[0])">{{c[1]}} {{ordem()===c[0]?(direcao()==='asc'?'↑':'↓'):'↕'}}</button></th>
           }
         </tr></thead><tbody>
           @for(os of pag.data; track $index){
             <tr (click)="abrir(os)">
-              @for(c of colunas; track c[0]){
+              @for(c of colunas(); track c[0]){
                 <td [class.ruim]="!!os.atrasada && c[0]==='previsao_entrega'">
                   @switch(c[0]){
                     @case('numero_os'){<button class="link">{{os.numero_os??os.codigo_os}}</button>@if(os.orcamento){<small>Orçamento</small>}}
@@ -238,7 +245,7 @@
                 </td>
               }
             </tr>
-          } @empty {<tr><td colspan="15">Nenhuma ordem encontrada.</td></tr>}
+          } @empty {<tr><td [attr.colspan]="colunas().length">Nenhuma ordem encontrada.</td></tr>}
         </tbody></table></div>
         <div class="stock-pagination">
           <select class="select-mini" aria-label="Ordens por página" [ngModel]="limite()" (ngModelChange)="limite.set($event); numero.set(1)">

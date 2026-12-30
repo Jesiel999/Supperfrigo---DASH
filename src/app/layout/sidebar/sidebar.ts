@@ -88,7 +88,7 @@ import { MenuStateService } from '../../shared/services/menu-state.service';
     .nav-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px 12px; }
     .sistema-block { margin-top: 20px; }
     .sistema-label { font-size: 11px; font-weight: 600; letter-spacing: 1.2px;
-      text-transform: uppercase; color: var(--muted); padding: 0 10px 6px; }
+      text-transform: uppercase; color: var(--accent); padding: 0 10px 6px; }
     .nav-item, .aplicacao-btn { padding: 9px 10px; min-height: 38px; margin: 2px 0;
       border-radius: var(--radius-control); font-size: 14px; font-weight: 500;
       text-align: left; color: var(--text); line-height: 1.35; transition: background .15s; }

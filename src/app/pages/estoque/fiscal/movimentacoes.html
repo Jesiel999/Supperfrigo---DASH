@@ -1,0 +1,290 @@
+<main class="dashboard-bi fiscal">
+  <header class="page-header">
+    <div>
+      <h1>Movimentação de Peças</h1>
+      <p class="page-sub">{{abas[aba()]}} · {{saldo()?'Posição atual':data(parametros()['inicio'])+' a '+data(parametros()['fim'])}}
+        · {{escopo()['sem_empresas']?'Nenhuma empresa selecionada':aplicado()['codigo_empresa']?empresa(+aplicado()['codigo_empresa']):escopo()['id_empresa']?'Empresas selecionadas':'Empresas autorizadas'}}</p>
+    </div>
+    <div class="acoes">
+      <button class="btn-ghost" (click)="atualizar()"><app-icon name="refresh"/> Atualizar</button>
+      @if(meta()?.pode_exportar){
+        <button class="btn-ghost" [disabled]="exportando()" (click)="exportar()">{{exportando()?'Exportando…':'Exportar CSV'}}</button>
+      }
+      @if(!saldo() && aba()!==6){<button class="btn-filtrar" (click)="listar()">Ver notas <app-icon name="arrow"/></button>}
+    </div>
+  </header>
+  <nav aria-label="Visões da movimentação">
+    @for(t of abas;track t;let i=$index){<button [attr.aria-current]="i===aba()?'page':null" (click)="trocar(i)">{{t}}</button>}
+  </nav>
+  <form class="card filtros" (ngSubmit)="aplicar()">
+    <div class="campos">
+      @if(!saldo()){
+        <label>Período<select class="select-mini" name="periodo" [ngModel]="atalho" (ngModelChange)="datas($event)">
+          @for(t of atalhos;track t){<option>{{t}}</option>}
+        </select></label>
+        <label>De<input class="input-date" type="date" name="inicio" [(ngModel)]="form['inicio']" (change)="atalho='Personalizado'" required></label>
+        <label>Até<input class="input-date" type="date" name="fim" [(ngModel)]="form['fim']" (change)="atalho='Personalizado'" required></label>
+        <label>Referência<select class="select-mini" name="data" [(ngModel)]="form['data']">
+          <option value="operacional">Entrada/saída</option><option value="emissao">Emissão</option>
+        </select></label>
+      }
+      <label>Empresa<select class="select-mini" name="empresa" [(ngModel)]="form['codigo_empresa']">
+        <option value="">Todas selecionadas</option>
+        @for(e of empresas.empresasVisiveis();track e.codigo){<option [value]="e.codigo">{{e.nome}}</option>}
+      </select></label>
+      @if(saldo()){
+        @for(f of camposSaldo;track f[0]){<label>{{f[1]}}<input class="stock-filter" [name]="f[0]" [(ngModel)]="estoque[f[0]]"></label>}
+        <label>Saldo<select class="select-mini" name="negativo" [(ngModel)]="estoque['negativo']">
+          <option value="">Todos</option><option value="true">Negativos</option>
+        </select></label>
+      } @else {
+        <label>Tipo de nota<select class="select-mini" name="tipo" [(ngModel)]="form['tipo']">
+          <option value="">Todos os tipos</option><option>Peça</option><option>Serviço</option><option>Veículo</option><option>Mercadoria</option>
+        </select></label>
+        <button class="btn-ghost" type="button" [attr.aria-expanded]="avancado()" (click)="avancado.set(!avancado())">
+          {{avancado()?'Menos filtros':'Mais filtros'}}</button>
+      }
+      <button class="btn-filtrar">Aplicar</button><button class="btn-ghost" type="button" (click)="limpar()">Limpar</button>
+    </div>
+    @if(avancado() && !saldo()){
+      <div class="campos extras">
+        <label>Origem<select class="select-mini" name="origem" [(ngModel)]="form['origem']">
+          <option value="">Todas</option><option value="propria">Própria</option><option value="terceiro">Terceiro</option>
+        </select></label>
+        @if(!direcao()){
+          <label>Direção<select class="select-mini" name="direcao" [(ngModel)]="form['entrada_saida']">
+            <option value="">Ambas</option><option>Entrada</option><option>Saída</option>
+          </select></label>
+        }
+        <label>Situação<select class="select-mini" name="situacao" [(ngModel)]="form['situacao']">
+          <option value="">Todas</option>@for(s of situacoes;track s){<option>{{s}}</option>}
+        </select></label>
+        @for(f of campos;track f[0]){
+          <label>{{f[1]}}<input class="stock-filter" [name]="f[0]" [(ngModel)]="form[f[0]]"
+            [type]="f[0]==='chave'?'password':'text'" autocomplete="off"></label>
+        }
+      </div>
+      <small>Operação e CFOP usam o cabeçalho. A busca de notas por produto depende dos itens fiscais.</small>
+    }
+    @if(!saldo()){
+      <div class="acoes chips">
+        @if(rotulo()){<button type="button" class="link" (click)="trocar(voltar())">← Voltar · {{rotulo()}}</button>}
+        @for(chip of ativos();track chip){<span>{{chip}}</span>}
+        @if(parametros()['tipo']==='Peça'){<small>Documentos classificados como Peça. Valores da nota inteira.</small>}
+      </div>
+    }
+  </form>
+  @if(meta();as m){
+    <div class="meta">
+      @if(!m.fontes.length){<span class="alerta">Sem execução fiscal registrada</span>}
+      @for(s of m.fontes;track s.tenant_id){
+        <span [class.alerta]="s.status!=='CONCLUIDO'||m.atrasada">Tenant {{s.tenant_id}} · {{s.status}} · Início {{data(s.ultima_execucao,true)}} · Último sucesso {{data(s.ultimo_sucesso,true)}} · {{s.atraso==null?'Sem sucesso':s.atraso+' min atrás'}}</span>
+      }
+      <span [class.alerta]="!m.completa">{{m.atrasada?'Atualização atrasada · ':''}}{{m.completa?'Período coberto':parametros()['data']==='emissao'?'Emissão parcial · entradas tardias não verificadas':'Cobertura parcial ou não verificada'}}</span>
+    </div>
+  }
+  @if(erroArquivo()){<p role="alert">Falha na exportação. <button class="link" (click)="exportar()">Tentar novamente</button></p>}
+  @if(erro()){
+    <p class="card" role="alert">{{erro()}} <button class="btn-ghost" (click)="atualizar()">Tentar novamente</button></p>
+  } @else if(!resumo() && !notas() && !posicao()){
+    <p class="card vazio" role="status">Consultando dados…</p>
+  }
+  @if(resumo();as r){
+    @if(!r.alertas['documentos']){
+      <section class="card vazio"><h2>{{r.cobertura.completa?'Nenhuma nota neste recorte':'Sem documentos sincronizados neste recorte'}}</h2>
+        <p>Confira o período, as empresas e o tipo de nota.</p></section>
+    } @else {
+      <section class="kpis" [class.dupla]="operacao()">
+        @for(card of cards;track card[0]){
+          @if(!operacao()||operacao()===card[2]){
+            @let k=card[0]; @let v=r.variacoes[k];
+            <button class="kpi" (click)="listar({efetiva:true,entrada_saida:card[2]},card[1]+' · efetivas')">
+              <app-kpi-card [label]="card[1]" [icon]="card[4]" [variant]="card[3]" [value]="r.atual[k]"
+                [showDelta]="false" [isCurrency]="k.startsWith('valor')" currencyDigits="1.2-2"/>
+              <small>{{v==null?'Sem base comparável':(v>0?'+':'')+numero(v)+'% vs. período anterior'}}</small>
+            </button>
+          }
+        }
+      </section>
+      <div class="meta"><span>Valores contábeis · Entradas {{dinheiro(r.atual.contabil_entradas)}} · Saídas {{dinheiro(r.atual.contabil_saidas)}}</span>
+        <span>Comparação · {{data(r.cobertura.anterior_inicio)}} a {{data(r.cobertura.anterior_fim)}}</span></div>
+    }
+    <aside><strong>{{aviso}}</strong>
+      <small>Compras e vendas líquidas, devoluções em R$, SKUs e quantidades dependem da classificação de cada linha.</small>
+    </aside>
+    @if(r.alertas['documentos']){
+      @if(aba()!==4){
+        <div class="painel">
+          <section class="card">
+            <div class="topo"><h2>Evolução fiscal</h2><div class="acoes">
+              <select class="select-mini" aria-label="Medida" [ngModel]="medida()" (ngModelChange)="medida.set($event)">
+                <option value="valor">Valor total</option><option value="docs">Documentos</option>
+              </select>
+              <select class="select-mini" aria-label="Agrupamento" [ngModel]="agrupamento()" (ngModelChange)="agrupamento.set($event)">
+                <option value="dia">Diária</option><option value="semana">Semanal</option><option value="mes">Mensal</option>
+              </select></div></div>
+            @if(r.evolucao.length){
+              <app-line-chart #graf [series]="grafico()" [selecionarPonto]="true" [eixoNumerico]="medida()==='docs'"
+                (click)="ponto.set(graf.hoverIndex()??0)"/>
+              <div class="acoes">
+                <select class="select-mini" aria-label="Período do gráfico" [ngModel]="ponto()" (ngModelChange)="ponto.set($event)">
+                  @for(x of r.evolucao;track x.periodo;let i=$index){<option [ngValue]="i">{{data(x.periodo)}}</option>}
+                </select>
+                @if(r.evolucao[ponto()];as x){
+                  @for(s of grafico();track s.id){
+                    <button class="btn-ghost" (click)="listar({inicio:x.inicio,fim:x.fim,efetiva:true,entrada_saida:s.label},s.label+' · '+data(x.periodo))">
+                      {{s.label}} · {{medida()==='docs'?numero(s.pontos[ponto()].valor):dinheiro(s.pontos[ponto()].valor)}}
+                    </button>
+                  }
+                }
+              </div>
+            } @else {<p class="vazio">Sem documentos efetivos neste recorte.</p>}
+          </section>
+          <section class="card"><h2>Situações</h2><small>Todos os documentos · {{numero(r.alertas['documentos'])}}</small>
+            @for(s of r.situacoes;track $index){
+              <button class="barra" (click)="listar({origem:s.origem,situacao:s.situacao},s.situacao)">
+                {{origem(s.origem)}} · {{s.situacao}} <b>{{s.documentos}}</b>
+                <span><i [style.width.%]="100*s.documentos/r.alertas['documentos']"></i></span>
+              </button>
+            }
+          </section>
+        </div>
+      }
+      <section class="card">
+        <h2>{{aba()===4?'Devoluções, transferências e exceções':'Central de atenção'}}</h2>
+        <small>Contagens documentais que podem se sobrepor. Transferências sem conciliação comprovada e devoluções indicadas pelo grupo do cabeçalho.</small>
+        <div class="alertas">
+          @for(a of alertas;track a[0]){
+            <button [disabled]="!r.alertas[a[0]]" (click)="listar({alerta:a[0]},a[1])">{{a[1]}}<b>{{r.alertas[a[0]]}}</b></button>
+          }
+          @if(r.negativos!=null){
+            <button [disabled]="!r.negativos" (click)="negativos()">Saldos atuais negativos<b>{{r.negativos}}</b></button>
+          }
+        </div>
+      </section>
+      <div class="pares">
+        <section class="card"><h2>Grupo CFOP do cabeçalho</h2>
+          @for(g of r.grupos;track g.grupo_cfop){
+            <button class="linha" (click)="listar(g.grupo_cfop?{grupo_cfop:g.grupo_cfop}:{alerta:'sem_grupo'},g.descricao)">
+              {{g.grupo_cfop}} {{g.descricao}} <b>{{g.documentos}}</b></button>
+          }
+        </section>
+        <section class="card"><h2>Natureza da operação</h2><small>Até 20 operações por número de documentos</small>
+          @for(g of r.operacoes;track g.operacao){
+            <button class="linha" (click)="listar({operacao:g.operacao},g.operacao)">{{g.operacao}} <b>{{g.documentos}}</b></button>
+          } @empty {<p class="vazio">Sem operação informada.</p>}
+        </section>
+      </div>
+      <section class="card"><h2>Empresas</h2><small>Documentos em todas as situações e valores fiscais efetivos</small>
+        <div class="rolagem" tabindex="0"><table><thead><tr><th>Empresa</th><th>Documentos</th><th>Entradas</th><th>Valor das entradas</th><th>Saídas</th><th>Valor das saídas</th></tr></thead>
+          <tbody>@for(e of r.empresas;track $index){
+            <tr><td><button class="link" (click)="listar({tenant_id:e.tenant_id,codigo_empresa:e.codigo_empresa},empresa(e.codigo_empresa))">{{empresa(e.codigo_empresa)}} · T{{e.tenant_id}}</button></td>
+              <td>{{e.documentos}}</td><td>{{e.entradas}}</td><td>{{dinheiro(e.valor_entradas)}}</td><td>{{e.saidas}}</td><td>{{dinheiro(e.valor_saidas)}}</td></tr>
+          }</tbody></table></div>
+      </section>
+      @if(direcao()){
+        <section class="card"><h2>Participantes das {{direcao()==='Entrada'?'entradas':'saídas'}}</h2>
+          <small>Até 20 clientes ou fornecedores identificados por valor fiscal efetivo. Ticket = valor total ÷ documentos efetivos.</small>
+          <div class="rolagem" tabindex="0"><table><thead><tr><th>Participante</th><th>Documentos</th><th>Valor</th><th>Ticket médio</th><th>Participação</th></tr></thead>
+            <tbody>@for(p of r.participantes;track $index){
+              @let base=direcao()==='Entrada'?r.atual.valor_entradas:r.atual.valor_saidas;
+              <tr><td><button class="link" (click)="listar({efetiva:true,tenant_id:p.tenant_id,codigo_cliente_fornecedor:p.codigo_cliente_fornecedor},'Participante '+p.codigo_cliente_fornecedor)">
+                {{p.participante}} · {{p.codigo_cliente_fornecedor}}</button></td><td>{{p.documentos}}</td><td>{{dinheiro(p.valor)}}</td><td>{{dinheiro(p.ticket)}}</td>
+                <td>{{base&&p.valor!=null?numero(100*p.valor/base)+'%':'—'}}</td></tr>
+            }</tbody></table></div>
+        </section>
+      }
+    }
+  }
+  @if(notas();as pg){
+    <section class="card"><div class="topo"><h2>Notas fiscais · {{numero(pg.total)}}</h2>
+      @if(pg.total){<small>Efetivas · Entradas {{dinheiro(pg.valor_entradas)}} · Saídas {{dinheiro(pg.valor_saidas)}}</small>}
+    </div>
+      <p class="aviso">{{aviso}}</p>
+      @if(pg.registros.length){
+        <div class="rolagem" tabindex="0"><table><thead><tr>
+          @for(col of colunas;track col[0]){
+            <th [attr.aria-sort]="ordem()===col[0]?(sentido()==='asc'?'ascending':'descending'):'none'">
+              <button (click)="ordenar(col[0])">{{col[1]}} {{ordem()===col[0]?(sentido()==='asc'?'↑':'↓'):''}}</button></th>
+          }
+        </tr></thead><tbody>
+          @for(n of pg.registros;track $index){
+            <tr class="nota" (click)="abrir(n)">
+              @for(col of colunas;track col[0]){
+                <td>@if(col[0]==='numero_nota'){<button class="link" [attr.aria-label]="'Abrir nota '+n.numero_nota">{{n.numero_nota??'Abrir'}}</button>}
+                  @else if(col[0]==='situacao'){<span [class.alerta]="!n.efetiva" [class.ok]="n.efetiva">{{n.situacao}}</span>}
+                  @else { {{formatar(n,col[0])}} }</td>
+              }
+            </tr>
+          }
+        </tbody></table></div>
+      } @else {<p class="vazio">Nenhuma nota disponível para os filtros selecionados.</p>}
+    </section>
+  }
+  @if(posicao();as pg){
+    <aside><strong>{{aviso}}</strong>
+      @if(aba()===5){<small>Histórico insuficiente para curva ABC, dias sem venda, giro e cobertura. A reposição exige análise de demanda, prazo, segurança e pedidos.</small>}
+      @else {<small>Sem livro físico e saldo inicial confiável, ficam indisponíveis a ficha cronológica, a variação e a conciliação.</small>}
+    </aside>
+    <section class="card"><div class="topo"><h2>Posição atual · {{numero(pg.total)}}</h2>
+      @if(sku();as s){<button class="link" (click)="selecionarPeca(null)">← Voltar aos produtos · SKU {{s.codigo_produto}}</button>}</div>
+      <small>Uma posição por empresa e SKU. Quantidades em sua unidade de cadastro. O preço de hoje não representa custo histórico.</small>
+      @if(pg.registros.length){
+        <div class="rolagem" tabindex="0"><table><thead><tr><th>Empresa</th><th>SKU</th><th>Descrição</th><th>EAN</th><th>Unidade</th><th>Saldo</th><th>Reservado</th><th>Atualizado</th><th>Varejo atual</th><th>Categoria</th><th>Grupo</th><th>Subgrupo</th></tr></thead>
+        <tbody>@for(p of pg.registros;track $index){
+          <tr><td>{{empresa(p.codigo_empresa)}} · T{{p.tenant_id}}</td><td><button class="link" (click)="selecionarPeca(p)">{{p.codigo_produto}}</button></td><td>{{p.descricao}}</td><td>{{p.codigo_ean}}</td>
+            <td>{{p.unidade}}</td><td [class.alerta]="p.qtd_estoque<0">{{numero(p.qtd_estoque)}}</td><td>{{numero(p.qtd_reservada)}}</td><td>{{data(p.atualizado_em,true)}}</td>
+            <td>{{dinheiro(p.venda_varejo)}} · {{data(p.preco_em)}}</td><td>{{p.categoria}}</td><td>{{p.grupo}}</td><td>{{p.subgrupo}}</td></tr>
+        }</tbody></table></div>
+      } @else {<p class="vazio">Sem posição disponível neste recorte.</p>}
+    </section>
+  }
+  @if(paginas()>1){
+    <div class="acoes paginacao"><button class="btn-ghost" [disabled]="pagina()===1" (click)="pagina.set(pagina()-1)">Anterior</button>
+      {{pagina()}} de {{paginas()}} <button class="btn-ghost" [disabled]="pagina()>=paginas()" (click)="pagina.set(pagina()+1)">Próxima</button></div>
+  }
+  @if(!saldo()){
+    <details class="card"><summary>Como interpretar os indicadores</summary>
+      <p>Os cartões, a evolução e os valores por empresa incluem próprias aprovadas e de terceiros lançadas. A direção vem da nota. As demais situações aparecem na conferência documental.</p>
+      <p>Valor total e valor contábil são medidas distintas. Os grupos de CFOP representam uma operação do cabeçalho. Uma nota mista pode conter outras operações. Uma referência, por si só, não confirma devolução.</p>
+      <p>A comparação usa o intervalo anterior de mesma duração, com cobertura verificada e base diferente de zero. O gráfico exibe períodos com documentos efetivos. Após 120 minutos sem sucesso a atualização aparece atrasada.</p>
+      <p>Sem itens e custo histórico, CMV e margem ficam indisponíveis. O saldo atual tem data própria e não comprova entradas ou saídas.</p>
+    </details>
+  }
+  <dialog #dialog aria-label="Detalhes da nota fiscal">
+    <div class="topo"><h2>Detalhes da nota</h2>
+      <div class="acoes">@if(historico().length){<button class="btn-ghost" (click)="anterior()">Voltar à nota</button>}
+        <button class="btn-ghost" (click)="dialog.close()">Fechar</button></div></div>
+    @if(erroDetalhe()){<p role="alert">{{erroDetalhe()}}</p>}
+    @else if(detalhe();as n){
+      <h3>{{origem(n.origem)}} · Nº {{n.numero_nota}} · {{n.entrada_saida}} · {{n.situacao}}</h3>
+      <dl>
+        <div><dt>Empresa</dt><dd>{{empresa(n.codigo_empresa)}} · T{{n.tenant_id}}</dd></div>
+        <div><dt>Código / série</dt><dd>{{n.codigo_nota}} / {{n.serie??'—'}}</dd></div>
+        <div><dt>Chave</dt><dd>{{n.chave_acesso??'—'}}</dd></div>
+        <div><dt>Emissão</dt><dd>{{data(n.data_emissao,true)}}</dd></div>
+        <div><dt>Entrada/saída</dt><dd>{{data(n.data_entrada_saida,true)}}</dd></div>
+        <div><dt>Participante</dt><dd>{{n.participante??'—'}} · {{n.codigo_cliente_fornecedor??'—'}}</dd></div>
+        <div><dt>Tipo / operação</dt><dd>{{n.tipo}} · {{n.operacao??'—'}}</dd></div>
+        <div><dt>CFOP escriturado / fornecedor</dt><dd>{{n.codigo_cfop??'—'}} / {{n.cfop_fornecedor??'—'}}</dd></div>
+        <div><dt>Grupo CFOP</dt><dd>{{n.grupo_cfop}} {{n.descricao_grupo_cfop??n.grupo??'—'}}</dd></div>
+        <div><dt>Centro / conta</dt><dd>{{n.centro_custo??'—'}} / {{n.conta_contabil??'—'}}</dd></div>
+        <div><dt>Contabilização</dt><dd>{{n.contabilizacao??'—'}}</dd></div>
+        <div><dt>Pagamento</dt><dd>{{n.condicao_pagamento??'—'}}</dd></div>
+      </dl>
+      <h3>Valores e tributos</h3>
+      <p>Total {{dinheiro(n.valor_total)}} · Contábil {{dinheiro(n.valor_contabil)}}</p>
+      <dl>@for(v of n.valores|keyvalue;track v.key){
+        @if(v.key!=='valor_total'&&v.key!=='valor_contabil'){<div><dt>{{v.key.replaceAll('_',' ')}}</dt><dd>{{v.value}}</dd></div>}
+      }</dl>
+      <h3>Referência</h3>
+      @if(n.referencia;as ref){
+        <button class="link" (click)="abrir(ref,true)">{{origem(ref.origem)}} · Nº {{ref.numero_nota}} · {{data(ref.data_entrada_saida)}} ↗</button>
+      } @else {<p>{{n.chave_referenciada??n.numero_referenciado??n.codigo_referenciado??'—'}} · Sem vínculo acessível confirmado</p>}
+      <p class="aviso">{{aviso}}</p>
+      <h3>Histórico de alterações</h3>
+      @for(h of n.historico;track $index){<p>{{data(h.capturada_em,true)}} · {{h.situacao}} · {{dinheiro(h.valor_total)}} · Execução {{h.execucao_id}}</p>}
+      @empty {<small>Sem versões disponíveis.</small>}
+    } @else {<p>Carregando nota…</p>}
+  </dialog>
+</main>

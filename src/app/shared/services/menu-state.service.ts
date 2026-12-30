@@ -2,7 +2,7 @@ import { Injectable, signal, computed, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../../auth/services/auth.service';
 import { MenuService } from '../services/menu.service';
-import { SistemaMenu } from '../models/admin/usuario.models';
+import { RecursoSistema, SistemaMenu } from '../models/admin/usuario.models';
 import { AREAS_OFICINA } from '../models/oficina.models';
 
 @Injectable({ providedIn: 'root' })
@@ -11,7 +11,16 @@ export class MenuStateService {
   private readonly menuService = inject(MenuService);
 
   private readonly _sistemas = signal<SistemaMenu[]>([]);
-  readonly sistemas = this._sistemas.asReadonly();
+  // O menu pode ter sido carregado antes da troca de perfil ou da atualização da API.
+  readonly sistemas = computed(() => this._sistemas().map(sistema => ({
+    ...sistema,
+    aplicacoes: sistema.aplicacoes.map(app => ({
+      ...app,
+      modulos: app.modulos.filter(m =>
+        !m.codigo.startsWith('gp_') || this.auth.temPermissao(m.codigo as RecursoSistema)
+      ),
+    })).filter(app => app.modulos.length > 0),
+  })).filter(sistema => sistema.aplicacoes.length > 0));
 
   private readonly router = inject(Router);
   readonly paginaAtual = computed(() => {

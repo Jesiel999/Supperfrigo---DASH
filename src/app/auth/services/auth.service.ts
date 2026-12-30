@@ -205,13 +205,13 @@ export class AuthService {
   temPermissao(recurso: RecursoSistema, acao: 'visualizar' | 'criar' | 'editar' | 'excluir' = 'visualizar'): boolean {
     const u = this._usuario();
     if (!u) return false;
-    if (acao === 'visualizar' && ['gp_agenda', 'gp_reunioes', 'gp_pdi', 'gp_dho'].includes(recurso)) return true;
     if (recurso === 'chamados_geral' && acao === 'visualizar' && u.modulos_bi) {
       return u.modulos_bi.includes(recurso);
     }
     if (this.isAdmin()) return true;
 
     const acoes = u.permissoes?.[recurso] ?? [];
+    if (recurso.startsWith('gp_')) return acoes.includes('visualizar') && acoes.includes(acao);
     return acoes.includes(acao) || (acao === 'visualizar' && (u.modulos_bi?.includes(recurso) ?? false));
   }
 

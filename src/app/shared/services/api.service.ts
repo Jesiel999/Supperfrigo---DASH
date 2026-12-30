@@ -1,6 +1,7 @@
 import type { PosVendaGerencial, PosVendaGerencialFiltros } from '../models/financeiro/pos-venda.models';
 import type { OrdemOficina, PaginaOficina, PainelOficina, ParametrosOficina } from '../models/oficina.models';
 import type { Negociacao, PainelComercial, PaginaComercial, ParametrosComerciais } from '../models/comercial.models';
+import type { FiltroFiscal } from '../models/estoque/movimentacoes';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -69,6 +70,19 @@ import {
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiUrl;
+  private readonly fiscal = this.base + '/estoque/movimentacoes/';
+  private opcoesFiscais({chave, participante, ...params}: FiltroFiscal) {
+    const headers: Record<string, string> = {};
+    if(chave) headers['X-Chave-Nota'] = String(chave);
+    if(participante) headers['X-Participante'] = encodeURIComponent(String(participante));
+    return {params, headers};
+  }
+  movimentacoes<T>(rota: string, filtros: FiltroFiscal) {
+    return this.http.get<T>(this.fiscal + rota, this.opcoesFiscais(filtros));
+  }
+  exportarNotas(filtros: FiltroFiscal) {
+    return this.http.get(this.fiscal + 'notas', {...this.opcoesFiscais({...filtros, csv:true}), responseType:'blob'});
+  }
   private readonly negociacoes = this.base + '/api/sances/negociacoes';
   getPainelComercial(params: ParametrosComerciais) {
     return this.http.get<PainelComercial>(this.negociacoes + '/gerencial', {params});

@@ -119,7 +119,15 @@ const CORES_DISPONIVEIS = [
               </div>
               @for (perm of getPermsByCategoria(cat); track perm.recurso) {
                 <div class="matrix-row" [class.locked]="isPerfilProtegido(perfilSelecionado()!.id)">
-                  <div class="mr-label">{{ perm.label }}</div>
+                  <div class="mr-label">{{ perm.label }}
+                    @if (perm.recurso === 'estoque_notas') {
+                      <label class="exportar-fiscal">
+                        <input type="checkbox" [(ngModel)]="perm.exportar"
+                               [disabled]="isPerfilProtegido(perfilSelecionado()!.id) || !perm.visualizar"/>
+                        Exportar CSV fiscal
+                      </label>
+                    }
+                  </div>
                   <div class="mr-check">
                     <label class="ck" [class.checked]="perm.visualizar">
                       <input type="checkbox" [(ngModel)]="perm.visualizar"
@@ -128,6 +136,7 @@ const CORES_DISPONIVEIS = [
                       <span class="ck-box"></span>
                     </label>
                   </div>
+                  @if (perm.recurso !== 'estoque_notas') {
                   <div class="mr-check">
                     <label class="ck" [class.checked]="perm.criar">
                       <input type="checkbox" [(ngModel)]="perm.criar"
@@ -149,6 +158,7 @@ const CORES_DISPONIVEIS = [
                       <span class="ck-box"></span>
                     </label>
                   </div>
+                  }
                 </div>
               }
             </div>
@@ -275,6 +285,7 @@ const CORES_DISPONIVEIS = [
     .matrix-row:hover{background:rgba(255,255,255,.03)}
     .matrix-row.locked .ck-box{opacity:.4}
     .mr-label{font-size:13px;color:var(--text)}
+    .exportar-fiscal{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:12px;cursor:pointer}
     .mr-check{display:flex;justify-content:center;align-items:center}
 
     /* Custom checkbox */
@@ -393,6 +404,7 @@ export class AdminPermissoesComponent implements OnInit {
 
   onPermChange(perm: Permissao) {
     if (!perm.visualizar) {
+      perm.exportar = false;
       perm.criar = false;
       perm.editar = false;
       perm.excluir = false;
@@ -402,6 +414,7 @@ export class AdminPermissoesComponent implements OnInit {
   marcarTodos(val: boolean) {
     this.perfilSelecionado()?.permissoes.forEach(p => {
       p.visualizar = val;
+      if (!val) p.exportar = false;
       p.criar = val;
       p.editar = val;
       p.excluir = val;
@@ -413,6 +426,7 @@ export class AdminPermissoesComponent implements OnInit {
       .filter(p => p.categoria === cat)
       .forEach(p => {
         p.visualizar = val;
+        if (!val) p.exportar = false;
         p.criar = val;
         p.editar = val;
         p.excluir = val;
@@ -429,6 +443,7 @@ export class AdminPermissoesComponent implements OnInit {
     perfil.permissoes.forEach(p => {
       permissoesMap[p.recurso] = {
         visualizar: p.visualizar,
+        ...(p.recurso==='estoque_notas' ? {exportar: p.visualizar && !!p.exportar} : {}),
         criar: p.criar,
         editar: p.editar,
         excluir: p.excluir

@@ -26,7 +26,8 @@ type Marco = { chave: string; titulo: string; data: string; origem: string };
     <main class="page">
       <header class="cabecalho"><div><h1>{{ reunioes ? 'Reuniões BP' : 'Minha agenda' }}</h1>
         <p>{{ reunioes ? 'Pautas, resumos, decisões e histórico das ações.' : email }}</p></div>
-        <div class="acoes"><button class="primario" (click)="nova()">{{ reunioes ? 'Nova reunião' : 'Novo compromisso' }}</button>
+        <div class="acoes">
+          @if (!reunioes || editaReunioes) { <button class="primario" (click)="nova()">{{ reunioes ? 'Nova reunião' : 'Novo compromisso' }}</button> }
           @if (!reunioes) { <button (click)="exportar()">Baixar .ics</button><button (click)="assinaturaAberta.set(!assinaturaAberta())">Assinar agenda</button> }
         </div>
       </header>
@@ -74,7 +75,7 @@ type Marco = { chave: string; titulo: string; data: string; origem: string };
       @if (atual; as c) {
         <section class="cartao" id="compromisso">
           <div class="cabecalho"><h2>{{ c.id ? c.titulo : reunioes ? 'Nova reunião' : 'Novo compromisso' }}</h2>
-            <div class="acoes">@if (c.responsavel_id === meuId && c.id && c.tem_convites) { <button (click)="enviar(c.id!)">{{ c.status === 'cancelada' || !c.convidados.length ? 'Enviar cancelamento por e-mail' : 'Enviar convites por e-mail' }}</button> }
+            <div class="acoes">@if (c.responsavel_id === meuId && c.id && c.tem_convites && (c.tipo !== 'reuniao' || editaReunioes)) { <button (click)="enviar(c.id!)">{{ c.status === 'cancelada' || !c.convidados.length ? 'Enviar cancelamento por e-mail' : 'Enviar convites por e-mail' }}</button> }
             @if (c.id && editavel() && c.status !== 'cancelada') { <button (click)="cancelar(c)">Cancelar compromisso</button> }
             <button (click)="fechar()">Fechar</button></div>
           </div>
@@ -167,6 +168,7 @@ export class AgendaPessoasComponent {
   private readonly api = inject(PessoasApi);
   private readonly auth = inject(AuthService);
   readonly reunioes = inject(ActivatedRoute).snapshot.data['modo'] === 'reuniao';
+  readonly editaReunioes = this.auth.temPermissao('gp_reunioes', 'editar');
   readonly meuId = this.auth.usuario()?.id;
   readonly email = this.auth.usuario()?.email;
   readonly hoje = diaSaoPaulo();
@@ -224,7 +226,10 @@ export class AgendaPessoasComponent {
       resumo: this.reunioes ? { empresa: '', departamento: '', objetivo: '', pauta: '', contexto: '', assuntos: '', observacoes: '', encerramento: '', registros: [] } : null };
   }
   fechar() { this.atual = null; this.acoes.set([]); this.historico.set([]); this.tituloHistorico.set(''); this.acao = this.novaAcao(); this.erro.set(''); this.aviso.set(''); }
-  editavel() { return !!this.atual && (!this.atual.id || this.atual.responsavel_id === this.meuId) && this.atual.status !== 'cancelada'; }
+  editavel() {
+    return !!this.atual && (this.atual.tipo !== 'reuniao' || this.editaReunioes)
+      && (!this.atual.id || this.atual.responsavel_id === this.meuId) && this.atual.status !== 'cancelada';
+  }
   abrir(id: number) {
     this.fechar();
     this.api.get<Compromisso>(`/agenda/${id}`).subscribe({

@@ -33,6 +33,7 @@ export interface Permissao {
   label: string;
   categoria: string;
   visualizar: boolean;
+  exportar?: boolean;
   criar: boolean;
   editar: boolean;
   excluir: boolean;
@@ -112,6 +113,7 @@ export interface UpdatePerfilRequest {
   permissoes: {
     [recurso: string]: {
       visualizar: boolean;
+      exportar?: boolean;
       criar: boolean;
       editar: boolean;
       excluir: boolean;
@@ -157,7 +159,7 @@ export interface EscopoPlanejamentoUsuario {
 }
 
 export type RecursoSistema =
-  | 'negociacoes'
+  | 'negociacoes' | 'estoque_notas'
   | 'gp_agenda' | 'gp_reunioes' | 'gp_pdi' | 'gp_dho' | 'gp_recrutamento' | 'gp_transicao'
   | 'notas_rpa' | 'pos_venda' | 'oficina'
   | 'inadimplencia'           | 'dre'                     |   'pmp'             |   'pmr'                   |   'colaboradores'

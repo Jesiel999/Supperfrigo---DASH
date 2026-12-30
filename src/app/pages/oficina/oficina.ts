@@ -42,7 +42,9 @@ export class OficinaComponent {
   readonly areas = AREAS_OFICINA;
   readonly atual = computed(() => this.areas.find(a => a[0] === this.area()));
   readonly rotulo = alertas;
-  readonly colunas = colunas;
+  readonly colunas = computed(() => this.area() === 'ordens'
+    ? [colunas[0], ['data_hora_fechamento', 'Fechamento'], ...colunas.slice(1)]
+    : colunas);
   readonly detalhes = detalhes;
   readonly formato = formato;
   readonly situacoes = situacoes;
@@ -72,8 +74,8 @@ export class OficinaComponent {
   readonly foco = signal<GrupoOficina | null>(null);
   readonly pessoa = signal<GrupoOficina | null>(null);
   readonly alerta = signal('');
-  readonly refData = signal('entrada');
-  readonly ordem = signal('data_hora_entrada');
+  readonly refData = signal('fechamento');
+  readonly ordem = signal('data_hora_fechamento');
   readonly direcao = signal('desc');
   readonly numero = signal(1);
   readonly limite = signal(25);
@@ -150,11 +152,8 @@ export class OficinaComponent {
         void this.router.navigateByUrl('/oficina/gerencial',{replaceUrl:true});
         return;
       }
-      if (area!=='ordens') this.limparRecorte();
-      this.ordem.set(area==='operacional'?'prioridade':'data_hora_entrada');
-      this.direcao.set('desc');
-      this.numero.set(1);
-      this.erroCsv.set(false);
+      if (area==='ordens') this.ordenarPorReferencia();
+      else this.limparRecorte();
     });
     effect(limpar => {
       const area=this.area(), filtros=this.parametros();
@@ -205,7 +204,25 @@ export class OficinaComponent {
     this.filtro.set({...f});
     this.numero.set(1);
   }
-  limparRecorte() { this.pessoa.set(null); this.alerta.set(''); this.refData.set('entrada'); this.numero.set(1); }
+  private ordenarPorReferencia() {
+    const fechamento = this.refData() === 'fechamento' && !this.alerta();
+    this.ordem.set(this.area() === 'operacional' ? 'prioridade' :
+      fechamento ? 'data_hora_fechamento' : 'data_hora_entrada');
+    this.direcao.set('desc');
+    this.numero.set(1);
+  }
+  mudarReferencia(referencia: string) {
+    this.pedidoCsv?.unsubscribe();
+    this.exportando.set(false);
+    this.erroCsv.set(false);
+    this.refData.set(referencia);
+    this.ordenarPorReferencia();
+  }
+  limparRecorte() {
+    this.pessoa.set(null);
+    this.alerta.set('');
+    this.mudarReferencia('fechamento');
+  }
   limpar() {
     this.form=padrao();
     this.limparRecorte();
@@ -226,7 +243,6 @@ export class OficinaComponent {
       void this.router.navigateByUrl('/oficina/gerencial');
     } else {
       this.pessoa.set(g);
-      this.refData.set('movimento');
       void this.router.navigateByUrl('/oficina/ordens');
     }
   }

@@ -6,7 +6,11 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { KpiCardComponent } from '../../shared/components/kpi-card/kpi-card';
+import { ExcelExportService } from '../../shared/services/excel-export.service';
 import { mensagemErroApi } from '../../shared/services/mensagem-erro-api';
+import {
+  agruparCustos, centavos, dentroDaFaixa, FiltrosAdicionais, novosFiltros, porMes, resumirCustos, totaisExcel,
+} from './custos-analise';
 
 interface Escopo {
   escopo_id: number;
@@ -124,42 +128,28 @@ const normalizar = (texto: string) =>
     }
 
     @if (consulta(); as dados) {
-      <section class="indicadores" aria-label="Totais do exercício">
-        <app-kpi-card label="Previsto no exercício" icon="📋" variant="info" [value]="totais().previsto"
-          [isCurrency]="true" currencyDigits="1.2-2" [showDelta]="false" />
-        <app-kpi-card label="Realizado lançado" icon="💰" variant="success" [value]="totais().realizado"
-          [isCurrency]="true" currencyDigits="1.2-2" [showDelta]="false" />
-        <app-kpi-card label="Cobranças sem realizado" icon="◷" variant="warning" [value]="totais().pendentes"
-          [isCurrency]="false" [showDelta]="false" />
-      </section>
-      <section class="painel" aria-labelledby="comparacao-titulo">
+      <section class="painel analise" aria-labelledby="analise-titulo">
         <header class="subtopo">
-          <h2 id="comparacao-titulo">Custos mensais · previsto × realizado</h2>
-          <div class="legenda"><span><i class="previsto"></i> Previsto</span><span><i class="realizado"></i> Realizado lançado</span></div>
-        </header>
-        @if (dados.cobrancas.length) {
-          <div class="grafico-rolagem">
-            <div class="grafico" role="list" aria-label="Comparação mensal de custos">
-              @for (mes of dados.meses; track mes.mes) {
-                <div class="coluna" role="listitem" [attr.aria-label]="rotuloMes(mes)" [title]="rotuloMes(mes)">
-                  <div class="barras" aria-hidden="true">
-                    <div class="barra previsto" [style.height.%]="altura(mes.previsto)"></div>
-                    <div class="barra realizado" [style.height.%]="altura(mes.realizado)"></div>
-                  </div>
-                  <span aria-hidden="true">{{ meses[mes.mes - 1].slice(0, 3) }}</span>
-                </div>
-              }
-            </div>
+          <div>
+            <h2 id="analise-titulo">Filtros de análise</h2>
+            <small>{{ filtradas().length }} de {{ dados.cobrancas.length }} cobranças
+              @if (filtrosAtivos()) { · {{ filtrosAtivos() }} {{ filtrosAtivos() === 1 ? 'filtro ativo' : 'filtros ativos' }} }
+            </small>
           </div>
-          @if (totais().pendentes) { <p class="muted">Os valores realizados incluem apenas cobranças com lançamento registrado.</p> }
-        } @else { <p class="muted">Cadastre uma cobrança para visualizar os custos do exercício.</p> }
-      </section>
-
-      <section class="painel" aria-labelledby="cobrancas-titulo">
-        <header class="subtopo"><h2 id="cobrancas-titulo">Cobranças</h2><span>{{ filtradas().length }} de {{ dados.cobrancas.length }} registros</span></header>
+          <div class="acoes">
+            <button type="button" (click)="avancados.set(!avancados())" [attr.aria-expanded]="avancados()">
+              {{ avancados() ? 'Ocultar filtros adicionais' : 'Mais filtros' }}
+              @if (extrasAtivos()) { ({{ extrasAtivos() }}) }
+            </button>
+            <button type="button" (click)="limparFiltros()" [disabled]="!filtrosAtivos()">Limpar filtros</button>
+            <button type="button" class="principal" [disabled]="!filtradas().length || salvando()" (click)="exportarExcel()">
+              Exportar Excel
+            </button>
+          </div>
+        </header>
         <div class="filtros listagem">
           <label>Buscar cobrança<input type="search" [ngModel]="busca()" (ngModelChange)="busca.set($event)"
-            placeholder="Fornecedor, empresa, CNPJ ou descrição"></label>
+            placeholder="Nome, CNPJ ou texto"></label>
           <label>Data de vencimento<input type="date" [ngModel]="filtroVencimento()" (ngModelChange)="filtroVencimento.set($event)"></label>
           <label>Tipo de fornecedor<select [ngModel]="filtroTipoFornecedor()" (ngModelChange)="filtroTipoFornecedor.set($event)">
             <option value="">Todos os tipos</option>
@@ -177,11 +167,83 @@ const normalizar = (texto: string) =>
             <option value="">Todos os grupos</option>
             @for (grupo of gruposFiltro(); track grupo) { <option [value]="grupo">{{ grupo }}</option> }
           </select></label>
-          <label>Mês da listagem<select aria-label="Mês da listagem" [ngModel]="filtroMes()" (ngModelChange)="filtroMes.set($event)">
+          <label>Mês de competência<select aria-label="Mês de competência" [ngModel]="filtroMes()" (ngModelChange)="filtroMes.set($event)">
             <option [ngValue]="0">Todos os meses</option>
             @for (mes of meses; track $index) { <option [ngValue]="$index + 1">{{ mes }}</option> }
           </select></label>
+          <label>Situação do realizado<select [ngModel]="extras().situacao" (ngModelChange)="definir('situacao',$event)">
+              <option value="">Todas</option>
+              <option value="pendente">Sem lançamento</option>
+              <option value="lancado">Com lançamento</option>
+              <option value="acima">Acima do previsto</option>
+              <option value="igual">Igual ao previsto</option>
+              <option value="abaixo">Abaixo do previsto</option>
+            </select></label>
         </div>
+        @if (avancados()) {
+          <div class="filtros listagem extras">
+            <label>Canal de cobrança<select [ngModel]="extras().canal" (ngModelChange)="definir('canal',$event)">
+              <option value="">Todos os canais</option>
+              @for(canal of canais(); track canal) { <option [value]="canal">{{ canal }}</option> }
+              <option value="__vazio">Sem canal informado</option>
+            </select></label>
+            <label>Tipo de título<select [ngModel]="extras().titulo" (ngModelChange)="definir('titulo',$event)">
+              <option value="">Todos os títulos</option>
+              <option value="avulso">Avulso</option>
+              <option value="recorrente">Todos os recorrentes</option>
+              <option value="pai">Pai recorrente</option>
+              <option value="filho">Gerado do pai</option>
+            </select></label>
+            <label>Dia de vencimento<input type="number" min="1" max="31" step="1" placeholder="1 a 31"
+              [ngModel]="extras().dia" (ngModelChange)="definir('dia',$event)"></label>
+            <label>CNPJ<input type="search" [ngModel]="extras().cnpj" (ngModelChange)="definir('cnpj',$event)"></label>
+            <label>E-mail de cobrança<input type="search" [ngModel]="extras().email" (ngModelChange)="definir('email',$event)"></label>
+            <label>Descrição<input type="search" [ngModel]="extras().descricao" (ngModelChange)="definir('descricao',$event)"></label>
+            <label>Observações<input type="search" [ngModel]="extras().observacao" (ngModelChange)="definir('observacao',$event)"></label>
+            <label>Nº do título pai<input type="number" min="1" step="1" placeholder="Série de cobranças"
+              [ngModel]="extras().pai" (ngModelChange)="definir('pai',$event)"></label>
+            @for(campo of faixas; track campo[0]){
+              <label>{{campo[1]}} (R$)<input type="number" min="0" step="0.01" placeholder="Sem limite"
+                [ngModel]="extras()[campo[0]]" (ngModelChange)="definir(campo[0],$event)"></label>
+            }
+          </div>
+        }
+        @if (faixaInvalida()) { <p class="erro" role="alert">Informe valores não negativos, com o mínimo menor ou igual ao máximo.</p> }
+        @if (erroExcel()) { <p class="erro" role="alert">{{ erroExcel() }}</p> }
+      </section>
+      <section class="indicadores" aria-label="Totais das cobranças filtradas">
+        <app-kpi-card [label]="filtrosAtivos() ? 'Previsto na seleção' : 'Previsto no exercício'" icon="📋" variant="info" [value]="totais().previsto"
+          [isCurrency]="true" currencyDigits="1.2-2" [showDelta]="false" />
+        <app-kpi-card label="Realizado lançado" icon="💰" variant="success" [value]="totais().realizado"
+          [isCurrency]="true" currencyDigits="1.2-2" [showDelta]="false" />
+        <app-kpi-card label="Cobranças sem realizado" icon="◷" variant="warning" [value]="totais().pendentes"
+          [isCurrency]="false" [showDelta]="false" />
+      </section>
+      <section class="painel" aria-labelledby="comparacao-titulo">
+        <header class="subtopo">
+          <h2 id="comparacao-titulo">Custos mensais · previsto × realizado</h2>
+          <div class="legenda"><span><i class="previsto"></i> Previsto</span><span><i class="realizado"></i> Realizado lançado</span></div>
+        </header>
+        @if (filtradas().length) {
+          <div class="grafico-rolagem">
+            <div class="grafico" role="list" aria-label="Comparação mensal de custos">
+              @for (mes of resumoMensal(); track mes.mes) {
+                <div class="coluna" role="listitem" [attr.aria-label]="rotuloMes(mes)" [title]="rotuloMes(mes)">
+                  <div class="barras" aria-hidden="true">
+                    <div class="barra previsto" [style.height.%]="altura(mes.previsto)"></div>
+                    <div class="barra realizado" [style.height.%]="altura(mes.realizado)"></div>
+                  </div>
+                  <span aria-hidden="true">{{ meses[mes.mes - 1].slice(0, 3) }}</span>
+                </div>
+              }
+            </div>
+          </div>
+          @if (totais().pendentes) { <p class="muted">Os valores realizados incluem apenas cobranças com lançamento registrado.</p> }
+        } @else { <p class="muted">{{ dados.cobrancas.length ? 'Nenhuma cobrança corresponde aos filtros.' : 'Cadastre uma cobrança para visualizar os custos do exercício.' }}</p> }
+      </section>
+
+      <section class="painel" aria-labelledby="cobrancas-titulo">
+        <header class="subtopo"><h2 id="cobrancas-titulo">Cobranças</h2><span>{{ filtradas().length }} de {{ dados.cobrancas.length }} registros</span></header>
         <div class="rolagem">
           <table>
             <thead><tr>
@@ -199,7 +261,7 @@ const normalizar = (texto: string) =>
                     @if (c.email_cobranca) { <small>{{ c.email_cobranca }}</small> }
                     @if (c.observacao) { <details><summary>Observações</summary><p>{{ c.observacao }}</p></details> }
                   </td>
-                  <td>{{ c.tipo_fornecedor || '—' }}<small>@if (c.eh_titulo_pai) { Título pai } @else { ↳ Gerado do pai }</small></td>
+                  <td>{{ c.tipo_fornecedor || '—' }}<small>{{ tipoTitulo(c) }} #{{ c.titulo_pai_id }}</small><small>{{ c.canal_cobranca }}</small></td>
                   <td>{{ (c.vencimento | date:'dd/MM/yyyy') ?? '—' }}</td>
                   <td class="numero">{{ c.previsto | currency:'BRL' }}</td>
                   <td class="numero">{{ (c.realizado | currency:'BRL') ?? '—' }}</td>
@@ -259,7 +321,16 @@ const normalizar = (texto: string) =>
     .realizado { background:var(--pos,#14865e); }
     .legenda i { display:inline-block; width:10px; height:10px; border-radius:2px; }
     .muted,small { display:block; color:var(--text-secondary,var(--muted)); margin-top:5px; }
-    .listagem { margin-bottom:12px; }
+    .listagem { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr)); gap:12px; }
+    .filtros label { min-width:0; max-width:100%; }
+    .listagem input,.listagem select { width:100%; box-sizing:border-box; }
+    .extras { border-top:1px solid var(--border); padding-top:12px; margin-top:12px; }
+    .analise .erro { margin-top:10px; }
+    .analise small { font-size:.85rem; }
+    @media(max-width:600px) {
+      .analise .acoes { width:100%; }
+      .analise .acoes button { flex:1 1 auto; }
+    }
     table { width:100%; border-collapse:collapse; }
     th,td { padding:9px 10px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
     .numero { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -271,6 +342,7 @@ const normalizar = (texto: string) =>
 })
 export class CustosDepartamentoComponent {
   private readonly http = inject(HttpClient);
+  private readonly excel = inject(ExcelExportService);
   private readonly rota = inject(ActivatedRoute);
   private readonly base = `${environment.apiUrl}/planejamento`;
   private readonly agora = new Date();
@@ -316,22 +388,37 @@ export class CustosDepartamentoComponent {
     }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   });
   readonly editavel = computed(() => !!this.escopos().find(s => s.escopo_id === this.escopoId())?.pode_editar);
-  readonly maior = computed(() => Math.max(1, ...(this.consulta()?.meses ?? []).flatMap(m => [m.previsto, m.realizado ?? 0])));
-  readonly totais = computed(() => {
-    let centavosPrevistos = 0, centavosRealizados = 0, pendentes = 0, lancadas = 0;
-    for (const mes of this.consulta()?.meses ?? []) {
-      centavosPrevistos += Math.round(mes.previsto * 100);
-      centavosRealizados += Math.round((mes.realizado ?? 0) * 100);
-      pendentes += mes.sem_realizado;
-      lancadas += mes.cobrancas - mes.sem_realizado;
-    }
-    return { previsto: centavosPrevistos / 100, realizado: lancadas ? centavosRealizados / 100 : null, pendentes };
+  readonly avancados = signal(false);
+  readonly extras = signal(novosFiltros());
+  readonly erroExcel = signal('');
+  readonly faixas = [
+    ['previstoMin', 'Previsto mínimo'], ['previstoMax', 'Previsto máximo'],
+    ['realizadoMin', 'Realizado mínimo'], ['realizadoMax', 'Realizado máximo'],
+  ] as const;
+  readonly canais = computed(() => this.opcoesUnicas(c => c.canal_cobranca));
+  readonly faixaInvalida = computed(() => {
+    const f = this.extras();
+    return this.faixas.some(([campo]) => (f[campo] ?? 0) < 0) ||
+      (f.previstoMax != null && (f.previstoMin ?? 0) > f.previstoMax) ||
+      (f.realizadoMax != null && (f.realizadoMin ?? 0) > f.realizadoMax);
   });
+  readonly extrasAtivos = computed(() => Object.entries(this.extras())
+    .filter(([chave, valor]) => chave !== 'situacao' && valor !== '' && valor != null).length);
+  readonly filtrosAtivos = computed(() => this.extrasAtivos() + [this.extras().situacao, this.busca(),
+    this.filtroVencimento(), this.filtroTipoFornecedor(), this.filtroEmpresa(), this.filtroFornecedor(),
+    this.filtroGrupo(), this.filtroMes()].filter(Boolean).length);
+  readonly resumoMensal = computed(() => porMes(this.filtradas()));
+  readonly maior = computed(() => Math.max(1, ...this.resumoMensal().flatMap(m => [m.previsto, m.realizado ?? 0])));
+  readonly totais = computed(() => resumirCustos(this.filtradas()));
   readonly tiposFornecedores = computed(() => this.opcoesUnicas(c => c.tipo_fornecedor));
   readonly empresasFiltro = computed(() => this.opcoesUnicas(c => c.empresa));
   readonly fornecedoresFiltro = computed(() => this.opcoesUnicas(c => c.fornecedor));
   readonly gruposFiltro = computed(() => this.opcoesUnicas(c => c.grupo));
   readonly filtradas = computed(() => {
+    if (this.faixaInvalida()) return [];
+    const f = this.extras();
+    const email = normalizar(f.email), descricao = normalizar(f.descricao), observacao = normalizar(f.observacao);
+    const cnpj = normalizar(f.cnpj).replace(/[.\/\s-]/g, '');
     const busca = normalizar(this.busca());
     const vencimento = this.filtroVencimento();
     const tipo = this.filtroTipoFornecedor();
@@ -346,7 +433,27 @@ export class CustosDepartamentoComponent {
       if (empresa && c.empresa !== empresa) return false;
       if (fornecedor && c.fornecedor !== fornecedor) return false;
       if (grupo && c.grupo !== grupo) return false;
-      const campos = [c.grupo, c.empresa, c.fornecedor, c.cnpj ?? '', this.formatarCnpj(c.cnpj ?? ''),
+      if (f.dia != null && c.dia_vencimento !== f.dia) return false;
+      if (f.pai != null && c.titulo_pai_id !== f.pai) return false;
+      if (f.canal && (c.canal_cobranca || '__vazio') !== f.canal) return false;
+      if (cnpj && !(c.cnpj ?? '').replace(/\D/g, '').includes(cnpj)) return false;
+      if (email && !normalizar(c.email_cobranca ?? '').includes(email)) return false;
+      if (descricao && !normalizar(c.descricao).includes(descricao)) return false;
+      if (observacao && !normalizar(c.observacao ?? '').includes(observacao)) return false;
+      if (f.titulo === 'recorrente' && !c.recorrente) return false;
+      if (f.titulo === 'avulso' && c.recorrente) return false;
+      if (f.titulo === 'pai' && (!c.eh_titulo_pai || !c.recorrente)) return false;
+      if (f.titulo === 'filho' && c.eh_titulo_pai) return false;
+      if (f.situacao === 'pendente' && c.realizado != null) return false;
+      if (f.situacao && f.situacao !== 'pendente' && c.realizado == null) return false;
+      const diferenca = centavos(c.realizado) - centavos(c.previsto);
+      if (f.situacao === 'acima' && diferenca <= 0) return false;
+      if (f.situacao === 'abaixo' && diferenca >= 0) return false;
+      if (f.situacao === 'igual' && diferenca !== 0) return false;
+      if (!dentroDaFaixa(c.previsto, f.previstoMin, f.previstoMax) ||
+          !dentroDaFaixa(c.realizado, f.realizadoMin, f.realizadoMax)) return false;
+      const campos = [c.grupo, c.empresa, c.fornecedor, c.tipo_fornecedor ?? '', c.canal_cobranca ?? '',
+        c.cnpj ?? '', this.formatarCnpj(c.cnpj ?? ''),
         c.email_cobranca ?? '', c.descricao, c.observacao ?? ''];
       return !busca || normalizar(campos.join(' ')).includes(busca);
     });
@@ -394,14 +501,77 @@ export class CustosDepartamentoComponent {
   private recarregarSelecao() {
     this.fecharFormulario();
     this.confirmando.set(null);
+    this.avancados.set(false);
+    this.limparFiltros();
+    this.aviso.set('');
+    this.carregar();
+  }
+
+  definir<K extends keyof FiltrosAdicionais>(chave: K, valor: FiltrosAdicionais[K]) {
+    this.extras.update(f => ({...f, [chave]: valor}));
+  }
+
+  limparFiltros() {
+    this.extras.set(novosFiltros());
+    this.busca.set('');
+    this.erroExcel.set('');
     this.filtroMes.set(0);
     this.filtroVencimento.set('');
     this.filtroTipoFornecedor.set('');
     this.filtroEmpresa.set('');
     this.filtroFornecedor.set('');
     this.filtroGrupo.set('');
-    this.aviso.set('');
-    this.carregar();
+  }
+
+  tipoTitulo(c: Cobranca) {
+    return !c.recorrente ? 'Avulso' : c.eh_titulo_pai ? 'Pai recorrente' : 'Gerado do pai';
+  }
+
+  exportarExcel() {
+    const linhas = this.filtradas();
+    if (!linhas.length) return;
+    this.erroExcel.set('');
+    const unidade = this.opcoesEscopo().find(e => e.id === this.escopoId())?.nome ?? '';
+    const ano = this.ano();
+    const nome = unidade.replace(/[^\p{L}\p{N}]+/gu, '_').slice(0, 70);
+    const f = this.extras();
+    const criterios = [
+      ['Departamento', unidade], ['Exercício', ano], ['Busca', this.busca()],
+      ['Competência', this.meses[this.filtroMes() - 1]], ['Data de vencimento', this.filtroVencimento()],
+      ['Grupo', this.filtroGrupo()], ['Empresa', this.filtroEmpresa()], ['Fornecedor', this.filtroFornecedor()],
+      ['Tipo de fornecedor', this.filtroTipoFornecedor()], ['Canal', f.canal === '__vazio' ? 'Sem canal informado' : f.canal],
+      ['CNPJ', f.cnpj], ['Descrição', f.descricao], ['E-mail', f.email], ['Observações', f.observacao],
+      ['Dia de vencimento', f.dia], ['Tipo de título', f.titulo], ['Nº do título pai', f.pai],
+      ['Situação do realizado', f.situacao],
+      ...this.faixas.map(([campo, rotulo]) => [rotulo + ' (R$)', f[campo]]),
+    ].filter(([, valor]) => valor != null && valor !== '').map(([Campo, Filtro]) => ({Campo, Filtro}));
+    const cobrancas = linhas.map(c => ({
+      'Competência': c.competencia, 'Grupo': c.grupo, 'Empresa': c.empresa, 'Fornecedor': c.fornecedor,
+      'Descrição': c.descricao, 'Vencimento': c.vencimento, 'Valor previsto': c.previsto,
+      'Valor realizado': c.realizado,
+      'Valor da diferença': c.realizado == null ? null : (centavos(c.realizado) - centavos(c.previsto)) / 100,
+      'Situação': c.realizado == null ? 'Sem lançamento' : 'Lançado',
+      'Tipo de título': this.tipoTitulo(c), 'Tipo de fornecedor': c.tipo_fornecedor,
+      'CNPJ': c.cnpj, 'Canal': c.canal_cobranca, 'E-mail de cobrança': c.email_cobranca,
+      'Dia de vencimento': c.dia_vencimento, 'Título': c.custo_id, 'Título pai': c.titulo_pai_id,
+      'Departamento': unidade, 'Observações': c.observacao,
+    }));
+    const mensal = this.resumoMensal().filter(m => m.cobrancas).map(m => ({
+      'Competência': m.mes.toString().padStart(2, '0') + '/' + ano, ...totaisExcel(m),
+    }));
+    try {
+      this.excel.exportar([{ 'Departamento': unidade, 'Exercício': ano, ...totaisExcel(this.totais()) }],
+        'Custos_' + nome + '_' + ano, 'Resumo', [
+          { nome: 'Mensal', dados: mensal },
+          { nome: 'Empresas', dados: agruparCustos(linhas, 'empresa', 'Empresa') },
+          { nome: 'Grupos', dados: agruparCustos(linhas, 'grupo', 'Grupo') },
+          { nome: 'Fornecedores', dados: agruparCustos(linhas, 'fornecedor', 'Fornecedor') },
+          { nome: 'Cobranças', dados: cobrancas },
+          { nome: 'Filtros', dados: criterios },
+        ]);
+    } catch {
+      this.erroExcel.set('Não foi possível gerar o relatório em Excel. Tente novamente.');
+    }
   }
 
   private carregar() {
@@ -522,7 +692,7 @@ export class CustosDepartamentoComponent {
 
   altura(valor: number | null) { return (valor ?? 0) * 100 / this.maior(); }
 
-  rotuloMes(mes: Mes) {
+  rotuloMes(mes: Pick<Mes, 'mes' | 'previsto' | 'realizado'>) {
     const realizado = mes.realizado == null ? 'sem lançamento de realizado' : `realizado ${this.moeda.format(mes.realizado)}`;
     return `${meses[mes.mes - 1]}, previsto ${this.moeda.format(mes.previsto)}, ${realizado}`;
   }

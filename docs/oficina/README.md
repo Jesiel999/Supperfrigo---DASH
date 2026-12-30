@@ -7,14 +7,16 @@ Acesse **OFICINA → Gestão da oficina → Dashboard Gerencial** ou `/oficina`.
 | Rota em `/oficina/` | Uso |
 |---|---|
 | `gerencial` | Compare indicadores com os dias anteriores, acompanhe entradas e fechamentos e consulte as definições pelo ícone de informação. |
-| `ordens` | Pesquise e ordene no servidor. Escolha a data de referência, abra uma OS ou exporte o resultado completo filtrado para CSV. |
+| `ordens` | O período usa **Fechamento** por padrão. A lista e o CSV mostram as OS fechadas no intervalo, inclusive as que entraram antes. Para localizar OS abertas, selecione **Entrada** ao lado das datas. |
 | `operacional` | Localize gargalos por situação e prazo. A lista começa pela previsão vencida mais antiga e termina pelas pendentes sem previsão. |
 | `financeiro` | Confira faturamento, ticket e composição. Os gráficos mensais incluem apenas a parte de cada mês dentro do filtro. Em um único mês a evolução é diária. Em um único dia consulte os totais. |
 | `consultores` | Ordene por coluna, inclusive faturamento, quantidade fechada, ticket e tempo. Clique para ver as OS relacionadas e use a data de referência para conferir um indicador específico. Compare também volume, complexidade e período. |
 | `empresas` | Selecione uma unidade para abrir o painel filtrado por tenant e empresa. Remova a seleção pelo botão com o nome da empresa. As duas tabelas comparativas permitem exportar para Excel. |
 | `alertas` | Clique na ocorrência para conferir as ordens que geraram a contagem. Remova o recorte pelo botão com o nome do alerta. |
 
-A tabela e o CSV mostram o valor informado também em OS abertas. **Apenas OS efetivamente fechadas entram no faturamento gerencial.** Os valores vêm da capa da ordem e podem divergir da emissão fiscal ou dos recebimentos.
+Em **Análise Financeira**, use **Ver OS fechadas** para conferir os valores com os mesmos filtros. A consulta por consultor e o botão **Limpar** também usam fechamento como referência inicial. Para consultar as OS recebidas ou os orçamentos, selecione **Entrada**. O acompanhamento de pendências continua por entrada e cada alerta usa a data do seu evento.
+
+**Apenas OS efetivamente fechadas entram no faturamento gerencial.** Os valores vêm da capa da ordem e podem divergir da emissão fiscal ou dos recebimentos.
 
 ## Fonte e arquitetura
 
@@ -61,7 +63,7 @@ As três rotas GET ficam em `/pos_venda/oficina` e exigem a autenticação padr�
 
 Os filtros comuns incluem `inicio` e `fim` em AAAA-MM-DD, `id_empresa` repetível, `sem_empresas=true` para seleção vazia, `tenant_id`, `empresa`, `situacao` de 1 a 5, `consultor` por código, `sem_consultor`, `nome_consultor` e `cliente` por parte do nome ou código, `placa` completa, `tipo_os`, `numero_os` e `atendimento=os|orcamento`.
 
-Na central, `referencia` aceita `entrada` (padrão), `fechamento`, `cancelamento`, `reabertura`, `alteracao` e `movimento`. Movimento reúne por ordem única os quatro primeiros eventos. Alteração usa apenas `data_hora_alteracao`. O filtro `alerta` seleciona a data correspondente à regra. As opções são `atrasadas`, `liberacao`, `antigas`, `sem_previsao`, `desconto_alto`, `reabertas`, `canceladas`, `pendentes`, `proximas` e `no_prazo`.
+Na central, `referencia` aceita `fechamento` (padrão), `entrada`, `cancelamento`, `reabertura`, `alteracao` e `movimento`. Movimento reúne por ordem única os quatro primeiros eventos. Alteração usa apenas `data_hora_alteracao`. O filtro `alerta` seleciona a data correspondente à regra. As opções são `atrasadas`, `liberacao`, `antigas`, `sem_previsao`, `desconto_alto`, `reabertas`, `canceladas`, `pendentes`, `proximas` e `no_prazo`.
 
 `pagina` começa em 1. `limite` aceita 1 a 200 e o padrão é 25. Use `ordenar_por` com uma coluna permitida em `ORDENACAO` e `direcao=asc|desc`. A opção especial `prioridade` ordena pela previsão crescente, com nulos ao final. O desempate usa a chave da OS.
 
