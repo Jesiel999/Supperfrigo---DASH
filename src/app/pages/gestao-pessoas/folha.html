@@ -1,0 +1,260 @@
+<div class="dashboard-bi">
+  <header class="page-header">
+    <div><h1>Custo da folha de pagamento</h1>
+      <p class="page-sub">Gestão de Pessoas · Composição do custo, quadro e variações mensais</p>
+    </div>
+    <div class="header-right">
+      @if (historico.length) { <button class="btn-ghost" (click)="voltar()">← Voltar</button> }
+      @if (opcoes()) { <button class="btn-ghost" (click)="limpar()">Limpar filtros</button> }
+      <app-dashboard-help painel="Folha" rotulo="Como os valores são calculados" titulo="Como ler a folha"
+        descricao="Os indicadores mensais usam a competência final. Gráficos e rankings consideram o intervalo selecionado."
+        [itens]="ajuda" dica="Selecione uma empresa para filtrar o painel. Voltar recupera a seleção anterior." />
+    </div>
+  </header>
+
+  @if (opcoes(); as o) {
+    @if (o.competencias.length) {
+      <section class="card filtros" aria-label="Filtros da folha" [class.expandido]="maisFiltros()">
+        <label>De<input type="month" class="input-date" [ngModel]="filtros.inicio" (ngModelChange)="alterar({inicio:$event})"></label>
+        <label>Até<input type="month" class="input-date" [ngModel]="filtros.fim" (ngModelChange)="alterar({fim:$event})"></label>
+        <label>Competência
+          <select class="select-mini" [ngModel]="filtros.inicio === filtros.fim ? filtros.fim : ''"
+            (ngModelChange)="$event ? alterar({inicio:$event,fim:$event}) : alterar({inicio:filtros.fim.slice(0,4)+'-01'})">
+            <option value="">Intervalo</option>
+            @for (c of o.competencias; track c.mes) { <option [value]="c.mes">{{ mes(c.mes) }}</option> }
+          </select>
+        </label>
+        <label>Cenário<select class="select-mini" [ngModel]="filtros.tipo" (ngModelChange)="alterar({tipo:$event})">
+          <option>Realizado</option><option>Projetado</option><option value="Todos">Realizado + projetado</option>
+        </select></label>
+        <button class="btn-ghost expandir" [attr.aria-expanded]="maisFiltros()" (click)="maisFiltros.set(!maisFiltros())">
+          {{ maisFiltros() ? 'Recolher filtros' : 'Mais filtros' }} @if (ativos) { ({{ ativos }} ativos) }
+        </button>
+        @for (campo of campos; track campo[0]) {
+          <label>{{ campo[1] }}
+            <select class="select-mini" [disabled]="!o[campo[0]].length" [ngModel]="filtros[campo[0]]"
+              (ngModelChange)="filtrar(campo[0],$event)">
+              <option value="">{{ o[campo[0]].length ? 'Todos' : 'Sem informação' }}</option>
+              @for (item of o[campo[0]]; track item) { <option>{{ item }}</option> }
+            </select>
+          </label>
+        }
+        @if (o.individual) {
+          <label>Colaborador<select class="select-mini" [ngModel]="filtros.colaborador" (ngModelChange)="alterar({colaborador:$event})">
+            <option value="">Todos</option>
+            @for (p of o.colaboradores; track p.chave) { <option [value]="p.chave">{{ p.nome }}</option> }
+          </select></label>
+        }
+      </section>
+      @if (restrito()) {
+        <p class="card-sub"><strong>Acesso por empresa.</strong> Os totais incluem somente os códigos autorizados para sua conta. Lançamentos sem código confirmado ficam fora deste recorte.</p>
+      }
+      @for (c of mistos; track c.mes) {
+        <p class="aviso">{{ mes(c.mes) }} tem realização parcial e projeção. A comparação desse mês pode distorcer a tendência.
+          <button class="link" (click)="alterar({inicio:c.mes,fim:c.mes,tipo:'Todos'})">Ver os dois cenários em {{ mes(c.mes) }}</button>
+        </p>
+      }
+      @if (!o.individual) { <p class="card-sub">Visão agregada. Grupos com menos de três pessoas ficam ocultos e podem afetar as participações exibidas.</p> }
+    } @else { <p class="card">Não há competências disponíveis para este acesso.</p> }
+  }
+  @if (erro()) {
+    <p class="erro-consulta" role="alert">{{ erro() }} <button class="btn-ghost" (click)="opcoes() ? carregar() : iniciar()">Tentar novamente</button></p>
+  } @else if (painel(); as d) {
+    @if (d.periodos.periodo; as acumulado) {
+      <section class="card resumo">
+        <div>
+          <p class="rotulo">{{ filtros.tipo === 'Todos' ? 'Realizado + projetado' : filtros.tipo }} · {{ intervalo(d.intervalos.periodo) }}</p>
+          <button class="valor link" (click)="abrir('Custo no período')">{{ brl(acumulado.total) }}</button>
+          <p class="card-sub">{{ acumulado.meses }} de {{ d.evolucao.length }} competências com movimento</p>
+        </div>
+        <div><span>Proventos</span><strong>{{ brl(acumulado.proventos) }}</strong></div>
+        <div><span>Encargos</span><strong>{{ brl(acumulado.encargos) }}</strong></div>
+        <div><span>Benefícios</span><strong>{{ brl(acumulado.beneficios) }}</strong></div>
+        <div><span>PJ e diárias</span><strong>{{ brl(acumulado.outros) }}</strong></div>
+        @if (filtros.tipo === 'Todos' && acumulado.projetado != null) {
+          <p class="aviso">Realizado de {{ brl(acumulado.total - acumulado.projetado) }} e projeção de {{ brl(acumulado.projetado) }}.</p>
+        }
+      </section>
+
+      <section>
+        <div class="card-header">
+          <div><h2>Competência de {{ mes(filtros.fim) }}</h2>
+            <p class="card-sub">Comparação com {{ intervalo(d.intervalos.mes_anterior) }} · Selecione um indicador para consultar o detalhe.</p>
+          </div>
+          <div class="header-right">
+            @if (opcoes()?.individual) { <button class="btn-ghost" (click)="abrir('Ranking de colaboradores','colaboradores')">Ranking do período</button> }
+            <button class="btn-filtrar" (click)="abrir('Rubricas do período')">Detalhar rubricas</button>
+          </div>
+        </div>
+        @if (d.periodos.mes; as atual) {
+          <div class="kpi-grid">
+            @for (k of indicadores; track k[0]) {
+              @let chave = k[0];
+              @let base = d.periodos.mes_anterior?.[chave];
+              @let perc = d.comparacoes.mensal[chave].percentual;
+              <button class="indicador" [title]="k[4]" (click)="indicador(chave,k[1])" [disabled]="chave === 'extras' && filtros.categoria !== '' && filtros.categoria !== 'Horas extras'">
+                <app-kpi-card [label]="k[1]" [value]="atual[chave]" [icon]="k[2]" [variant]="k[3]"
+                  [isCurrency]="chave !== 'pessoas'" currencyDigits="1.2-2" [showDelta]="false"/>
+                <span class="base">{{ chave === 'pessoas' ? base ?? '—' : brl(base) }} <b>{{ delta(perc) }}</b></span>
+              </button>
+            }
+            <button class="indicador" title="Diferença de custo dividida pelo custo do mês anterior. A base zero não produz taxa."
+              (click)="comparacao.scrollIntoView({block:'start'})">
+              <app-kpi-card label="Variação mensal" [value]="d.comparacoes.mensal.total.percentual" icon="📈" variant="warning"
+                [textoValor]="delta(d.comparacoes.mensal.total.percentual)" [showDelta]="false"/>
+              <span class="base">Taxa anterior <b>{{ delta(d.comparacoes.previa.total.percentual) }}</b></span>
+            </button>
+          </div>
+          <p class="card-sub">{{ atual.clt }} com salário CLT no recorte · {{ atual.pessoas }} pessoas com lançamentos, incluindo prestadores.</p>
+        } @else { <p class="card">Sem movimento visível na competência final. O acumulado inclui as demais competências selecionadas.</p> }
+      </section>
+
+      <div class="charts-row">
+        <section class="card">
+          <div class="card-header"><h2>Evolução mensal</h2>
+            <select class="select-mini" aria-label="Séries de evolução" [ngModel]="modo()" (ngModelChange)="modo.set($event)">
+              <option value="custos">Custos</option><option value="quadro">Quadro de pessoas</option>
+              <option value="media">Custo médio</option><option value="extras">Horas extras</option>
+            </select>
+          </div>
+          <app-line-chart #grafico [series]="series()" [eixoNumerico]="modo() === 'quadro'" [selecionarPonto]="true"
+            (click)="ponto(grafico.hoverIndex())" (keydown.enter)="ponto(grafico.hoverIndex())"/>
+          <p class="card-sub">Selecione um mês no gráfico para ver as rubricas. Meses sem dados aparecem em branco.</p>
+          <div class="divisor">
+            <h3>Horas extras com DSR</h3>
+            <p class="card-sub">{{ brl(acumulado.extras) }} · {{ pct(acumulado.total && acumulado.extras != null ? acumulado.extras * 100 / acumulado.total : null) }} do custo no período. Quantidade de horas não informada.</p>
+            @if (acumulado.extras) {
+              <button class="link" (click)="modo.set('extras')">Ver evolução</button>
+              @if (opcoes()?.individual) { <button class="link" (click)="abrir('Horas extras por colaborador','colaboradores',{categoria:'Horas extras'})">Por colaborador</button> }
+            }
+          </div>
+        </section>
+        <section class="card donut-card">
+          <div class="card-header"><h2>Composição do custo</h2></div>
+          <app-donut-chart [faixas]="faixas()" [totalClientes]="faixas().length" rotuloTotal="Categorias" [interativo]="true"
+            (selecionar)="abrir($event,'rubricas',{categoria:$event})"/>
+          <p class="card-sub">Selecione uma categoria para abrir suas rubricas. A origem não discrimina provisões.</p>
+        </section>
+      </div>
+
+      @for (eixo of eixos.slice(0,2); track eixo[0]) {
+        <section class="card">
+          <div class="card-header">
+            <h2>{{ eixo[1] }} por custo</h2>
+            <span class="card-sub">{{ eixo[0] === 'empresa' ? 'Selecione uma empresa para filtrar os departamentos.' : 'Selecione um departamento para abrir o detalhe.' }}</span>
+          </div>
+          <div class="tabela">
+            <table>
+              <thead><tr><th>{{ eixo[1] }}</th><th>Custo total</th><th>Participação</th><th>Pessoas</th><th>Custo médio</th><th>Horas extras</th></tr></thead>
+              <tbody>
+                @for (r of d.rankings[eixo[0]]; track r.nome) {
+                  <tr>
+                    <td><button class="barra" [style.--fatia]="(r.participacao ?? 0) + '%'"
+                      (click)="eixo[0] === 'empresa' ? alterar({empresa:r.nome}) : abrir(r.nome,opcoes()?.individual ? 'colaboradores' : 'rubricas',{departamento:r.nome})">{{ r.nome }}</button></td>
+                    <td>{{ brl(r.total) }}</td><td>{{ pct(r.participacao) }}</td><td>{{ r.pessoas }}</td>
+                    <td>{{ brl(r.media) }}</td><td>{{ brl(r.extras) }}</td>
+                  </tr>
+                } @empty { <tr><td colspan="6">Sem grupos visíveis.</td></tr> }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+      <section class="card" #comparacao>
+        <div class="card-header"><h2>Comparação de custos</h2></div>
+        <div class="tabela">
+          <table>
+            <thead><tr><th>Referência</th><th>Atual</th><th>Base</th><th>Diferença</th><th>Variação</th></tr></thead>
+            <tbody>
+              @for (c of comparativos; track c[0]) {
+                <tr><td>{{ c[1] }}</td>
+                  <td>{{ brl(d.periodos[c[2]]?.total) }}<small>{{ intervalo(d.intervalos[c[2]]) }}</small></td>
+                  <td>{{ brl(d.periodos[c[3]]?.total) }}<small>{{ intervalo(d.intervalos[c[3]]) }}</small></td>
+                  <td>{{ brl(d.comparacoes[c[0]].total.diferenca) }}</td><td>{{ delta(d.comparacoes[c[0]].total.percentual) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="card-sub">O acumulado considera os meses disponíveis desde janeiro. Sem base de comparação, a variação fica indisponível.</p>
+        <div class="divisor">
+          <h3>Principais variações de {{ intervalo(d.intervalos.mes_anterior) }} para {{ mes(filtros.fim) }}</h3>
+          @for (e of eixos; track e[0]) {
+            <details>
+              <summary>{{ e[1] }}
+                @for (x of destaques(d.mudancas[e[0]]); track x.nome) {
+                  <span [class.aumento]="x.diferenca! > 0" [class.reducao]="x.diferenca! < 0">{{ x.nome }} {{ x.diferenca! > 0 ? '+' : '' }}{{ brl(x.diferenca) }}</span>
+                } @empty { <span>Sem variação comparável</span> }
+              </summary>
+              <div class="tabela"><table>
+                <thead><tr><th>{{ e[1] }}</th><th>Atual</th><th>Anterior</th><th>Diferença</th><th>Variação</th></tr></thead>
+                <tbody>@for (x of d.mudancas[e[0]]; track x.nome) {
+                  <tr><td><button class="link" (click)="filtrar(e[0],x.nome)">{{ x.nome }}</button></td>
+                    <td>{{ brl(x.atual) }}</td><td>{{ brl(x.anterior) }}</td><td>{{ brl(x.diferenca) }}</td><td>{{ delta(x.percentual) }}</td></tr>
+                }</tbody>
+              </table></div>
+            </details>
+          }
+        </div>
+      </section>
+      <section class="card">
+        <h2>Conferência da carga</h2>
+        <p class="card-sub">{{ acumulado.sem_depto }} lançamentos sem departamento confirmado e {{ acumulado.sem_codigo }} sem código de empresa vinculado.</p>
+        @if (acumulado.repeticoes) {
+          <p class="aviso">{{ acumulado.repeticoes }} ocorrências PJ repetidas foram mantidas no total para conferência.
+            @if (acumulado.valor_repetido != null) { Valor de {{ brl(acumulado.valor_repetido) }}. }
+            @if (opcoes()?.individual) { <button class="link" (click)="abrir('Ocorrências PJ para conferência','conferencia')">Conferir linhas</button> }
+          </p>
+        }
+      </section>
+    } @else { <p class="card" role="status">Sem movimento visível para os filtros selecionados.</p> }
+  } @else if (!opcoes() || opcoes()?.competencias?.length) { <p role="status">Consultando a folha…</p> }
+
+  <dialog #modal aria-labelledby="titulo-detalhe" (close)="!modal.open && limparDetalhe()" (click)="$event.target === modal && modal.close()">
+    <div class="conteudo">
+      <div class="card-header">
+        <div><h2 id="titulo-detalhe">{{ consulta.titulo }}</h2>
+          <p class="card-sub">{{ mes(consulta.filtros.inicio || filtros.inicio) }} – {{ mes(consulta.filtros.fim || filtros.fim) }} · {{ filtros.tipo === 'Todos' ? 'Realizado + projetado' : filtros.tipo }}</p>
+        </div>
+        <div class="header-right">
+          @if (pilha.length) { <button class="btn-ghost" (click)="anterior()">← Voltar</button> }
+          <button class="btn-ghost" (click)="modal.close()">Fechar</button>
+        </div>
+      </div>
+      @if (erroLista()) { <p class="erro-consulta">{{ erroLista() }}</p> }
+      @else if (lista(); as l) {
+        @if (consulta.visao === 'colaboradores') {
+          <p class="card-sub">A base salarial da competência final é informativa, quando disponível na composição salarial. Salário CLT é o valor lançado no período. Selecione o nome para abrir as rubricas.</p>
+        }
+        <div class="tabela"><table>
+          <thead><tr>
+            @switch (consulta.visao) {
+              @case ('rubricas') { <th>Rubrica</th><th>Categoria</th><th>Competência</th><th>Cenário</th><th>Lançamentos</th> }
+              @case ('colaboradores') { <th>Colaborador</th><th>Empresa</th><th>Departamento</th><th>Cargo</th><th>Salário-base</th><th>Salário CLT</th><th>Variável</th><th>Horas extras</th><th>Encargos</th><th>Benefícios</th> }
+              @case ('conferencia') { <th>Colaborador</th><th>Empresa</th><th>Competência</th><th>Execução</th><th>Linhas da Fato</th> }
+            }
+            <th>Total</th>
+          </tr></thead>
+          <tbody>@for (x of l.itens; track $index) {
+            <tr>
+              @switch (consulta.visao) {
+                @case ('rubricas') { <td>{{ x.rubrica }}</td><td>{{ x.categoria }}</td><td>{{ mes(x.competencia) }}</td><td>{{ x.tipo }}</td><td>{{ x.lancamentos }}</td> }
+                @case ('colaboradores') {
+                  <td><button class="link" (click)="pessoa(x)">{{ x.nome }}</button></td><td>{{ x.empresa }}</td><td>{{ x.departamento }}</td><td>{{ x.cargo || '—' }}</td>
+                  <td>{{ brl(x.salario_base) }}</td><td>{{ brl(x.salario) }}</td><td>{{ brl(x.variavel) }}</td><td>{{ brl(x.extras) }}</td><td>{{ brl(x.encargos) }}</td><td>{{ brl(x.beneficios) }}</td>
+                }
+                @case ('conferencia') { <td>{{ x.nome }}</td><td>{{ x.empresa }}</td><td>{{ mes(x.competencia) }}</td><td>{{ x.execucao_id }}</td><td>{{ x.repeticao_de }} e {{ x.linha }}</td> }
+              }
+              <td>{{ brl(x.total) }}</td>
+            </tr>
+          } @empty { <tr><td colspan="10">Sem lançamentos visíveis neste recorte.</td></tr> }</tbody>
+        </table></div>
+        <div class="stock-pagination">
+          <span>{{ l.quantidade }} registros · Página {{ l.pagina }}</span>
+          <button class="btn-ghost" [disabled]="l.pagina === 1" (click)="paginar(l.pagina-1)">Anterior</button>
+          <button class="btn-ghost" [disabled]="l.pagina*limite >= l.quantidade" (click)="paginar(l.pagina+1)">Próxima</button>
+        </div>
+      } @else { <p role="status">Consultando detalhes…</p> }
+    </div>
+  </dialog>
+</div>

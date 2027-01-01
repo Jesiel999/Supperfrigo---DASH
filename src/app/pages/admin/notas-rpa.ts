@@ -122,7 +122,7 @@ const nomesEventos: Record<string, string> = {
       </section>
     } @else if (aba() === 'vinculos') {
       <section><app-notas-rpa-vinculos [podeEditar]="podeEditar()" [fornecedores]="regras()"
-                                     [fornecedorInicial]="fornecedorVinculo()" /></section>
+                                     [fornecedorInicial]="fornecedorVinculo()" (importado)="carregarRegras()" /></section>
     } @else {
       <section>
         <div class="titulo"><h2>Execuções recentes</h2><button type="button" (click)="atualizarLogs()">Atualizar</button></div>

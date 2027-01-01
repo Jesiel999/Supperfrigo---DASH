@@ -141,6 +141,9 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./layout/shell/shell-sfiltro').then(m => m.ShellComponent),
     children: [
+      { path: 'folha', canActivate: [permissaoGuard('gp_folha')],
+        data: menu('gp_folha', 'Custo da folha de pagamento', 'Custos realizados e projetados por empresa, departamento e rubrica.', '💰', 'Gestão de Pessoas'),
+        loadComponent: () => import('./pages/gestao-pessoas/folha').then(m => m.FolhaComponent) },
       { path: 'agenda', canActivate: [permissaoGuard('gp_agenda')], data: menu('gp_agenda', 'Minha agenda', 'Compromissos, reuniões e convites.', '📅', 'Gestão de Pessoas'),
         loadComponent: () => import('./pages/gestao-pessoas/agenda').then(m => m.AgendaPessoasComponent) },
       { path: 'reunioes', canActivate: [permissaoGuard('gp_reunioes')], data: { ...menu('gp_reunioes', 'Reuniões BP', 'Pautas, resumos, decisões e ações.', '🗒️', 'Gestão de Pessoas'), modo: 'reuniao' },

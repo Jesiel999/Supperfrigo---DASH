@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, output, signal, viewChild } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ColDef } from 'ag-grid-community';
 import { environment } from '../../../environments/environment';
@@ -8,6 +8,7 @@ import { DataTableComponent } from '../../shared/components/data-table/data-tabl
 import { mensagemErroApi } from '../../shared/services/mensagem-erro-api';
 import { categoriasNota, colunaAcoes, correspondeBusca, RegraFornecedor } from './notas-rpa-cadastro';
 import { NotasRpaFornecedorComponent, PessoaFornecedor } from './notas-rpa-fornecedor';
+import { NotasRpaPlanilhaComponent } from './notas-rpa-planilha';
 
 type Tipo = 'produtos' | 'contas';
 type Aba = 'catalogo' | Tipo;
@@ -42,7 +43,7 @@ function unidadeDoVinculo(item: ItemTabela): UnidadeSances {
 
 @Component({
   selector: 'app-notas-rpa-vinculos',
-  imports: [CommonModule, FormsModule, DataTableComponent, NotasRpaFornecedorComponent],
+  imports: [CommonModule, FormsModule, DataTableComponent, NotasRpaFornecedorComponent, NotasRpaPlanilhaComponent],
   template: `
     <nav aria-label="Vínculos da nota">
       <button type="button" [attr.aria-pressed]="tipo() === 'catalogo'" (click)="selecionar('catalogo')">Catálogo de produtos</button>
@@ -55,6 +56,9 @@ function unidadeDoVinculo(item: ItemTabela): UnidadeSances {
         </button>
       }
     </nav>
+    @if (podeEditar() && !editando()) {
+      <app-notas-rpa-planilha (importado)="aposImportacao()" />
+    }
     @if (erro()) { <p role="alert">{{ erro() }}</p> }
     @if (aviso()) { <p role="status">{{ aviso() }}</p> }
     @if (produtoSalvo(); as produto) {
@@ -223,6 +227,7 @@ export class NotasRpaVinculosComponent {
   private readonly base = `${environment.apiUrl}/api/notas/vinculos`;
   private requisicao = 0;
   readonly podeEditar = input.required<boolean>();
+  readonly importado = output<void>();
   readonly fornecedores = input<RegraFornecedor[]>([]);
   readonly fornecedorInicial = input<RegraFornecedor | null>(null);
   readonly tipo = signal<Aba>('catalogo');
@@ -365,6 +370,14 @@ export class NotasRpaVinculosComponent {
     this.conta.set('');
     this.filtroUnidade.set('');
     this.fornecedorAberto.set(undefined);
+  }
+
+  aposImportacao() {
+    this.importado.emit();
+    this.produtoSalvo.set(null);
+    this.aviso.set('');
+    this.limparFiltros();
+    this.carregar(this.tipo());
   }
 
   selecionar(tipo: Aba) {

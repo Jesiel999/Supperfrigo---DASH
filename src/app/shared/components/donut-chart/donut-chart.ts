@@ -1,4 +1,4 @@
-import { Component, input, computed } from '@angular/core';
+import { Component, input, computed, output } from '@angular/core';
 import { FaixaAtraso } from '../../models/financeiro/financeiro.models';
 
 interface DonutSegment extends FaixaAtraso {
@@ -22,7 +22,8 @@ interface DonutSegment extends FaixaAtraso {
                   stroke-width="20"
                   [attr.stroke-dasharray]="seg.dasharray"
                   [attr.stroke-dashoffset]="seg.dashoffset"
-                  transform="rotate(-90 60 60)"/>
+                  transform="rotate(-90 60 60)" [class.acionavel]="interativo()"
+                  (click)="interativo() && selecionar.emit(seg.label)"/>
         }
 
         <text
@@ -45,18 +46,24 @@ interface DonutSegment extends FaixaAtraso {
           font-family="Outfit"
           class="donut-label"
         >
-          Total
+          {{ rotuloTotal() }}
         </text>
       </svg>
 
       <div class="donut-legend">
         @for (seg of segments(); track seg.label) {
           <div class="legend-row">
-            <div class="legend-label">
-              <span class="dot" [style.background]="seg.cor"></span>
-              {{ seg.label }}
-            </div>
-            <span class="pct">{{ seg.percentual }}%</span>
+            @if (interativo()) {
+              <button type="button" class="legend-label acionavel" (click)="selecionar.emit(seg.label)">
+                <span class="dot" [style.background]="seg.cor"></span>{{ seg.label }}
+              </button>
+            } @else {
+              <div class="legend-label">
+                <span class="dot" [style.background]="seg.cor"></span>
+                {{ seg.label }}
+              </div>
+            }
+            <span class="pct">{{ interativo() ? percentual.format(seg.percentual) : seg.percentual }}%</span>
           </div>
         } @empty {
           <span class="empty">Sem dados para exibir.</span>
@@ -70,6 +77,9 @@ interface DonutSegment extends FaixaAtraso {
     .donut-value { fill: var(--text-strong); }
     .donut-label { fill: var(--muted); }
     .donut-svg { flex: none; }
+    .acionavel { cursor: pointer; }
+    button.acionavel { border: 0; padding: 0; background: none; font: inherit; color: inherit; text-align: left; }
+    button.acionavel:hover { text-decoration: underline; }
     .donut-legend { flex: 1 1 165px; min-width: 0; font-size: 13px; }
     .legend-row {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -83,6 +93,10 @@ interface DonutSegment extends FaixaAtraso {
   `],
 })
 export class DonutChartComponent {
+  protected readonly percentual = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  readonly interativo = input(false);
+  readonly rotuloTotal = input('Total');
+  readonly selecionar = output<string>();
   readonly faixas         = input.required<FaixaAtraso[]>();
   readonly totalClientes  = input<number>(0);
 
